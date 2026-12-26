@@ -1,0 +1,191 @@
+/*
+ * 動かす前に知っておいたほうがよいこと。
+ *   danger 取り返しがつかない / caution 影響を確かめてから動かす / pitfall 思ったとおりに動かないかもしれない書き方
+ */
+(function (root) {
+  'use strict';
+  const { literal, only, bare } = root.CmdletAnalyze;
+  const { base } = root.CmdletPhrase;
+  const { walk } = root.PsParse;
+  const q = (s) => `\u0001${s}\u0002`;
+
+  function check(r) {
+    const { a, src } = r;
+    const P = a.phrase;
+    const out = [];
+    const add = (level, x, text, more) => out.push({ level, text, start: x.start, end: x.end, ...more });
+    const val = (c, ...names) => { for (const n of names) { const b = c.bind && c.bind.get(n); if (b) return b.value; } return null; };
+    const has = (c, n) => { const b = c.bind && c.bind.get(n); return Boolean(b && !(b.value && /^\$false$/i.test(a.textOf(b.value)))); };
+    const text = (v) => (v ? literal(v) : null);
+    const isVar = (v, re) => v && v.type === 'var' && re.test(v.name);
+
+    for (const c of a.commands) {
+      const n = c.name.toLowerCase();
+      if (c.kind === 'native') { native(c); continue; }
+      if (c.kind !== 'cmdlet' || c.help) continue;
+      const dry = has(c, 'WhatIf');
+      if (!dry) cmdlet(c, n);
+      style(c, n);
+    }
+
+    function cmdlet(c, n) {
+      const x = c.node;
+      if (n === 'remove-item') {
+        const v = val(c, 'Path', 'LiteralPath');
+        const t = text(v);
+        const src0 = v ? a.textOf(v) : '';
+        if (t !== null && /^(?:env|variable|alias|function):/i.test(t)) return;
+        const reg = t !== null && /^(?:HK\w+:|Registry::)/i.test(t);
+        if (reg) add('danger', x, `レジストリのキーを消します。Windows やアプリが動かなくなることがあり、元に戻せません。先に ${q('reg export')} でバックアップを取ると安心です`);
+        else if (t !== null && /^(?:[A-Za-z]:[\\/]?\*?|[\\/]\*?|~[\\/]?\*?|\*)$/.test(t) && (has(c, 'Recurse') || /\*/.test(t))) add('danger', x, `${t === '*' ? '今いる場所' : q(t)} の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません`);
+        else if (has(c, 'Recurse')) add('danger', x, `フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に ${q('-WhatIf')} を付けて動かすと、消えるものを確かめられます`);
+        else add('caution', x, `消したものはごみ箱に入らず、元に戻せません。先に ${q('-WhatIf')} を付けて動かすと、消えるものを確かめられます`);
+        const m = /^"?(\$\{?[\w:.]+\}?)[\\/]/.exec(src0);
+        if (m && has(c, 'Recurse') && !/^\$(?:env:|HOME|PSScriptRoot|PWD)/i.test(m[1])) add('caution', v, `変数 ${q(m[1])} が空だと、ドライブの直下のものから、すべて消えます。先に、空ではないことを確かめてください`);
+      }
+      if (/^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/.test(n)) add('danger', x, 'ドライブやディスクの中身がすべて消えて、元に戻せません。番号や文字が合っているかを、もう一度確かめてください');
+      if (n === 'clear-recyclebin') add('caution', x, 'ごみ箱の中のものは、元に戻せなくなります');
+      if (n === 'clear-eventlog') add('danger', x, '消した記録は、元に戻せません');
+      if (/^(?:stop|restart)-computer$/.test(n)) add('caution', x, `保存していない作業は消えます${has(c, 'Force') ? '。ほかの人が使っていても止まります' : ''}`);
+      if (n === 'stop-process') {
+        const all = c.piped && c.before && c.before.name === 'Get-Process' && !c.before.node.args.length;
+        if (all) add('danger', x, 'すべてのプロセスを止めようとします。Windows が動かなくなり、保存していない作業も消えます');
+        else add('caution', x, `そのアプリで保存していない作業は消えます${val(c, 'Name') ? '。同じ名前のプロセスは、すべて止まります' : ''}`);
+      }
+      if (/^(?:stop|restart|suspend)-service$/.test(n)) add('caution', x, 'このサービスを使っているアプリや人に影響します');
+      if (/^(?:remove-localuser|remove-service|remove-smbshare|unregister-scheduledtask|remove-printer|remove-netfirewallrule|remove-aduser|remove-localgroup)$/.test(n)) add('caution', x, '消したものは、元に戻せません。要るときは、作り直すことになります');
+      if (n === 'set-executionpolicy') {
+        const t = text(val(c, 'ExecutionPolicy')) || '';
+        const s = text(val(c, 'Scope')) || '';
+        if (/^(?:bypass|unrestricted)$/i.test(t) && !/^process$/i.test(s)) add('caution', x, `知らないスクリプトも動くようになります。1 回だけなら ${q('-Scope Process')} を付けると、この PowerShell を閉じたときに元に戻ります`);
+        if (!s) add('pitfall', x, `${q('-Scope')} を書かないと、パソコン全体の設定になり、管理者の権限が要ります。自分だけなら ${q('-Scope CurrentUser')} を付けます`);
+      }
+      if (n === 'invoke-expression') {
+        const net = r.commands.some((k) => /^Invoke-(?:WebRequest|RestMethod)$/.test(k.name) && ((k.start >= c.start && k.end <= c.end) || k.pipe === c.pipe)) || /DownloadString/i.test(src);
+        if (net) add('danger', x, 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です');
+        else add('caution', x, '文字列をそのままコマンドとして動かします。外から受け取った文字が混ざると、思わぬコマンドが動くことがあります');
+      }
+      if (n === 'set-netfirewallprofile' && /^(?:\$?false)$/i.test(text(val(c, 'Enabled')) || a.textOf(val(c, 'Enabled')))) add('danger', x, 'ファイアウォールが切れて、外からの通信を防げなくなります');
+      if (/^(?:set|new|remove|clear)-itemproperty$/.test(n) && /^(?:HK\w+:|Registry::)/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('caution', x, 'レジストリの値を変えます。値を間違えると Windows やアプリが動かなくなることがあります。先に今の値をメモしておくと安心です');
+      if (n === 'set-mppreference' && /-Disable\w+\s*:?\s*\$?true/i.test(src.slice(c.start, c.end))) add('danger', x, 'ウイルス対策の一部が切れます');
+      if (/^(?:disable|restart)-netadapter$/.test(n)) add('caution', x, 'ネットワークが切れます。遠隔操作しているときは、つながらなくなります');
+      if (n === 'convertto-securestring' && has(c, 'AsPlainText') && text(val(c, 'String')) !== null) add('caution', x, 'パスワードが、そのまま読める形でスクリプトや履歴に残ります');
+      // 読んでいるファイルに、同じパイプで書き込む
+      if (/^(?:set-content|out-file|export-csv)$/.test(n) && c.piped && !has(c, 'Append')) same(c, text(val(c, 'Path', 'LiteralPath', 'FilePath')), x);
+      if (/^(?:invoke-command|enter-pssession|stop-computer|restart-computer)$/.test(n)) { const v = val(c, 'ComputerName'); if (v && bare(v).type === 'array') add('caution', v, '書いてあるパソコンの、すべてで動きます'); }
+    }
+    function same(c, name, x) {
+      if (!name) return;
+      const read = r.commands.find((k) => k.pipe === c.pipe && k.at < c.at && /^(?:Get-Content|Import-Csv)$/.test(k.name) && (text(val(k, 'Path', 'LiteralPath')) || '').toLowerCase() === name.toLowerCase());
+      if (read) add('danger', x, `読んでいるのと同じファイル ${q(name)} に書き込もうとしています。エラーになるか、中身が空になります。${q(`(${a.textOf(read.node)})`)} のように ${q('( )')} で囲むと、すべて読み終えてから書き込みます`);
+    }
+
+    function native(c) {
+      const args = c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '';
+      const n = c.native.name;
+      const x = c.node;
+      if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
+      if (n === 'format.com' || n === 'diskpart') add('danger', x, 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
+      if (n === 'reg' && /^delete\b/i.test(args)) add('danger', x, 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
+      if (n === 'shutdown' && /[/-][srp]\b/i.test(args)) add('caution', x, '保存していない作業は消えます');
+      if (n === 'taskkill') add('caution', x, 'そのアプリで保存していない作業は消えます');
+      if (n === 'robocopy' && /[/-]mir\b|[/-]purge\b/i.test(args) && !/[/-]l\b/i.test(args)) add('danger', x, `コピー元にないファイルは、コピー先から消えます。先に ${q('/L')} を付けて動かすと、何が起きるかを確かめられます`);
+      if (n === 'vssadmin' && /^delete\b/i.test(args)) add('danger', x, 'シャドウコピーが消えて、前の状態に戻せなくなります');
+      if (n === 'wsl' && /--unregister\b/i.test(args)) add('danger', x, 'その Linux の中のファイルが、すべて消えます');
+      if (n === 'cipher' && /[/-]w\b/i.test(args)) add('caution', x, '消したファイルを、元に戻せなくなります');
+      if (n === 'git' && /^(?:reset\b.*--hard|clean\b.*-\w*f|push\b.*(?:--force\b|\s-f\b)|checkout\s+(?:--\s+)?\.)/i.test(args)) add('danger', x, /push/.test(args) ? 'リモートにあるほかの人の変更を、消してしまうことがあります' : 'コミットしていない変更が消えて、元に戻せません');
+      if (n === 'docker' && /prune|(?:^|\s)rm\b.*-\w*f|compose\s+down\b.*-v/i.test(args)) add('caution', x, '消したコンテナやデータは、元に戻せません');
+      if (n === 'wmic') add('pitfall', x, `新しい Windows には入っていないことがあります。${q('Get-CimInstance')} で同じことができます`);
+    }
+
+    // 思ったとおりに動かないかもしれない書き方
+    function style(c, n) {
+      const x = c.node;
+      const next = c.pipe.elems[c.at + 1];
+      const nc = next && a.byNode.get(next);
+      if (/^format-(?:table|list|wide|custom)$/.test(n) && nc && !/^(?:Out-(?:File|String|Host|Printer|Default|Null)|Tee-Object)$/.test(nc.name)) add('pitfall', x, `${q(c.name)} の結果は、表示用のデータに変わっているので、${q(nc.name || 'あとのコマンド')} では正しく使えません。項目を選ぶだけなら ${q('Select-Object')} を使います`);
+      if (n === 'write-host' && nc && c.last === false) add('pitfall', x, `${q('Write-Host')} は画面に出すだけで、次には何も渡しません。渡すなら ${q('Write-Output')} を使います`);
+      if (n === 'get-childitem' && (c.bind.get('Include') || c.bind.get('Exclude')) && c.bind.get('Include') && !has(c, 'Recurse') && !/\*/.test(text(val(c, 'Path')) || '')) add('pitfall', x, `${q('-Include')} は、${q('-Recurse')} を付けるか、場所の終わりに ${q('\\*')} を書かないと、何も見つけません。${q('-Filter')} なら、そのままで絞り込めます`);
+      if (n === 'where-object') {
+        const f = c.bind.get('FilterScript');
+        const y = f && f.value && f.value.type === 'scriptblock' ? only(f.value.body) : null;
+        if (f && f.value && f.value.type === 'scriptblock' && !/\$(?:_|PSItem)\b/i.test(a.textOf(f.value))) {
+          const e = f.value.body.body[0];
+          if (e && e.type === 'pipeline' && e.elems[0].type === 'command') add('pitfall', f.value, `項目の名前の前に ${q('$_.')} が要ります。${q(`$_.${a.textOf(e.elems[0].name || e.elems[0])}`)} のように書きます`);
+        }
+        if (y && y.type === 'array') add('pitfall', f.value, '条件の中の「,」は、「かつ」の意味にはなりません。-and でつなぎます');
+      }
+      if (c.alias && c.alias.only === '5' && /^(?:trcm|npssc|ipsn|epsn)$/i.test(c.word)) add('pitfall', c.nameNode, `${q(c.word)} という別名は、Windows PowerShell 5.1 だけにあります。PowerShell 7 では ${q(c.name)} と書きます`);
+      if (c.alias && c.alias.only === '5' && /^(?:curl|wget|sc|sort)$/i.test(c.word)) add('pitfall', c.nameNode, c.word.toLowerCase() === 'sc' ? `Windows PowerShell 5.1 では ${q('Set-Content')} の別名、PowerShell 7 ではサービスを調べる ${q('sc.exe')} になります` : `Windows PowerShell 5.1 では ${q(c.name)} の別名ですが、PowerShell 7 では本物の ${q(`${c.word}.exe`)} が動きます。引数の書き方が違うので、どちらかを名前で書くと確かです`);
+      // 5.1 での文字コード
+      if (/^(?:set-content|add-content|out-file|export-csv|get-content|import-csv)$/.test(n) && !c.bind.get('Encoding') && !/^(?:env|variable|alias|function):/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) {
+        const enc = { 'out-file': 'UTF-16', 'set-content': 'Shift_JIS', 'add-content': 'Shift_JIS', 'export-csv': 'ASCII（日本語は「?」になる）', 'get-content': 'Shift_JIS', 'import-csv': 'UTF-8' }[n];
+        if (n === 'export-csv') add('pitfall', x, `Windows PowerShell 5.1 では、日本語が「?」になります。${q('-Encoding UTF8')} を付けると、日本語も書けます`);
+        else if (n === 'get-content') { if (/[^\x00-\x7f]/.test(src)) add('pitfall', x, `Windows PowerShell 5.1 では、${enc} として読みます。UTF-8 のファイルなら ${q('-Encoding UTF8')} を付けないと、日本語が文字化けします`); } else if (n !== 'import-csv') add('pitfall', x, `書き込む文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では ${enc} です。そろえるなら ${q('-Encoding UTF8')} を付けます`);
+      }
+      if (n === 'export-csv' && !has(c, 'NoTypeInformation')) add('pitfall', x, `Windows PowerShell 5.1 では、1 行目に型の名前（${q('#TYPE …')}）が入ります。要らなければ ${q('-NoTypeInformation')} を付けます`);
+      if (n === 'select-object' && c.bind.get('Property') && nc && /^(?:Stop|Remove|Restart)-/.test(nc.name)) add('pitfall', x, '項目だけを取り出した結果は、もとのプロセスやファイルそのものではないので、次のコマンドで使えないことがあります。操作のあとに取り出します');
+      if (c.spec.seven && !c.spec.five && a.core(c)) add('pitfall', c.nameNode, `${q(c.name)} は PowerShell 7 だけのコマンドです。Windows PowerShell 5.1 では動きません`);
+      if (c.spec.five && !c.spec.seven && a.core(c)) add('pitfall', c.nameNode, `${q(c.name)} は Windows PowerShell 5.1 だけのコマンドです。PowerShell 7 にはありません${{ 'Get-WmiObject': '。Get-CimInstance を使います', 'Get-EventLog': '。Get-WinEvent を使います', 'Invoke-WmiMethod': '。Invoke-CimMethod を使います' }[c.name] || ''}`);
+      for (const b of c.bind.bound) if (b.param && b.param.only === '7' && c.spec.five && a.core(c) && !a.both(b.param, c)) add('pitfall', b.arg, `${q(`-${b.param.name}`)} は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります`);
+      if (c.bind.need.length && !c.piped && !c.help) {
+        const need = c.bind.need.filter((p) => p.name !== 'InputObject' && (n !== 'new-item' || p.name === 'Path')).map((p) => q(`-${p.name}`));
+        if (need.length) add('pitfall', x, `${need.join('、')} を書いていないので、動かすと入力を求められます`, { need: true });
+      }
+    }
+
+    for (const c of a.commands) {
+      const first = c.node.args[0];
+      if (c.nameNode && first && first.type === 'paren' && first.start === c.nameNode.end && (c.kind === 'function' || c.kind === 'cmdlet')) add('pitfall', first, `PowerShell では、コマンドの引数を ${q('( )')} で囲みません。${only(first.inner) && only(first.inner).type === 'array' ? `${q('( , )')} は、1 つの配列として渡ります。` : ''}${q(`${c.word} 値1 値2`)} のように、空白で区切って並べます`);
+    }
+
+    walk(a.ast, (x) => {
+      if (x.type === 'binary') {
+        const op = base(x.op);
+        const l = bare(x.left);
+        const rr = bare(x.right);
+        if ((op === 'eq' || op === 'ne') && isVar(rr, /^null$/i) && l.type === 'var' && !isVar(l, /^(?:_|psitem|null|true|false)$/i)) add('pitfall', x, `${q('$null')} は左に書くほうが確かです（${q(`$null -${op} ${a.textOf(x.left)}`)}）。右に書くと、左が配列のときに、比べる代わりに絞り込みになります`);
+        if (/^(?:not)?contains$/.test(op) && l.type === 'string') add('pitfall', x, `${q(`-${x.op}`)} は、配列の中に同じものがあるかを調べます。文字列の一部を探すなら ${q('-like "*文字*"')} か ${q('-match')} を使います`);
+        if (/^(?:not)?like$/.test(op) && rr.type === 'string' && !(rr.parts || []).some((p) => p.type !== 'text') && !/[*?[]/.test(rr.value)) add('pitfall', x, `${q(`-${x.op}`)} の右に ${q('*')} がないので、全体が同じときだけ合います。一部を探すなら ${q(`"*${rr.value}*"`)} と書きます`);
+      }
+      if (x.type === 'cmdexpr' && x.redirs.length && cond(x)) add('pitfall', x, `${q('>')} は「より大きい」ではなく、ファイルへの書き込みになります。大きさを比べるなら ${q(x.redirs[0].op === '<' ? '-lt' : '-gt')} を使います`);
+      if (x.type === 'string' && x.kind === 'double' && x.parts) {
+        x.parts.forEach((p, k) => {
+          const t = x.parts[k + 1];
+          const m = p.type === 'var' && t && t.type === 'text' && /^(\.[A-Za-z]\w*|\[[^\]]+\])/.exec(t.value);
+          if (!m || /^\.(?:txt|log|csv|json|xml|ps1|psm1|zip|bak|html?|js|css|md|exe|dll|msi|jpe?g|png|gif|pdf|xlsx?|docx?|pptx?|ini|conf|ya?ml|sql|bat|cmd|old|tmp|dat|db|local|com|net|org|jp|co|io)$/i.test(m[1])) return;
+          const v = a.textOf(p);
+          add('pitfall', { start: p.start, end: p.end + m[1].length }, `文字列の中では ${q(v)} だけが値に置き換わり、${q(m[1])} は文字のまま残ります。項目の値を入れるなら ${q(`$(${v}${m[1]})`)} と書きます`, { fix: 'sub' });
+        });
+      }
+      if (x.type === 'redir' && x.op === '>' && !(isVar(bare(x.target), /^null$/i))) {
+        const p = a.commands.find((c) => c.node.redirs.includes(x));
+        if (p) same({ pipe: p.pipe, at: p.at + 1 }, text(x.target), x);
+      }
+    });
+    // 条件の中に書いてあるか
+    function cond(e) {
+      let hit = false;
+      walk(a.ast, (x) => {
+        const list = x.type === 'if' ? x.clauses.map((c) => c.cond.inner) : x.type === 'while' || x.type === 'dowhile' ? [x.cond.inner || x.cond] : [];
+        if (list.some((p) => p && p.type === 'pipeline' && p.elems.includes(e))) hit = true;
+        if (x.type === 'command') { const c = a.byNode.get(x); const f = c && c.name === 'Where-Object' && c.bind.get('FilterScript'); if (f && f.value && f.value.type === 'scriptblock' && f.value.body.body.some((s) => s.type === 'pipeline' && s.elems.includes(e))) hit = true; }
+      });
+      return hit;
+    }
+    // if ($x = 1)
+    walk(a.ast, (x) => {
+      if (x.type !== 'if') return;
+      for (const c of x.clauses) { const p = c.cond.inner; if (p && p.type === 'assign' && p.op === '=' && p.right.type === 'pipeline' && only(p.right) && literal(only(p.right)) !== null) add('pitfall', p, `${q('=')} は、比べるのではなく、値を入れる記号です。比べるなら ${q('-eq')} を使います`); }
+    });
+    for (const s of a.tree.seven) add('pitfall', s, `${s.text}は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります`);
+    for (const t of a.tree.traps) add('pitfall', t, t.message || t.text);
+
+    // 同じ文は 1 回だけ。重いものから出す
+    const seen = new Set();
+    const RANK = { danger: 0, caution: 1, pitfall: 2 };
+    return out.filter((w) => !seen.has(w.text) && seen.add(w.text)).sort((x, y) => RANK[x.level] - RANK[y.level] || x.start - y.start);
+  }
+
+  root.CmdletDanger = { check };
+}(typeof window === 'undefined' ? globalThis : window));

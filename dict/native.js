@@ -1,0 +1,306 @@
+/*
+ * PowerShell からもよく使う、Windows のプログラム（.exe）と、ほかのツールの説明。
+ * 引数の付け方はプログラムごとに違うので、全体の紹介と、よく使う形の説明だけを書く。
+ *
+ * 1 行の形式
+ *   名前 | 変更が起きるか（r 参照のみ、c 変更あり、m 場合による） | 紹介
+ *   > 正規表現 | 変更が起きるか | 引数がこの形のときの説明      すぐ上のプログラムのもの。先に合ったものを使う。{1} は正規表現の 1 つ目の ()
+ */
+(function (root) {
+  'use strict';
+
+  const TEXT = `
+    ipconfig | r | IP アドレスなどのネットワークの設定を出す
+    > ^[/-]all\\b | r | ネットワークの設定を、MAC アドレスや DNS サーバーまで詳しく出す
+    > ^[/-]release | c | 自動で受け取った IP アドレスを解放する（通信が切れる）
+    > ^[/-]renew | c | IP アドレスを受け取り直す
+    > ^[/-]flushdns | c | DNS キャッシュを消す
+    > ^[/-]displaydns | r | DNS キャッシュを出す
+    ping | r | 相手に ping を送り、つながるかを調べる
+    > -t\\b | r | 相手に ping を送り続ける（Ctrl+C で止める）
+    tracert | r | 相手までの経路を調べる
+    pathping | r | 相手までの経路と、パケットの損失率を調べる
+    nslookup | r | 名前から IP アドレスを調べる（DNS）
+    netstat | r | 通信の接続の一覧を出す
+    > ^-\\w*[ab]\\w*o|^-\\w*o\\w*a | r | 通信の接続と待ち受けているポートを、使っているプロセス ID と一緒に出す
+    arp | r | IP アドレスと MAC アドレスの対応を出す
+    > ^[/-]d\\b | c | IP アドレスと MAC アドレスの対応を消す
+    > ^[/-]s\\b | c | IP アドレスと MAC アドレスの対応を足す
+    route | m | 通信の経路を調べるか、変える
+    > ^print\\b | r | 通信の経路の一覧を出す
+    > \\b(?:add|delete|change)\\b | c | 通信の経路を変える
+    netsh | m | ネットワークの設定を調べるか、変える
+    > \\bshow\\b | r | ネットワークの設定を出す
+    > \\b(?:set|add|delete|reset|connect|disconnect)\\b | c | ネットワークの設定を変える
+    sudo | m | 続くコマンドを、管理者として動かす（Windows 11 24H2 以降で、設定で有効にしたときだけ使える）
+    hostname | r | パソコンの名前を出す
+    whoami | r | 今のユーザーの名前を出す
+    > ^[/-]all | r | 今のユーザーの名前、入っているグループ、持っている権限を出す
+    > ^[/-]groups | r | 今のユーザーが入っているグループを出す
+    > ^[/-]priv | r | 今のユーザーが持っている権限を出す
+    systeminfo | r | OS、メモリ、更新プログラムなどの情報をまとめて出す
+    tasklist | r | 動いているプロセスの一覧を出す
+    taskkill | c | プロセスを止める
+    > (?=.*[/-]f\\b)(?=.*[/-]im\\s+(\\S+)) | c | {1} という名前のプロセスを、すべて強制的に止める
+    > (?=.*[/-]f\\b)(?=.*[/-]pid\\s+(\\S+)) | c | ID が {1} のプロセスを、強制的に止める
+    > [/-]im\\s+(\\S+) | c | {1} という名前のプロセスを、すべて止める
+    > [/-]pid\\s+(\\S+) | c | ID が {1} のプロセスを止める
+    shutdown | m | パソコンの電源を切るか、再起動する
+    > ^[/-]a\\b | c | 予約したシャットダウンを取り消す
+    > [/-]r\\b | c | パソコンを再起動する
+    > [/-]s\\b | c | パソコンの電源を切る
+    > [/-]l\\b | c | サインアウトする
+    > [/-]h\\b | c | 休止状態にする
+    logoff | c | サインアウトする
+    robocopy | c | フォルダーを丸ごとコピーする
+    > [/-]l\\b | r | コピーせずに、何がコピーされるかだけを出す
+    > [/-]mir\\b | c | コピー先を、コピー元と同じ中身にする（コピー元にないものは、コピー先から消える）
+    > [/-]move?\\b | c | フォルダーの中身を移す（コピー元からは消える）
+    > [/-]e\\b | c | フォルダーを、中のフォルダーも含めてコピーする
+    xcopy | c | ファイルやフォルダーをコピーする
+    > [/-]l\\b | r | コピーせずに、何がコピーされるかだけを出す
+    icacls | m | ファイルやフォルダーのアクセス権を調べるか、変える
+    > [/-](?:grant|deny|remove|inheritance|reset|setowner|restore|setintegritylevel)\\b | c | ファイルやフォルダーのアクセス権を変える
+    > [/-]save\\b | c | アクセス権をファイルに保存する
+    > ^\\S+$ | r | {0} のアクセス権を出す
+    takeown | c | ファイルやフォルダーの所有者を、自分にする
+    attrib | m | ファイルの属性（読み取り専用や隠しファイルなど）を調べるか、変える
+    > [+-][rashi]\\b | c | ファイルの属性を変える
+    cipher | m | ファイルの暗号化を調べるか、変える
+    compact | m | ファイルの圧縮を調べるか、変える
+    fsutil | m | ファイルシステムの細かい情報を調べるか、変える
+    mklink | c | リンクを作る（cmd だけの命令なので、PowerShell では cmd /c mklink と書く）
+    chkdsk | m | ドライブに問題がないかを調べる
+    > [/-][frbx]\\b | c | ドライブを調べて、問題を直す
+    diskpart | m | ディスクの分け方を変える画面を開く
+    format.com | c | ドライブをフォーマットする（中身はすべて消える）
+    sfc | m | Windows のファイルが壊れていないかを調べる
+    > [/-]scannow | c | Windows のファイルを調べて、壊れていれば直す
+    > [/-]verifyonly | r | Windows のファイルを調べるだけで、直さない
+    dism | m | Windows のコンポーネントや機能を調べるか、直す
+    > [/-]restorehealth | c | Windows のコンポーネントを調べて、壊れていれば直す
+    > [/-](?:checkhealth|scanhealth|get-\\w+) | r | Windows のコンポーネントや機能を調べる
+    > [/-](?:enable-feature|disable-feature|add-\\w+|remove-\\w+|cleanup-image) | c | Windows のコンポーネントや機能を変える
+    sc.exe | m | サービスを調べるか、変える
+    > ^(?:\\\\\\\\\\S+\\s+)?(?:query|queryex|qc|qdescription|qfailure)\\b | r | サービスの状態や設定を出す
+    > ^(?:\\\\\\\\\\S+\\s+)?start\\s+(\\S+) | c | サービス {1} を始める
+    > ^(?:\\\\\\\\\\S+\\s+)?stop\\s+(\\S+) | c | サービス {1} を止める
+    > ^(?:\\\\\\\\\\S+\\s+)?delete\\s+(\\S+) | c | サービス {1} を消す
+    > ^(?:\\\\\\\\\\S+\\s+)?create\\s+(\\S+) | c | サービス {1} を作る
+    > ^(?:\\\\\\\\\\S+\\s+)?config\\s+(\\S+) | c | サービス {1} の設定を変える
+    net | m | ユーザー、共有フォルダー、サービスなどを調べるか、変える
+    > ^use\\b.*[/-]delete | c | 共有フォルダーとのつなぎを切る
+    > ^use\\s+\\S+\\s+\\\\ | c | 共有フォルダーをドライブにつなぐ
+    > ^use$ | r | つないでいる共有フォルダーの一覧を出す
+    > ^start\\s+(.+)$ | c | サービス {1} を始める
+    > ^start$ | r | 動いているサービスの一覧を出す
+    > ^stop\\s+(.+)$ | c | サービス {1} を止める
+    > ^user\\b.*[/-]add | c | ユーザーを作る
+    > ^user\\b.*[/-]delete | c | ユーザーを消す
+    > ^user\\s+\\S+$|^user$ | r | ユーザーの情報を出す
+    > ^localgroup\\b.*[/-]add | c | グループにユーザーを入れるか、グループを作る
+    > ^localgroup\\b.*[/-]delete | c | グループからユーザーを外すか、グループを消す
+    > ^localgroup\\b | r | グループの情報を出す
+    > ^(?:view|share|session|accounts|statistics|time)$ | r | 共有フォルダーや接続などの情報を出す
+    reg | m | レジストリを調べるか、変える
+    > ^query\\b | r | レジストリの値を出す
+    > ^delete\\b | c | レジストリのキーや値を消す
+    > ^add\\b | c | レジストリにキーや値を足す
+    > ^import\\b | c | ファイルの中身を、レジストリに取り込む
+    > ^export\\b | c | レジストリの中身を、ファイルに書き出す
+    regedit | m | レジストリを直す画面を開く
+    regsvr32 | c | DLL を登録する
+    schtasks | m | タスクスケジューラのタスクを調べるか、変える
+    > [/-]query\\b | r | タスクの一覧を出す
+    > [/-]create\\b | c | タスクを登録する
+    > [/-]delete\\b | c | タスクを消す
+    > [/-]run\\b | c | タスクを今すぐ動かす
+    > [/-]end\\b | c | 実行中のタスクを止める
+    > [/-]change\\b | c | タスクの内容を変える
+    wevtutil | m | イベントログを調べるか、変える
+    > ^(?:qe|query-events|el|enum-logs|gl|get-log|gli)\\b | r | イベントログを読む
+    > ^(?:cl|clear-log)\\b | c | イベントログの記録をすべて消す
+    gpupdate | c | グループポリシー（組織で決めた設定）を取り込み直す
+    gpresult | r | 適用されているグループポリシー（組織で決めた設定）を出す
+    bcdedit | m | Windows の起動の設定を調べるか、変える
+    powercfg | m | 電源の設定を調べるか、変える
+    > [/-](?:list|l|query|q|getactivescheme|a|availablesleepstates|lastwake|requests)\\b | r | 電源の設定を出す
+    > [/-](?:batteryreport|energy|sleepstudy)\\b | c | 電池や電源の使い方を調べて、ファイルに書き出す
+    manage-bde | m | BitLocker（ドライブの暗号化）を調べるか、変える
+    > ^-status | r | BitLocker（ドライブの暗号化）の状態を出す
+    vssadmin | m | シャドウコピー（ドライブのバックアップ）を調べるか、変える
+    > ^list\\b | r | シャドウコピー（ドライブのバックアップ）の一覧を出す
+    > ^delete\\b | c | シャドウコピー（ドライブのバックアップ）を消す
+    cmdkey | m | 保存してあるユーザー名とパスワードを調べるか、変える
+    > [/-]list | r | 保存してあるユーザー名とパスワードの一覧を出す（パスワードは出ない）
+    > [/-](?:add|generic|delete) | c | 保存してあるユーザー名とパスワードを変える
+    certutil | m | 証明書を調べるか、ファイルのハッシュ値などを計算する
+    > ^-hashfile | r | ファイルのハッシュ値を計算する
+    > ^-(?:encode|decode|urlcache) | c | ファイルを変換するか取ってきて、保存する
+    msiexec | c | アプリ（.msi）を入れるか、消す
+    winget | m | アプリを探すか、入れるか、消す
+    > ^(?:search|list|show|source\\s+list|--version|-v)\\b | r | アプリの情報を出す
+    > ^(?:install|add)\\b | c | アプリを入れる
+    > ^(?:upgrade|update)\\s+\\S | c | アプリを新しくする
+    > ^(?:upgrade|update)$ | r | 新しくできるアプリの一覧を出す
+    > ^(?:uninstall|remove|rm)\\b | c | アプリを消す
+    > ^export\\b | c | 入っているアプリの一覧を、ファイルに書き出す
+    > ^import\\b | c | ファイルに書いてあるアプリを、まとめて入れる
+    choco | m | アプリを探すか、入れるか、消す（Chocolatey）
+    > ^(?:list|search|info|outdated)\\b | r | アプリの情報を出す（Chocolatey）
+    > ^(?:install|upgrade|uninstall)\\b | c | アプリを入れるか、新しくするか、消す（Chocolatey）
+    scoop | m | アプリを探すか、入れるか、消す（Scoop）
+    wsl | m | Windows の中で Linux を動かす
+    > ^(?:-l|--list|--status|--version)\\b | r | 入っている Linux の一覧や状態を出す
+    > ^--install\\b | c | Windows の中で動く Linux を入れる
+    > ^--shutdown\\b|^--terminate\\b|^-t\\b | c | 動いている Linux を止める
+    > ^--unregister\\b | c | 入れてある Linux を、中のファイルごと消す
+    > ^--update\\b | c | Linux を動かす仕組みを新しくする
+    cmd | m | コマンドプロンプト（cmd）の命令を動かす
+    powershell | m | Windows PowerShell 5.1 を動かす
+    pwsh | m | PowerShell 7 を動かす
+    explorer | r | エクスプローラーでフォルダーを開く
+    notepad | r | メモ帳で開く
+    code | r | Visual Studio Code で開く
+    > --(?:un)?install-extension | c | Visual Studio Code の拡張機能を入れるか、消す
+    mstsc | r | リモートデスクトップで別のパソコンにつなぐ
+    clip | c | 受け取ったものを、クリップボードに入れる
+    findstr | r | 文字を含む行を探す
+    find.exe | r | 文字を含む行を探す
+    sort.exe | r | 行を並べ替える
+    where.exe | r | プログラムのファイルがある場所を調べる
+    fc.exe | r | 2 つのファイルを比べる
+    tree.com | r | フォルダーの中を、木の形で出す
+    more.com | r | 1 画面ずつ出す
+    timeout | r | 指定した秒数だけ待つ
+    msinfo32 | r | システム情報の画面を開く
+    quser | r | サインインしているユーザーの一覧を出す
+    query | r | サインインしているユーザーやセッションの一覧を出す
+    driverquery | r | 入っているドライバーの一覧を出す
+    w32tm | m | 時刻の同期の状態を調べるか、同期する
+    > [/-]query | r | 時刻の同期の状態を出す
+    > [/-](?:resync|config|register|unregister) | c | 時刻を同期するか、同期の設定を変える
+    tzutil | m | タイムゾーンを調べるか、変える
+    > [/-][gl]\\b | r | タイムゾーンを出す
+    > [/-]s\\b | c | タイムゾーンを変える
+    curl.exe | m | URL に要求を送り、返ってきたものを出す
+    > (?:^|\\s)(?:-\\w*[oO]\\b|--output\\b|--remote-name\\b) | c | URL の中身を、ファイルに保存する
+    > (?:^|\\s)(?:-X\\s*(?:POST|PUT|PATCH|DELETE)|--request\\s+(?:POST|PUT|PATCH|DELETE)|-d\\b|--data\\S*|-F\\b|-T\\b) | c | URL にデータを送る
+    > ^(?:-[sSiLkvIf]+\\s+)*['"]?https?://\\S+$ | r | URL の中身を取ってきて、画面に出す
+    tar | m | ファイルをまとめるか、取り出す
+    > ^-?\\w*t\\w*f? | r | まとめたファイルの中身の一覧を出す
+    > ^-?\\w*x | c | まとめたファイルから取り出す
+    > ^-?\\w*c | c | ファイルを 1 つにまとめる
+    ssh | m | 別のパソコンに入って操作する
+    ssh-keygen | c | SSH の鍵を作る
+    scp | c | 別のパソコンとのあいだで、ファイルをコピーする
+    sftp | m | 別のパソコンとのあいだで、ファイルをやり取りする
+    git | m | ファイルの変更の履歴を管理する
+    > ^(?:-C\\s+\\S+\\s+)?(?:status|log|diff|show|blame|shortlog|describe|rev-parse|ls-files|ls-remote|grep|reflog|cat-file|remote\\s+-v|--version|help)\\b | r | 変更の状態や履歴を出す
+    > ^(?:-C\\s+\\S+\\s+)?(?:branch|tag|remote|stash\\s+list)(?:\\s+(?:-a|-r|-v|-vv|--list))*$ | r | ブランチなどの一覧を出す
+    > ^(?:-C\\s+\\S+\\s+)?clone\\b | c | リポジトリを丸ごと取ってきて、コピーを作る
+    > ^(?:-C\\s+\\S+\\s+)?pull\\b | c | リモートの変更を取り込む
+    > ^(?:-C\\s+\\S+\\s+)?push\\b | c | ローカルの変更を、リモートに送る
+    > ^(?:-C\\s+\\S+\\s+)?fetch\\b | c | リモートの変更を、ローカルのファイルはそのままにして受け取る
+    > ^(?:-C\\s+\\S+\\s+)?add\\b | c | 次のコミットに含める変更を選ぶ
+    > ^(?:-C\\s+\\S+\\s+)?commit\\b | c | 変更を記録する
+    > ^(?:-C\\s+\\S+\\s+)?(?:checkout|switch)\\b | c | ブランチを切り替えるか、ファイルを戻す
+    > ^(?:-C\\s+\\S+\\s+)?reset\\b.*--hard | c | コミットしていない変更を捨てて、前の状態に戻す
+    gh | m | GitHub を操作する
+    docker | m | コンテナを動かす、調べる、消すなどする
+    > ^(?:ps|images|logs|inspect|stats|top|version|info|port|history|search|container\\s+ls|image\\s+ls|volume\\s+ls|network\\s+ls|compose\\s+(?:ps|logs|config))\\b | r | コンテナやイメージの情報を出す
+    > ^(?:rm|rmi|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
+    > ^(?:run|start|stop|restart|kill|pull|push|build|exec|compose|cp|tag|create|load|save)\\b | c | コンテナを動かすなどの操作をする
+    kubectl | m | Kubernetes を操作する
+    > ^(?:get|describe|logs|top|version|explain|cluster-info|api-resources)\\b | r | Kubernetes の状態を出す
+    terraform | m | サーバーなどの構成を、ファイルに書いたとおりにする
+    > ^(?:plan|show|output|validate|version|providers)\\b | r | 構成の変わる所を出すなど、調べるだけのことをする
+    az | m | Azure を操作する
+    aws | m | AWS を操作する
+    node | m | JavaScript を動かす（Node.js）
+    npm | m | JavaScript のパッケージを管理する
+    > ^(?:ls|list|view|outdated|audit$|search|--version|-v)\\b | r | JavaScript のパッケージの情報を出す
+    > ^(?:install|i|ci|update|uninstall|remove|rm)\\b | c | JavaScript のパッケージを入れるか、消す
+    npx | m | JavaScript のパッケージを、入れずに動かす
+    yarn | m | JavaScript のパッケージを管理する
+    pnpm | m | JavaScript のパッケージを管理する
+    python | m | Python を動かす
+    > ^(?:--version|-V)$ | r | Python の版を出す
+    py | m | Python を動かす
+    pip | m | Python のパッケージを管理する
+    > ^(?:list|show|freeze|check|--version)\\b | r | Python のパッケージの情報を出す
+    > ^(?:install|uninstall)\\b | c | Python のパッケージを入れるか、消す
+    dotnet | m | .NET のアプリを作る、動かすなどする
+    > ^(?:--version|--info|--list-sdks|--list-runtimes)\\b | r | .NET の版を出す
+    java | m | Java のプログラムを動かす
+    mvn | m | Java のプログラムをビルドする（Maven）
+    gradle | m | Java のプログラムをビルドする（Gradle）
+    msbuild | m | Visual Studio のプロジェクトをビルドする
+    nuget | m | .NET のパッケージを管理する
+    sqlcmd | m | SQL Server に SQL を送る
+    mysql | m | MySQL に SQL を送る
+    psql | m | PostgreSQL に SQL を送る
+    ffmpeg | c | 動画や音声を変換する
+    7z | m | ファイルを圧縮するか、展開する
+    openssl | m | 証明書や鍵を作るか、調べる
+    make | m | 決めた手順でビルドする
+    calc | r | 電卓を開く
+    control | r | コントロールパネルを開く
+    taskmgr | r | タスクマネージャーを開く
+    services.msc | r | サービスの画面を開く
+    devmgmt.msc | r | デバイスマネージャーを開く
+    eventvwr | r | イベントビューアーを開く
+    winver | r | Windows の版を出す
+    mspaint | r | ペイントを開く
+    start.exe | m | アプリを開く
+    subst | m | フォルダーに、ドライブの文字を付ける
+    net1 | m | ユーザー、共有フォルダー、サービスなどを調べるか、変える
+    nltest | m | ドメインとのつながりを調べる
+    dsregcmd | m | 会社のアカウントとのつながりを調べるか、変える
+    > [/-]status | r | 会社のアカウントとのつながりを出す
+    iisreset | c | Web サーバー（IIS）を再起動する
+    rundll32 | m | DLL の中の機能を動かす
+    wmic | m | Windows の管理情報を調べるか、変える（非推奨の古いツール）
+    vim | m | vim で開いて書き換える
+    nvim | m | Neovim で開いて書き換える
+    msg | c | 使っている人の画面にメッセージを出す
+    change | m | リモートデスクトップの設定を調べるか、変える
+    label | c | ドライブの名前を変える
+    defrag | m | ドライブを調べるか、最適化する
+    expand | c | .cab ファイルを展開する
+    waitfor | r | ほかのパソコンからの信号を待つ
+    ftp | m | 別のパソコンとのあいだで、ファイルをやり取りする
+    telnet | r | 相手のポートにつないで、文字をやり取りする
+    getmac | r | MAC アドレスを出す
+    oh-my-posh | m | 入力の行の見た目を変える
+  `;
+
+  const { NATIVE } = root.CmdletDict;
+  let last = null;
+  for (const l of TEXT.split('\n').map((x) => x.trim()).filter(Boolean)) {
+    if (l.startsWith('> ')) {
+      const m = /^> (.+) \| ([rcms]) \| (.+)$/.exec(l);
+      if (!m) throw new Error(`書き方が違います: ${l}`);
+      last.forms.push({ re: new RegExp(m[1], 'i'), effect: m[2], text: m[3] });
+      continue;
+    }
+    const [name, effect, sum] = l.split(' | ');
+    last = { name, effect, sum, forms: [] };
+    NATIVE.set(name.toLowerCase(), last);
+  }
+
+  // 名前（.exe などの拡張子はあってもなくてもよい）から探す。PowerShell の別名と同じ名前は、.exe まで書いたときだけ
+  function nativeOf(name) {
+    const low = name.toLowerCase().replace(/^.*[\\/]/, '');
+    return NATIVE.get(low) || NATIVE.get(low.replace(/\.(?:exe|com|cmd|bat)$/, '')) || NATIVE.get(`${low}.exe`) || NATIVE.get(`${low}.com`) || null;
+  }
+  // args は、引数を書いたままつないだもの
+  function nativeForm(info, args) {
+    for (const f of info.forms) {
+      const m = f.re.exec(args);
+      if (m) return { effect: f.effect, text: f.text.replace(/\{(\d)\}/g, (_, k) => `\u0001${m[Number(k)] || ''}\u0002`) };
+    }
+    return { effect: info.effect, text: info.sum };
+  }
+  Object.assign(root.CmdletDict, { nativeOf, nativeForm });
+}(typeof window === 'undefined' ? globalThis : window));

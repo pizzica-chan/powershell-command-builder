@@ -1,0 +1,157 @@
+/*
+ * コマンドの引数を、cmdlets-data.js の表と照らし合わせて、どの引数の値なのかを決める。
+ * PowerShell と同じように、名前は途中まででもよく、名前を省いた値は順番で決まる
+ */
+(function (root) {
+  'use strict';
+
+  const LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  const DATA = root.CmdletData;
+
+  // どのコマンドでも使える引数
+  const COMMON = [
+    ['Verbose', 'S', 'vb'], ['Debug', 'S', 'db'], ['ErrorAction', 'ActionPreference', 'ea'], ['WarningAction', 'ActionPreference', 'wa'], ['InformationAction', 'ActionPreference', 'infa'], ['ProgressAction', 'ActionPreference', 'proga', '7'],
+    ['ErrorVariable', '', 'ev'], ['WarningVariable', '', 'wv'], ['InformationVariable', '', 'iv'], ['OutVariable', '', 'ov'], ['OutBuffer', 'n', 'ob'], ['PipelineVariable', '', 'pv'],
+  ];
+  const ACTIONS = ['SilentlyContinue', 'Stop', 'Continue', 'Inquire', 'Ignore', 'Suspend', 'Break'];
+  /** @returns {any} */
+  function param(name, type, spec, aliases, values, only) {
+    const sets = new Map();
+    for (const m of (spec || '*').matchAll(/([a-zA-Z*])(\d*)(!?)(~?)(\+?)/g)) sets.set(m[1], { pos: m[2] === '' ? -1 : Number(m[2]), must: m[3] === '!', pipe: m[4] === '~', rest: m[5] === '+' });
+    return { name, type: type || '', kind: (type || '').replace('[]', ''), list: /\[\]$/.test(type || ''), sw: type === 'S', sets, aliases: aliases ? aliases.split(' ') : [], values: values ? values.split(' ') : [], only: only || '', common: false };
+  }
+
+  // 順番で決まる引数のうち、公開されている表に順番が載っていないもの（公式の説明から）
+  const POS = { 'Find-Module': 'Name', 'Get-InstalledModule': 'Name', 'Update-Module': 'Name', 'Get-PSRepository': 'Name', 'Set-PSRepository': 'Name SourceLocation', 'Find-Package': 'Name', 'Get-Package': 'Name', 'Get-AppxPackage': 'Name Publisher', 'Get-BitLockerVolume': 'MountPoint', 'Get-WindowsFeature': 'Name', 'Uninstall-WindowsFeature': 'Name', 'Import-Certificate': 'FilePath', 'Import-PfxCertificate': 'FilePath CertStoreLocation', 'Resolve-DnsName': 'Name Type' };
+
+  const specs = new Map();
+  const byLower = new Map(Object.keys(DATA).map((k) => [k.toLowerCase(), k]));
+  // コマンドの表。なければ null
+  function specOf(name) {
+    const key = byLower.get(name.toLowerCase());
+    if (!key) return null;
+    if (!specs.has(key)) {
+      const [module, flags, count, text] = DATA[key];
+      const params = text ? text.split(',').map((x) => param(...x.split('|'))) : [];
+      (POS[key] || '').split(' ').forEach((n, k) => { const p = params.find((x) => x.name === n); if (p) for (const s of p.sets.values()) s.pos = k; });
+      const loose = !/^M\./.test(module) && !params.some((p) => [...p.sets.values()].some((s) => s.pos >= 0));
+      if (flags.includes('s')) for (const [n, a] of [['WhatIf', 'wi'], ['Confirm', 'cf']]) params.push({ ...param(n, 'S', '', a), common: true });
+      for (const [n, t, a, only] of COMMON) params.push({ ...param(n, t, '', a, t === 'ActionPreference' ? ACTIONS.join(' ') : '', only), common: true });
+      specs.set(key, { name: key, module: module.replace(/^M\./, 'Microsoft.PowerShell.'), five: flags.includes('5'), seven: flags.includes('7'), win: flags.includes('w'), should: flags.includes('s'), sets: LETTERS.slice(0, count).split(''), params, loose });
+    }
+    return specs.get(key);
+  }
+
+  const aliases = new Map(root.CmdletAliases.split(',').map((x) => { const [k, to, only] = x.split(' '); return [k, { to, only: only || '' }]; }));
+
+  // 名前（途中まででもよい）に合う引数。2 つ以上に合えば、その一覧
+  function find(spec, name) {
+    const low = name.toLowerCase();
+    const exact = spec.params.filter((p) => p.name.toLowerCase() === low || p.aliases.some((a) => a.toLowerCase() === low));
+    if (exact.length) return [exact.find((p) => p.name.toLowerCase() === low) || exact[0]];
+    const own = spec.params.filter((p) => p.name.toLowerCase().startsWith(low) || p.aliases.some((a) => a.toLowerCase().startsWith(low)));
+    return own;
+  }
+
+  const isScript = (v) => v && v.type === 'scriptblock';
+  // 値が、その型として受け取れるかの見当。決められないものは、受け取れるとみなす
+  function fits(p, v) {
+    if (p.kind === 'b') return isScript(v) || v.type !== 'string';
+    if (p.kind === 'n' && v.type === 'string' && v.kind === 'bare') return /^[-+]?(?:\d|\.\d|0x)/.test(v.value) || Boolean(v.parts);
+    if (p.kind === 'n' && isScript(v)) return false;
+    if (p.kind === 'h' && v.type === 'string') return false;
+    if (p.kind === 'Guid' && v.type === 'string' && !v.parts) return /^\{?[0-9a-f]{8}-/i.test(v.value);
+    if (p.kind === '' && isScript(v)) return false;
+    return true;
+  }
+
+  /**
+   * command の引数を割り当てる。
+   * bound   { param, value（なければ null）, node（名前を書いた所。順番で決まったものは null）, arg }
+   * unknown 当てはまる引数がないもの { node, reason: 'name' | 'many' | 'extra' | 'value', near }
+   */
+  function bind(spec, args) {
+    const bound = [];
+    const unknown = [];
+    const loose = [];
+    let splat = false;
+    let rest = false;
+    for (let k = 0; k < args.length; k++) {
+      const a = args[k];
+      if (a.type === 'dashdash') { rest = true; continue; }
+      if (a.type === 'var' && a.splat) { splat = true; bound.push({ param: null, splat: true, value: a, node: null, arg: a }); continue; }
+      if (a.type !== 'param' || rest) { loose.push(a); continue; }
+      const hits = find(spec, a.name);
+      if (hits.length !== 1) {
+        const next = args[k + 1];
+        unknown.push({ node: a, reason: hits.length ? 'many' : 'name', near: hits.length ? hits.map((p) => p.name) : nearest(spec, a.name) });
+        // 値らしいものが続いていれば、いっしょに飛ばす
+        if (!a.colon && next && next.type !== 'param' && next.type !== 'dashdash') { unknown[unknown.length - 1].value = next; k++; }
+        continue;
+      }
+      const p = hits[0];
+      if (bound.some((b) => b.param === p)) { unknown.push({ node: a, reason: 'twice', near: [p.name] }); if (!p.sw && !a.colon && args[k + 1] && args[k + 1].type !== 'param') k++; continue; }
+      if (p.sw) { bound.push({ param: p, value: a.value, node: a, arg: a }); continue; }
+      if (a.colon) { bound.push({ param: p, value: a.value, node: a, arg: a }); continue; }
+      const next = args[k + 1];
+      if (next && next.type !== 'param' && next.type !== 'dashdash' && !(next.type === 'var' && next.splat)) { bound.push({ param: p, value: next, node: a, arg: a }); k++; } else if (next && next.type === 'param' && /^(?:\d|\.)/.test(next.name)) { bound.push({ param: p, value: next, node: a, arg: a }); k++; } else { bound.push({ param: p, value: null, node: a, arg: a }); unknown.push({ node: a, reason: 'value', near: [p.name] }); }
+    }
+
+    // 書いた名前から、使える引数の組を絞る
+    const all = spec.sets.length ? spec.sets : ['*'];
+    const allows = (p, s) => p.sets.has('*') || p.sets.has(s);
+    const at = (p, s) => p.sets.get(s) || p.sets.get('*');
+    let sets = all.filter((s) => bound.every((b) => !b.param || allows(b.param, s)));
+    const clash = !sets.length;
+    if (clash) sets = all;
+
+    // 名前を省いた値を、順番で割り当てる。組ごとに試して、いちばんよく合うものを選ぶ
+    const tryAll = (list) => {
+      let best = null;
+      for (const s of list) {
+        const taken = new Set(bound.map((b) => b.param));
+        const slots = spec.params.filter((p) => !taken.has(p) && allows(p, s) && at(p, s).pos >= 0).sort((x, y) => at(x, s).pos - at(y, s).pos);
+        const got = [];
+        const left = [];
+        let from = slots.length ? at(slots[0], s).pos : 0;
+        for (const v of loose) {
+          const p = slots[0];
+          if (!p) {
+            // 残りの値をすべて受け取る引数（Write-Host a b や、ForEach-Object { } { }）
+            const more = spec.params.find((x) => allows(x, s) && at(x, s).rest);
+            if (more) got.push({ p: more, v }); else left.push(v);
+            continue;
+          }
+          slots.shift();
+          got.push({ p, v, bad: !fits(p, v) });
+        }
+        if (!loose.length) from = 0;
+        const need = spec.params.filter((p) => allows(p, s) && at(p, s).must && !taken.has(p) && ![...taken].some((t) => t && (t.aliases.includes(p.name) || p.aliases.includes(t.name))) && !got.some((g) => g.p === p));
+        const cost = left.length * 100 + got.filter((g) => g.bad).length * 50 + from * 10 + need.length;
+        if (!best || cost < best.cost) best = { s, got, left, need, cost };
+      }
+      return best;
+    };
+    const best = tryAll(sets);
+    for (const g of best.got) bound.push({ param: g.p, value: g.v, node: null, arg: g.v, bad: g.bad });
+    for (const v of best.left) unknown.push({ node: v, reason: 'extra', near: [] });
+    bound.sort((a, b) => a.arg.start - b.arg.start);
+    const get = (name) => bound.find((b) => b.param && b.param.name === name) || null;
+    return { spec, bound, unknown, splat, set: best.s, need: splat || clash ? [] : best.need, clash, get };
+  }
+
+  // 打ち間違いとみられる名前の候補
+  function distance(a, b) {
+    const d = Array.from({ length: a.length + 1 }, (_, k) => [k]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let x = 1; x <= a.length; x++) for (let y = 1; y <= b.length; y++) d[x][y] = Math.min(d[x - 1][y] + 1, d[x][y - 1] + 1, d[x - 1][y - 1] + (a[x - 1] === b[y - 1] ? 0 : 1));
+    return d[a.length][b.length];
+  }
+  function closest(name, list) {
+    const low = name.toLowerCase();
+    return list.map((x) => [x, distance(low, x.toLowerCase())]).filter(([, k]) => k <= Math.max(1, Math.floor(low.length / 4))).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([x]) => x);
+  }
+  const nearest = (spec, name) => closest(name, spec.params.map((p) => p.name));
+
+  root.CmdletBind = { specOf, bind, find, aliases, closest, names: () => Object.keys(DATA) };
+}(typeof window === 'undefined' ? globalThis : window));

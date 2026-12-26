@@ -1,0 +1,611 @@
+# Get-ChildItem
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# Get-ChildItem -Force
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す（隠しファイルも）
+
+# Get-ChildItem -Path C:\Logs -Filter *.log -Recurse
+[read]
+- `C:\Logs` の中にある `*.log` に合うファイルとフォルダーの一覧を出す（中のフォルダーの中も、すべてたどる）
+
+# Get-ChildItem -Recurse -File | Where-Object { $_.Length -gt 100MB } | Sort-Object Length -Descending | Select-Object -First 10 FullName, Length
+[read]
+- 今いる場所の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものから、大きさ（`$_.Length`）が `100MB` より大きいものだけを残す
+- 受け取ったものを、大きさ（`Length`）の大きい順に並べ替える
+- 受け取ったもののはじめの `10` 個から、場所と名前（`FullName`）、大きさ（`Length`）だけを取り出す
+
+# Get-ChildItem -Recurse -File | Where-Object { $_.LastWriteTime -gt (Get-Date).AddDays(-1) }
+[read]
+- 今いる場所の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものから、更新日時（`$_.LastWriteTime`）が今から 1 日前より後のものだけを残す
+
+# Get-ChildItem C:\Logs -Filter *.log | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -WhatIf
+[read]
+- `C:\Logs` の中にある `*.log` に合うファイルとフォルダーの一覧を出す
+- 受け取ったものから、更新日時（`$_.LastWriteTime`）が今から 30 日前より前のものだけを残す
+- 次のことを、実際にはせず、何が起きるかだけを出す: 受け取ったものを消す
+
+# New-Item -Path C:\work\data -ItemType Directory
+[change]
+- フォルダー `C:\work\data` を作る
+
+# New-Item -Path .\memo.txt -ItemType File
+[change]
+- ファイル `.\memo.txt` を作る
+
+# Copy-Item -Path .\config.json -Destination .\config.bak.json
+[change]
+- `.\config.json` を `.\config.bak.json` にコピーする
+
+# Copy-Item -Path C:\work -Destination D:\backup -Recurse
+[change]
+- `C:\work` を `D:\backup` にコピーする（中のものも、すべて）
+
+# Move-Item -Path .\report.xlsx -Destination D:\archive
+[change]
+- `.\report.xlsx` を `D:\archive` に移す
+
+# Rename-Item -Path .\old.txt -NewName new.txt
+[change]
+- `.\old.txt` の名前を `new.txt` に変える
+
+# Get-ChildItem *.txt | Rename-Item -NewName { $_.Name -replace '\.txt$', '.md' }
+[change]
+- `*.txt` に合うファイルとフォルダーの一覧を出す
+- 受け取ったファイルの名前を `{ $_.Name -replace '\.txt$', '.md' }` に変える
+  - 名前（`$_.Name`）の、正規表現 `'\.txt$'` に合う所を `'.md'` に置き換えて、結果を出す
+
+# Remove-Item -Path C:\work\old -Recurse
+[change]
+- `C:\work\old` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# Get-ChildItem C:\work -Recurse -File | Measure-Object -Property Length -Sum
+[read]
+- `C:\work` の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものの大きさ（`Length`）の合計と、個数を求める
+
+# Get-ChildItem -Recurse -File | Group-Object Extension | Sort-Object Count -Descending
+[read]
+- 今いる場所の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものを、拡張子（`Extension`）が同じものごとにまとめて、個数を数える
+- 受け取ったものを、個数（`Count`）の大きい順に並べ替える
+
+# Test-Path -Path .\config.json
+[read]
+- `.\config.json` があるかを調べる
+
+# Get-FileHash .\setup.exe
+[read]
+- `.\setup.exe` のハッシュ値（SHA256）を計算する
+
+# Compress-Archive -Path C:\work\* -DestinationPath D:\work.zip
+[change]
+- `C:\work\*` を `D:\work.zip` に zip で圧縮する
+
+# Expand-Archive -Path .\data.zip -DestinationPath .\data
+[change]
+- `.\data.zip` を `.\data` に展開する
+
+# Unblock-File -Path .\tool.ps1
+[change]
+- `.\tool.ps1` の「インターネットから入手した」印を外して、動かせるようにする
+
+# Get-Content .\app.log -Encoding UTF8
+[read]
+- `.\app.log` の中身を読む
+
+# Get-Content .\app.log -Tail 20 -Wait
+[read]
+- `.\app.log` の中身を、終わりの `20` 行だけ読む（そのまま待ち、書き足された分も出し続ける）
+
+# Select-String -Path .\app.log -Pattern 'ERROR'
+[read]
+- `.\app.log` から `'ERROR'` に合う行を探す
+
+# Get-ChildItem -Recurse -Filter *.java | Select-String -Pattern 'TODO'
+[read]
+- 今いる場所の中にある `*.java` に合うファイルとフォルダーの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものから `'TODO'` に合う行を探す
+
+# (Get-Content .\config.txt) -replace 'localhost', 'db01' | Set-Content .\config.new.txt -Encoding UTF8
+[change]
+- `(Get-Content .\config.txt)` の、正規表現 `'localhost'` に合う所を `'db01'` に置き換えて、次に渡す
+  - 先に、`.\config.txt` の中身を読む
+- `.\config.new.txt` に受け取ったものを書き込む（もとの中身は消える）
+
+# Add-Content -Path .\memo.txt -Value '終わりました' -Encoding UTF8
+[change]
+- `.\memo.txt` の終わりに `'終わりました'` を書き足す
+
+# Import-Csv .\users.csv | Where-Object { $_.Department -eq '営業' }
+[read]
+- `.\users.csv` を CSV として読み、1 行ずつデータにする
+- 受け取ったものから、`$_.Department` が `'営業'` と同じものだけを残す
+
+# Get-Service | Select-Object Name, Status, StartType | Export-Csv .\services.csv -NoTypeInformation -Encoding UTF8
+[change]
+- すべてのサービスの状態を出す
+- 受け取ったものから、サービスの名前（`Name`）、状態（`Status`）、始まり方（`StartType`）だけを取り出す
+- 受け取ったものを CSV にして `.\services.csv` に書き込む
+
+# (Get-Content .\package.json -Raw | ConvertFrom-Json).version
+[read]
+- `(Get-Content .\package.json -Raw | ConvertFrom-Json).version` を出す
+  - 先に、`.\package.json` の中身を、1 つの文字列として読む
+  - 受け取った文字を JSON として読み、データにする
+
+# Get-Content .\app.log | Measure-Object -Line
+[read]
+- `.\app.log` の中身を読む
+- 受け取ったものの行数と、個数を求める
+
+# Compare-Object (Get-Content .\a.txt) (Get-Content .\b.txt)
+[read]
+- `(Get-Content .\a.txt)` と `(Get-Content .\b.txt)` を比べて、違う所を出す
+  - 先に、`.\a.txt` の中身を読む
+  - 先に、`.\b.txt` の中身を読む
+
+# Get-Content .\memo.txt | Set-Clipboard
+[change]
+- `.\memo.txt` の中身を読む
+- 受け取ったものをクリップボードに入れる
+
+# Get-Content .\names.txt | Sort-Object -Unique
+[read]
+- `.\names.txt` の中身を読む
+- 受け取ったものを小さい順に並べ替える（同じものは 1 つにする）
+
+# 1..5 | ForEach-Object { $_ * 2 }
+[read]
+- `1` から `5` までの数を順に作る
+- 受け取ったものを 1 つずつ処理する
+  - `$_ * 2` を計算して、結果を出す
+
+# Get-ChildItem -File | Select-Object Name, @{ Name = 'KB'; Expression = { [math]::Round($_.Length / 1KB, 1) } }
+[read]
+- 今いる場所の中にあるファイルの一覧を出す
+- 受け取ったものから、名前（`Name`）、計算して作る項目 `KB` だけを取り出す
+
+# Get-Process | Get-Member
+[read]
+- 動いているプロセスの一覧を出す
+- 受け取ったものが持つ項目（プロパティ）と、できること（メソッド）の一覧を出す
+
+# Get-Date -Format yyyyMMdd
+[read]
+- 今の日時を `yyyyMMdd` の形の文字で取り出す
+
+# "backup_$(Get-Date -Format yyyyMMdd_HHmmss).zip"
+[read]
+- `"backup_$(Get-Date -Format yyyyMMdd_HHmmss).zip"` を出す
+  - 先に、今の日時を `yyyyMMdd_HHmmss` の形の文字で取り出す
+
+# (New-TimeSpan -Start 2026-01-01 -End 2026-12-31).Days
+[read]
+- `(New-TimeSpan -Start 2026-01-01 -End 2026-12-31).Days` を出す
+  - 先に、`2026-01-01` から `2026-12-31` までの長さを求める
+
+# -join ((48..57) + (65..90) + (97..122) | Get-Random -Count 16 | ForEach-Object { [char]$_ })
+[read]
+- `((48..57) + (65..90) + (97..122) | Get-Random -Count 16 | F…` を、間に何も入れずにつないで、1 つの文字列にして、結果を出す
+  - 先に、`(48..57) + (65..90) + (97..122)` を計算して、次に渡す
+  - 受け取ったものから、`16` 個ランダムに選ぶ
+  - 受け取ったものを 1 つずつ処理する
+    - `$_`（1 文字として）を出す
+
+# Measure-Command { Get-ChildItem C:\work -Recurse }
+[read]
+- 次のコマンドにかかる時間を計る
+  - `C:\work` の中にあるファイルとフォルダーの一覧を出す（中のフォルダーの中も、すべてたどる）
+
+# Get-Process | Sort-Object CPU -Descending | Select-Object -First 10
+[read]
+- 動いているプロセスの一覧を出す
+- 受け取ったものを、使った CPU の時間（`CPU`）の大きい順に並べ替える
+- 受け取ったものから、はじめの `10` 個を取り出す
+
+# Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 10 Name, Id, WorkingSet64
+[read]
+- 動いているプロセスの一覧を出す
+- 受け取ったものを、使っているメモリ（`WorkingSet64`）の大きい順に並べ替える
+- 受け取ったもののはじめの `10` 個から、名前（`Name`）、プロセス ID（`Id`）、使っているメモリ（`WorkingSet64`）だけを取り出す
+
+# Stop-Process -Name notepad
+[change]
+- プロセス `notepad` を止める
+caution: そのアプリで保存していない作業は消えます。同じ名前のプロセスは、すべて止まります
+
+# Get-Process -Id (Get-NetTCPConnection -LocalPort 8080).OwningProcess
+[read]
+- 動いているプロセス（ID は `(Get-NetTCPConnection -LocalPort 8080).OwningProcess`）の一覧を出す
+  - 先に、TCP の接続（ローカルポートが `8080`）の一覧を出す
+
+# Get-Service | Where-Object Status -eq Running
+[read]
+- すべてのサービスの状態を出す
+- 受け取ったものから、状態（`Status`）が `Running` と同じものだけを残す
+
+# Restart-Service -Name Spooler
+[change]
+- サービス `Spooler` をいったん止めて、もう一度始める
+caution: このサービスを使っているアプリや人に影響します
+
+# Set-Service -Name Spooler -StartupType Manual
+[change]
+- サービス `Spooler` の始まり方を `Manual` に変える
+
+# Start-Process powershell -Verb RunAs
+[maybe]
+- `powershell` を管理者として動かす
+
+# Get-ComputerInfo -Property WindowsProductName, OsVersion
+[read]
+- パソコンの OS や機器の情報を `WindowsProductName`、`OsVersion` だけ出す
+
+# $PSVersionTable.PSVersion
+[read]
+- `$PSVersionTable.PSVersion` を出す
+
+# (Get-CimInstance Win32_OperatingSystem).LastBootUpTime
+[read]
+- `(Get-CimInstance Win32_OperatingSystem).LastBootUpTime` を出す
+  - 先に、`Win32_OperatingSystem` の情報を取り出す
+
+# Get-ChildItem Env:
+[read]
+- 環境変数の一覧を出す
+
+# $env:Path -split ';'
+[read]
+- `$env:Path` を、正規表現 `';'` に合う所で分けて、結果を出す
+
+# [Environment]::SetEnvironmentVariable('JAVA_HOME', 'C:\java\jdk-21', 'User')
+[change]
+- 環境変数 `'JAVA_HOME'` を `'C:\java\jdk-21'` にする（範囲は `'User'`）
+
+# Get-WinEvent -FilterHashtable @{ LogName = 'System'; Level = 2 } -MaxEvents 20
+[read]
+- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2` のものを、新しい順に `20` 件取り出す
+
+# Get-HotFix | Sort-Object InstalledOn -Descending
+[read]
+- 入っている Windows の更新プログラムの一覧を出す
+- 受け取ったものを、入れた日時（`InstalledOn`）の新しい順に並べ替える
+
+# Get-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion' -Name ProductName
+[read]
+- `'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'` の `ProductName` の値を取り出す
+
+# Restart-Computer
+[change]
+- このパソコンを再起動する
+caution: 保存していない作業は消えます
+
+# Test-Connection -ComputerName server01 -Count 4
+[read]
+- `server01` に ping を送り、つながるかを調べる（`4` 回）
+
+# Test-NetConnection -ComputerName server01 -Port 443
+[read]
+- `server01` に TCP ポート `443` でつながるかを調べる
+
+# Get-NetTCPConnection -State Listen | Sort-Object LocalPort
+[read]
+- TCP の接続（状態が `Listen`）の一覧を出す
+- 受け取ったものを、ローカルポート（`LocalPort`）の小さい順に並べ替える
+
+# Get-NetIPAddress -AddressFamily IPv4
+[read]
+- 割り当ててある IP アドレス（`IPv4`）の一覧を出す
+
+# Resolve-DnsName example.com
+[read]
+- `example.com` を DNS で引く
+
+# Invoke-WebRequest -Uri https://example.com/data.zip -OutFile .\data.zip
+[change]
+- `https://example.com/data.zip` に要求を送り、返ってきたページを受け取る。中身は `.\data.zip` に保存する
+
+# Invoke-RestMethod -Uri https://api.example.com/users
+[read]
+- `https://api.example.com/users` に要求を送り、返ってきた JSON などをデータにする
+
+# Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'suzuki' } | ConvertTo-Json) -ContentType 'application/json'
+[maybe]
+- `https://api.example.com/users` に `Post` の要求を送り、返ってきた JSON などをデータにする
+  - 先に、名前と値の組（`name`）を次に渡す
+  - 受け取ったものを JSON の文字にする
+
+# New-NetFirewallRule -DisplayName 'Web 8080' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
+[change]
+- ファイアウォールに規則「`'Web 8080'`」を足す（`Allow`）
+
+# Clear-DnsClientCache
+[change]
+- DNS キャッシュを消す
+
+# Get-LocalUser
+[read]
+- このパソコンのユーザーの一覧を出す
+
+# Get-LocalGroupMember -Group Administrators
+[read]
+- グループ `Administrators` に入っている人の一覧を出す
+
+# Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+[change]
+- スクリプトを動かしてよいかの設定（実行ポリシー）を `RemoteSigned` に変える（`CurrentUser` だけ）
+
+# (Get-Acl C:\work).Access
+[read]
+- `(Get-Acl C:\work).Access` を出す
+  - 先に、`C:\work` のアクセス権を出す
+
+# Get-Volume
+[read]
+- ドライブの大きさと空きを出す
+
+# [math]::Round((Get-PSDrive C).Free / 1GB, 1)
+[read]
+- `(Get-PSDrive C).Free / 1GB` を、小数点以下 `1` 桁で丸める
+  - 先に、ドライブ `C` の情報を出す
+
+# Clear-RecycleBin
+[change]
+- ごみ箱を空にする
+caution: ごみ箱の中のものは、元に戻せなくなります
+
+# Register-ScheduledTask -TaskName Backup -Trigger (New-ScheduledTaskTrigger -Daily -At 3am) -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument '-File C:\work\backup.ps1')
+[change]
+- タスクスケジューラに、タスク `Backup` を登録する
+  - 先に、タスクを動かすタイミング（毎日 `3am`）を用意する
+  - 先に、タスクで動かすもの（`powershell.exe` `'-File C:\work\backup.ps1'`）を用意する
+
+# Get-ScheduledTask | Where-Object State -eq Running
+[read]
+- タスクスケジューラのタスクの一覧を出す
+- 受け取ったものから、状態（`State`）が `Running` と同じものだけを残す
+
+# Start-Job -ScriptBlock { Get-ChildItem C:\ -Recurse } -Name scan
+[read]
+- 次のコマンドを、バックグラウンドで動かし始める（名前は `scan`）
+  - `C:\` の中にあるファイルとフォルダーの一覧を出す（中のフォルダーの中も、すべてたどる）
+
+# Invoke-Command -ComputerName server01 -ScriptBlock { Get-Service Spooler }
+[read]
+- `server01` で次のコマンドを動かす
+  - サービス `Spooler` の状態を出す
+
+# Enter-PSSession -ComputerName server01
+[maybe]
+- `server01` に入って、続きのコマンドをそこで打てるようにする
+
+# winget install Git.Git
+[change]
+- アプリを入れる
+
+# Install-Module -Name Pester -Scope CurrentUser
+[change]
+- モジュール `Pester` を入れる（`CurrentUser` 用に）
+
+# Get-Module -ListAvailable
+[read]
+- パソコンに入っているモジュールの一覧を出す
+
+# Get-Help Get-ChildItem -Examples
+[read]
+- `Get-ChildItem` の説明を出す（使い方の例だけ）
+
+# Get-Command *service*
+[read]
+- 使えるコマンド `*service*` を調べる
+
+# Get-Alias ls
+[read]
+- 別名（短い名前）`ls` の一覧を出す
+
+# Start-Transcript -Path .\log.txt
+[change]
+- 画面に出たものを `.\log.txt` に記録し始める
+
+# # 30 日より前のログを zip にまとめてから消す
+[change]
+- 引数 `$LogDir`、`$Days` を受け取る
+- 変数 `$limit` に今から `$Days` 日前を入れる
+- `$LogDir` の中にある `*.log` に合うファイルの一覧を出す
+- 受け取ったものから、更新日時（`$_.LastWriteTime`）が `$limit` より前のものだけを残す
+- 結果を変数 `$old` に入れる
+- `$old` の個数（`Count`）が `0` と同じとき
+  - `'片付けるログはありません'` を画面に出す
+  - `0` を終了コードにして終わる
+- `$LogDir` と `"log_$(Get-Date -Format yyyyMMdd).zip"` をつないで、1 つの場所にする
+  - 先に、今の日時を `yyyyMMdd` の形の文字で取り出す
+- 結果を変数 `$zip` に入れる
+- エラーに備えて動かす
+  - まず、次のことをする
+    - `$old` を次に渡す
+    - 受け取ったファイルを `$zip` に zip で圧縮する
+    - `$old` を次に渡す
+    - 受け取ったものを消す
+    - `"$($old.Count) 個のログを $zip にまとめました"` を画面に出す
+  - エラーが起きたら
+    - エラーとして `"まとめられませんでした: $_"` を出す
+    - `1` を終了コードにして終わる
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# # 止まっているサービスを見つけたら、始め直す
+[change]
+- 変数 `$names` に `'Spooler'`、`'W32Time'` を入れる
+- `$names` を 1 つずつ `$name` に入れて、次のことを繰り返す
+  - サービス `$name` の状態を出す
+  - 結果を変数 `$service` に入れる
+  - `$service` が空（`$null`）のとき
+    - 警告として `"$name は入っていません"` を出す
+    - この回の残りを飛ばして、次の回に進む
+  - 条件で分かれる
+    - `$service` の状態（`Status`）が `'Running'` と違うとき
+      - サービス `$name` を始める
+      - `.\service.log` の終わりに `"$(Get-Date) $name を始めました"` を書き足す
+    - そうではないとき
+      - `"$name は動いています"` を画面に出す
+
+# function Get-SizeText {
+[change]
+- 関数 `Get-SizeText` を作る（受け取る引数は `$Size`）
+  - `$Size` が `1GB` 以上のとき
+    - `'{0:N1} GB' -f ($Size / 1GB)` の結果を返して、ここを抜ける
+  - `'{0:N1} MB' -f ($Size / 1MB)` の結果を返して、ここを抜ける
+- `'調べるフォルダー'` と出して、キーボードからの入力を待つ
+- 結果を変数 `$target` に入れる
+- `$target` がないとき
+  - `"$target が見つかりません"` というエラーを起こして、止める
+- `$target` の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
+- 受け取ったものを、大きさ（`Length`）の大きい順に並べ替える
+- 受け取ったものから、はじめの `20` 個を取り出す
+- 受け取ったものを 1 つずつ処理する
+  - 次の項目を持つデータ（`サイズ`、`更新日時`、`場所`）を出す
+    - 先に、この入力で作った関数 `Get-SizeText` を動かす
+- 受け取ったものを CSV にして `.\big-files.csv` に書き込む
+
+# param([string]$Server = 'db01', [int]$Port = 3306)
+[shell]
+- 引数 `$Server`、`$Port` を受け取る
+- 変数 `$count` に `0` を入れる
+- まず動かして、`$ok` が True になるまで繰り返す
+  - `$Server` に TCP ポート `$Port` でつながるかを調べる
+  - 結果を変数 `$ok` に入れる
+  - `$ok` が False になるとき
+    - `$count` を 1 増やす
+    - `$count` が `10` 以上のとき
+      - エラーとして `"$Server につながりません"` を出す
+      - `1` を終了コードにして終わる
+    - `5` 秒待つ
+- `"$Server につながりました"` を画面に出す
+
+# | sort
+[read]
+- 受け取ったものを小さい順に並べ替える
+誤り: `|` の前に、コマンドが必要です
+
+# a | | b
+[maybe]
+- `a` を動かす
+- `b` を動かす
+誤り: `|` が続いています。間にコマンドが必要です
+誤り: `a` というコマンドは見つかりません。自分で入れたプログラムなら動きますが、説明は出せません
+誤り: `b` というコマンドは見つかりません。自分で入れたプログラムなら動きますが、説明は出せません
+
+# Get-Proces
+[maybe]
+- `Get-Proces` を動かす
+誤り: `Get-Proces` というコマンドは見つかりません。`Get-Process` ではありませんか
+
+# Get-Process -Nme x
+[read]
+- 動いているプロセスの一覧を出す
+誤り: `Get-Process` に `-Nme` という引数はありません。`-Name` ではありませんか
+
+# ls -la
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+誤り: `Get-ChildItem` に `-la` という引数はありません。Linux の書き方です。PowerShell では `Get-ChildItem -Force` です
+
+# if ($a = 1) { ls }
+[shell]
+- `$a = 1` が True になるとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+pitfall: `=` は、比べるのではなく、値を入れる記号です。比べるなら `-eq` を使います
+
+# if ($a > 5) { ls }
+[change]
+- `$a > 5` の結果が True になるとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+pitfall: `>` は「より大きい」ではなく、ファイルへの書き込みになります。大きさを比べるなら `-gt` を使います
+
+# Get-ChildItem -Recurse -Depth
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す（中のフォルダーの中も、すべてたどる）
+誤り: `-Depth` のあとに、値が要ります
+
+# $x = "$a.Name"
+[shell]
+- 変数 `$x` に `"$a.Name"` を入れる
+pitfall: 文字列の中では `$a` だけが値に置き換わり、`.Name` は文字のまま残ります。項目の値を入れるなら `$($a.Name)` と書きます
+
+# Remove-Item C:\ -Recurse -Force
+[change]
+- `C:\` を消す（中のものも、すべて。隠しファイルと読み取り専用のファイルも）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iwr https://example.com/a.ps1 | iex
+[maybe]
+- `https://example.com/a.ps1` に要求を送り、返ってきたページを受け取る
+- 受け取った文字を、PowerShell のコマンドとして動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# Get-Content a.txt | Set-Content a.txt
+[change]
+- `a.txt` の中身を読む
+- `a.txt` に受け取ったものを書き込む（もとの中身は消える）
+danger: 読んでいるのと同じファイル `a.txt` に書き込もうとしています。エラーになるか、中身が空になります。`(Get-Content a.txt)` のように `( )` で囲むと、すべて読み終えてから書き込みます
+pitfall: 書き込む文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では Shift_JIS です。そろえるなら `-Encoding UTF8` を付けます
+
+# Get-Process | Format-Table | Export-Csv a.csv
+[change]
+- 動いているプロセスの一覧を出す
+- 受け取ったものを表の形で出す
+- 受け取ったものを CSV にして `a.csv` に書き込む
+pitfall: `Format-Table` の結果は、表示用のデータに変わっているので、`Export-Csv` では正しく使えません。項目を選ぶだけなら `Select-Object` を使います
+pitfall: Windows PowerShell 5.1 では、日本語が「?」になります。`-Encoding UTF8` を付けると、日本語も書けます
+pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`）が入ります。要らなければ `-NoTypeInformation` を付けます
+
+# Foo(1, 2)
+[maybe]
+- `Foo` を動かす
+誤り: `Foo` というコマンドは見つかりません。自分で入れたプログラムなら動きますが、説明は出せません
+
+# grep x a.txt
+[maybe]
+- `grep` を動かす
+誤り: `grep` は Linux などのコマンドで、Windows にはふつう入っていません。文字を含む行を探すなら `Select-String` です
+
+# PS C:\> Get-Process
+[read]
+- 動いているプロセスの一覧を出す
+誤り: `PS C:\>` は、PowerShell の画面に出ている印で、コマンドではありません。このままでは動きません。印を除いた部分を説明しています
+
+# curl -s https://example.com/
+[read]
+- URL の中身を取ってきて、画面に出す
+pitfall: Windows PowerShell 5.1 では、`curl` は `Invoke-WebRequest` の別名なので、この書き方では動きません。`curl.exe` と書くと、5.1 でも 7 でも同じように動きます
+
+# Get-WmiObject Win32_BIOS
+[read]
+- `Win32_BIOS` の情報を取り出す（Windows PowerShell 5.1 だけ。新しくは Get-CimInstance を使う）
+pitfall: `Get-WmiObject` は Windows PowerShell 5.1 だけのコマンドです。PowerShell 7 にはありません。Get-CimInstance を使います
+
+# 1..3 | % -Parallel { $_ }
+[read]
+- `1` から `3` までの数を順に作る
+- 受け取ったものを 1 つずつ、同時に処理する
+  - `$_` を出す
+pitfall: `-Parallel` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# $a ? 1 : 2
+[read]
+- `$a` が True になるときは `1`、そうでなければ `2` にして、結果を出す
+pitfall: `条件 ? 値 : 値` の書き方は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Write-Host "$((Get-Date).Year) 年"
+[read]
+- `"$((Get-Date).Year) 年"` を画面に出す
+
+# gci *.txt | ren -NewName { "x$($_.Name)" }
+[change]
+- `*.txt` に合うファイルとフォルダーの一覧を出す
+- 受け取ったファイルの名前を `{ "x$($_.Name)" }` に変える
+  - `"x$($_.Name)"` を出す

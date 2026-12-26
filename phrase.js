@@ -1,0 +1,373 @@
+/*
+ * 式や値を、日本語の言い方にする。
+ *   noun   「`$x` の個数」のような、名前の形
+ *   verb   「`$x` を大文字にする」のような、動きの形
+ *   cond   「大きさが `1MB` より大きい」のような、「とき」や「もの」の前に置ける形
+ * コードの部分は \u0001 と \u0002 で囲む（dom.js の rich が色を付ける）
+ */
+(function (root) {
+  'use strict';
+  const Net = root.NetText;
+  const Dict = root.CmdletDict;
+  const { literal, only, bare } = root.CmdletAnalyze;
+
+  const MAX = 60;
+  const codeOf = (text) => {
+    const s = text.replace(/\s*\n\s*/g, ' ').trim();
+    return `\u0001${s.length > MAX ? `${s.slice(0, MAX - 1)}…` : s}\u0002`;
+  };
+  // 日本語どうしの間と、かっこや読点のそばの空白を取る
+  const JA = '\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff60々';
+  // コードと日本語の間には、空白を 1 つ置く。かっこや読点のそばには置かない
+  const tidy = (s) => s.replace(/ {2,}/g, ' ')
+    .replace(/\u0002(?=[\u3041-\u30ff\u4e00-\u9fff])/g, '\u0002 ').replace(/([\u3041-\u30ff\u4e00-\u9fff])\u0001/g, '$1 \u0001')
+    .replace(new RegExp(`([${JA}]) +(?=[${JA}])`, 'g'), '$1')
+    .replace(/ +(?=[（）、。」])/g, '').replace(/([（、。「）]) +/g, '$1').replace(/）（/g, '。').trim();
+
+  // 比べる演算子。[合うとき, 合わないとき]
+  const COMPARE = {
+    eq: ['が {b} と同じ', 'が {b} と違う'],
+    ne: ['が {b} と違う', 'が {b} と同じ'],
+    gt: ['が {b} より大きい', 'が {b} 以下の'],
+    ge: ['が {b} 以上の', 'が {b} より小さい'],
+    lt: ['が {b} より小さい', 'が {b} 以上の'],
+    le: ['が {b} 以下の', 'が {b} より大きい'],
+    like: ['が {b} の形に合う', 'が {b} の形に合わない'],
+    notlike: ['が {b} の形に合わない', 'が {b} の形に合う'],
+    match: ['が正規表現 {b} に合う', 'が正規表現 {b} に合わない'],
+    notmatch: ['が正規表現 {b} に合わない', 'が正規表現 {b} に合う'],
+    contains: ['の中に {b} がある', 'の中に {b} がない'],
+    notcontains: ['の中に {b} がない', 'の中に {b} がある'],
+    in: ['が {b} のどれかと同じ', 'が {b} のどれとも違う'],
+    notin: ['が {b} のどれとも違う', 'が {b} のどれかと同じ'],
+    is: ['が {b} 型の', 'が {b} 型ではない'],
+    isnot: ['が {b} 型ではない', 'が {b} 型の'],
+  };
+  // 日時を比べるとき
+  const DATE = {
+    gt: ['が {b} より後の', 'が {b} 以前の'],
+    ge: ['が {b} 以降の', 'が {b} より前の'],
+    lt: ['が {b} より前の', 'が {b} 以降の'],
+    le: ['が {b} 以前の', 'が {b} より後の'],
+  };
+  // True か False の項目
+  const BOOL = {
+    psiscontainer: ['フォルダーである', 'フォルダーではない'],
+    isreadonly: ['読み取り専用の', '読み取り専用ではない'],
+    exists: ['ある', 'ない'],
+    hasexited: ['終わっている', '終わっていない'],
+    enabled: ['使えるようになっている', '使えないようになっている'],
+    responding: ['応答している', '応答していない'],
+    iswindows: ['Windows で動いている', 'Windows ではない所で動いている'],
+    islinux: ['Linux で動いている', 'Linux ではない所で動いている'],
+    ismacos: ['macOS で動いている', 'macOS ではない所で動いている'],
+  };
+  const base = (op) => op.toLowerCase().replace(/^[ci](?=(?:not)?(?:eq|ne|gt|ge|lt|le|like|match|contains|in|replace|split)$)/, '');
+  const caseNote = (op) => (/^c(?:not)?(?:eq|ne|gt|ge|lt|le|like|match|contains|in)$/i.test(op) && op.toLowerCase() !== 'contains' ? '（大文字と小文字を区別して）' : '');
+
+  // a は analyze.js の結果
+  function make(a) {
+    const code = (x) => (x ? codeOf(a.textOf(x)) : '…');
+
+    const isIt = (x) => x && x.type === 'var' && /^(?:_|psitem)$/i.test(x.name);
+    // 項目の名前の意味。kind は、項目を持つものの種類
+    function propText(name, kind) {
+      const low = String(name).toLowerCase();
+      const own = kind && Net.PROPS[kind] && Net.PROPS[kind].get(low);
+      return own || (!kind || !Net.PROPS[kind] ? Net.PROPS.any.get(low) || '' : low === 'count' ? '個数' : '');
+    }
+    const propName = (name, kind) => { const t = propText(name, kind); return t ? `${t}（\u0001${name}\u0002）` : `\u0001${name}\u0002`; };
+
+    function member(x) {
+      const name = x.name.type === 'string' ? x.name.value : null;
+      if (name === null) return code(x);
+      if (x.static) {
+        const s = Net.staticOf(x.target.name || '', name);
+        return s ? s[1] : code(x);
+      }
+      const kind = a.kinds.get(x) || '';
+      const p = propText(name, kind);
+      if (isIt(x.target)) return p ? `${p}（${code(x)}）` : code(x);
+      if (!p) return code(x);
+      const t = bare(x.target);
+      if (x.target.type === 'paren' && t.type === 'paren') return code(x);
+      if (t.type === 'var' || (t.type === 'member' && isIt(t.target))) return `${noun(t)} の${p}（\u0001${name}\u0002）`;
+      return `${code(t)} の${p}（\u0001${name}\u0002）`;
+    }
+
+    const list = (items, f = noun) => (items.length <= 4 ? items.map(f).join('、') : `${items.slice(0, 3).map(f).join('、')} など ${items.length} 個`);
+
+    // (Get-Date) や [datetime]::Now
+    function isNow(x) {
+      const p = x && (x.type === 'paren' ? x.inner : x.type === 'subexpr' && x.body.length === 1 ? x.body[0] : null);
+      if (p && p.type === 'pipeline' && p.elems.length === 1 && p.elems[0].type === 'command') {
+        const c = a.byNode.get(p.elems[0]);
+        return c && c.name === 'Get-Date' && !p.elems[0].args.length;
+      }
+      return x && x.type === 'member' && x.static && /^(?:system\.)?datetime$/i.test(x.target.name || '') && /^now$/i.test(x.name.value || '');
+    }
+    const UNITS = { years: '年', months: 'か月', days: '日', hours: '時間', minutes: '分', seconds: '秒', milliseconds: 'ミリ秒' };
+    // (Get-Date).AddDays(-7) を「今から 7 日前」に
+    function shifted(x) {
+      if (x.type !== 'call' || x.static || x.args.length !== 1 || x.name.type !== 'string') return '';
+      const m = /^add(\w+)$/i.exec(x.name.value);
+      const unit = m && UNITS[m[1].toLowerCase()];
+      if (!unit) return '';
+      const v = bare(x.args[0]);
+      const minus = v.type === 'unary' && v.op === '-' ? v.child : null;
+      const text = (v.type === 'number' ? v.text : minus && minus.type === 'number' ? `-${minus.text}` : '').trim();
+      const from = isNow(x.target) ? '今' : isNow(only(x.target) || {}) ? '今' : noun(x.target);
+      if (text) return `${from}から ${text.replace(/^-/, '')} ${unit}${text.startsWith('-') ? '前' : '後'}`;
+      if (minus) return `${from}から ${noun(minus)} ${unit}前`;
+      return `${from}から ${noun(v)} ${unit}後`;
+    }
+
+    function indexText(x) {
+      const k = literal(x.index);
+      const t = noun(x.target);
+      if (x.index.type === 'number' || (x.index.type === 'unary' && x.index.op === '-' && x.index.child.type === 'number')) {
+        const n = Number(a.textOf(x.index).replace(/\s/g, ''));
+        if (n === 0) return `${t} の先頭`;
+        if (n === -1) return `${t} の最後`;
+        if (n > 0) return `${t} の ${n + 1} 番目`;
+        return `${t} の、後ろから ${-n} 番目`;
+      }
+      if (k !== null) return `${t} の ${code(x.index)} の値`;
+      if (x.index.type === 'binary' && x.index.op === '..') return `${t} の ${code(x.index)} 番目（0 から数える）`;
+      return `${t} の ${code(x.index)} の所`;
+    }
+
+    function noun(x) {
+      if (x && x.missing) return '（まだ書いていない値）';
+      if (!x) return '';
+      switch (x.type) {
+        case 'member': return member(x);
+        case 'index': return indexText(x);
+        case 'paren': {
+          if (isNow(x)) return '今の日時';
+          const y = only(x.inner);
+          if (!y) return code(x);
+          return y.type === 'binary' && y.op !== '..' ? code(x) : noun(y);
+        }
+        case 'subexpr': { const y = only(x.body); return y && y.type !== 'binary' ? noun(y) : code(x); }
+        case 'arrayexpr': {
+          if (!x.body.length) return '空の配列';
+          const y = only(x.body);
+          return y ? noun(y) : x.body.every((s) => only(s)) ? list(x.body.map((s) => only(s))) : code(x);
+        }
+        case 'array': return list(x.items);
+        case 'hash': return hash(x);
+        case 'call': return shifted(x) || code(x);
+        case 'type': { const t = Net.typeText(x.name); return t ? `${t}（${code(x)}）` : code(x); }
+        case 'cast': {
+          const name = x.to.name || '';
+          const inside = noun(x.child);
+          if (/^(?:ordered|pscustomobject)$/i.test(name)) return inside.replace(/^名前と値の組/, name.toLowerCase() === 'ordered' ? '順番を保った、名前と値の組' : '次の項目を持つデータ');
+          const t = Net.typeText(name);
+          return t ? `${inside}（${t}として）` : code(x);
+        }
+        case 'binary':
+          if (x.op === '..') return `${noun(x.left)} から ${noun(x.right)} までの数`;
+          return code(x);
+        case 'pipeline': { const y = only(x); return y ? noun(y) : code(x); }
+        default: return code(x);
+      }
+    }
+    function hash(x) {
+      if (!x.pairs.length) return '空のハッシュテーブル';
+      const keys = x.pairs.map((p) => code(p.key));
+      return `名前と値の組（${keys.length <= 4 ? keys.join('、') : `${keys.slice(0, 3).join('、')} など ${keys.length} 個`}）`;
+    }
+
+    // METHODS と STATIC の文の形に、値を当てはめる
+    function fill(text, target, args) {
+      let s = text;
+      for (let k = 0; k < 3; k++) s = s.replace(/\[(!?)(\d):([^[\]]*)\]/g, (_, not, n, t) => (Boolean(args[n - 1]) !== Boolean(not) ? t : ''));
+      return tidy(s.replace(/\{(\d|\*)\}/g, (_, n) => (n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
+    }
+    function methodOf(x) {
+      const name = x.name.type === 'string' ? x.name.value : null;
+      if (name === null) return null;
+      if (x.static) {
+        const s = Net.staticOf(x.target.name || '', name);
+        if (s) return { effect: s[0], text: fill(s[1], '', x.args || []) };
+        if (/^new$/i.test(name)) return { effect: 'r', text: `${typeName(x.target.name)} を新しく作る` };
+        return null;
+      }
+      const m = Net.METHODS.get(name.toLowerCase());
+      return m ? { effect: m[0], text: fill(m[1], noun(x.target), x.args || []) } : null;
+    }
+    const typeName = (name) => { const t = Net.typeText(name || ''); return t ? `${t}（\u0001[${name}]\u0002）` : `\u0001${name}\u0002`; };
+
+    // 計算の演算子。文の形
+    function verb(x) {
+      const y = bare(x);
+      if (y.type === 'call') {
+        const s = shifted(y);
+        if (s) return `${s}の日時を求める`;
+        const m = methodOf(y);
+        if (m) return m.text;
+        return y.static ? `${typeName(y.target.name)} の ${code(y.name)} を呼び出す` : `${noun(y.target)} の ${code(y.name)} を呼び出す`;
+      }
+      if (y.type === 'binary') {
+        const op = base(y.op);
+        const cs = y.op.toLowerCase() !== op && /^c/i.test(y.op) ? '（大文字と小文字を区別して）' : '';
+        const l = noun(y.left);
+        const r = noun(y.right);
+        switch (op) {
+          case 'replace': {
+            const p = y.right.type === 'array' ? y.right.items : [y.right];
+            return `${l} の、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
+          }
+          case 'split': return `${l} を、正規表現 ${noun(y.right.type === 'array' ? y.right.items[0] : y.right)} に合う所で分ける${cs}`;
+          case 'join': return `${l} を ${r} でつないで、1 つの文字列にする`;
+          case 'f': return `${l} の {0} などの所に、${r} を順に入れる`;
+          case 'as': return `${l} を ${r} にする（できなければ空になる）`;
+          case '+': return stringy(y.left) || stringy(y.right) ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
+          case '-': case '*': case '/': case '%':
+            return `${code(y)} を計算する${op === '%' ? '（% は割った余り）' : ''}`;
+          case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': return `${code(y)} をビットごとに計算する`;
+          case '??': return `${l} が空（\u0001$null\u0002）なら ${r} を、そうでなければ ${l} を使う`;
+          case '..': return `${l} から ${r} までの数を順に作る`;
+          default: return `${cond(y).replace(/の$/, '')}かを調べる`;
+        }
+      }
+      if (y.type === 'unary') {
+        const op = y.op.toLowerCase();
+        if (op === '++') return `${noun(y.child)} を 1 増やす`;
+        if (op === '--') return `${noun(y.child)} を 1 減らす`;
+        if (op === 'not' || op === '!') return `${cond(y).replace(/の$/, '')}かを調べる`;
+        if (/join$/.test(op)) return `${noun(y.child)} を、間に何も入れずにつないで、1 つの文字列にする`;
+        if (/split$/.test(op)) return `${noun(y.child)} を、空白で分ける`;
+      }
+      if (y.type === 'ternary') return `${cond(y.cond)}ときは ${noun(y.yes)}、そうでなければ ${noun(y.no)} にする`;
+      if (y.type === 'cast' && bare(y.child).type === 'call') return `${verb(y.child)}。結果は${Net.typeText(y.to.name) || code(y.to)}にする`;
+      return '';
+    }
+    const stringy = (x) => { const y = bare(x); return y.type === 'string' || (y.type === 'binary' && y.op === '+' && (stringy(y.left) || stringy(y.right))); };
+    const chain = (x) => { const y = bare(x); return y.type === 'binary' && y.op === '+' ? [...chain(y.left), ...chain(y.right)] : [x]; };
+
+    // 条件。no が真なら、合わないときの言い方。「とき」や「もの」が続く形で返す
+    function cond(x, no = false) {
+      if (x && x.missing) return '（まだ書いていない条件）に合う';
+      const k = no ? 1 : 0;
+      if (!x) return '';
+      if (x.type === 'pipeline' || x.type === 'block' || x.type === 'body') {
+        const y = only(x);
+        if (y) return cond(y, no);
+        const p = x.type === 'pipeline' ? x : x.body && x.body.length === 1 ? x.body[0] : null;
+        if (p && p.type === 'pipeline' && p.elems.length === 1 && p.elems[0].type === 'command') {
+          const c = a.byNode.get(p.elems[0]);
+          if (c && c.name === 'Test-Path' && c.bind) {
+            const v = c.bind.get('Path') || c.bind.get('LiteralPath');
+            const t = c.bind.get('PathType');
+            if (v && v.value) return `${/^leaf$/i.test(literal(t && t.value) || '') ? 'ファイル ' : /^container$/i.test(literal(t && t.value) || '') ? 'フォルダー ' : ''}${noun(v.value)} が${no ? 'ない' : 'ある'}`;
+          }
+          if (c && c.name === 'Get-Command' && c.bind && c.bind.get('Name')) return `コマンド ${noun(c.bind.get('Name').value)} が${no ? '見つからない' : '見つかる'}`;
+        }
+        return `${code(x)} の結果が ${no ? 'False' : 'True'} になる`;
+      }
+      if (x.type === 'paren') { const y = only(x.inner); return cond(y || x.inner, no); }
+      if (x.type === 'unary' && /^(?:-?not|!)$/i.test(x.op)) return cond(x.child, !no);
+      if (x.type === 'binary') {
+        const raw = x.op.toLowerCase().replace(/^-/, '');
+        const op = base(raw);
+        if (op === 'and' || op === 'or') {
+          const both = (op === 'and') !== no;
+          return `${wrap(x.left, op, no).replace(/の$/, '')}、${both ? 'かつ、' : 'または、'}${wrap(x.right, op, no)}`;
+        }
+        if (op === 'xor') return `${cond(x.left, false)}と${cond(x.right, false)}の、${no ? '両方か、どちらでもない' : '片方だけの'}`;
+        const right = bare(x.right);
+        if ((op === 'eq' || op === 'ne') && (isNull(right) || isNull(bare(x.left)))) {
+          const other = isNull(right) ? x.left : x.right;
+          return `${noun(other)} が空（\u0001$null\u0002）${(op === 'eq') !== no ? 'の' : 'ではない'}`;
+        }
+        if ((op === 'eq' || op === 'ne') && right.type === 'var' && /^(?:true|false)$/i.test(right.name)) return cond(x.left, ((op === 'eq') === /^true$/i.test(right.name)) === no);
+        if ((op === 'eq' || op === 'ne') && right.type === 'string' && right.value === '' && !right.parts && !right.missing) return `${noun(x.left)} が空の文字列${(op === 'eq') !== no ? 'の' : 'ではない'}`;
+        const lk = a.kinds.get(bare(x.left)) || '';
+        const dated = DATE[op] && (isDate(x.left) || isDate(x.right) || lk === 'date');
+        const form = (dated ? DATE : COMPARE)[op];
+        if (form) return tidy(`${noun(x.left)} ${form[k].replace('{b}', op === 'is' || op === 'isnot' ? (right.type === 'type' ? Net.typeText(right.name) || code(right) : noun(right)) : noun(x.right))}`).replace(/ (?=[がの])/, ' ') + caseNote(raw);
+        return `${code(x)} が ${no ? 'False' : 'True'} になる`;
+      }
+      if (x.type === 'member' && x.name.type === 'string') {
+        const b = BOOL[String(x.name.value).toLowerCase()];
+        if (b) return isIt(x.target) ? b[k] : `${noun(x.target)} が${b[k]}`;
+        if (/^(?:count|length)$/i.test(x.name.value)) return `${noun(x)} が 0 ${no ? 'の' : 'ではない'}`;
+      }
+      if (x.type === 'var') {
+        const low = x.name.toLowerCase();
+        if (low === 'true') return no ? 'いつも合わない' : 'いつも合う';
+        if (low === 'false') return no ? 'いつも合う' : 'いつも合わない';
+        if (low === '?') return `直前のコマンドが${no ? 'うまくいかなかった' : 'うまくいった'}`;
+        if (BOOL[low]) return BOOL[low][k];
+      }
+      if (x.type === 'call' && x.name.type === 'string') {
+        const n = x.name.value.toLowerCase();
+        const t = noun(x.target);
+        const v = x.args[0] ? noun(x.args[0]) : '';
+        if (x.static && n === 'isnullorempty') return `${v} が空${no ? 'ではない' : 'の'}`;
+        if (x.static && n === 'isnullorwhitespace') return `${v} が空か空白だけ${no ? 'ではない' : 'の'}`;
+        if (!x.static && v) {
+          if (n === 'contains') return `${t} の中に ${v} が${no ? 'ない' : 'ある'}`;
+          if (n === 'containskey') return `${t} に ${v} という名前が${no ? 'ない' : 'ある'}`;
+          if (n === 'startswith') return `${t} が ${v} で${no ? '始まらない' : '始まる'}`;
+          if (n === 'endswith') return `${t} が ${v} で${no ? '終わらない' : '終わる'}`;
+        }
+        if (/^(?:exists)$/.test(n) && x.static) return `${v} が${no ? 'ない' : 'ある'}`;
+      }
+      return `${noun(x)} が ${no ? 'False' : 'True'} になる`;
+    }
+    // 「かつ」と「または」が混ざるときは、かっこで囲む
+    function wrap(x, op, no) {
+      const y = bare(x);
+      const t = cond(x, no);
+      return y.type === 'binary' && /^-?(?:and|or)$/i.test(y.op) && base(y.op.replace(/^-/, '')) !== op ? `「${t.replace(/の$/, '')}」という` : t;
+    }
+    const isNull = (x) => x && x.type === 'var' && /^null$/i.test(x.name);
+    function isDate(x) {
+      const y = bare(x);
+      if (isNow(x) || isNow(y)) return true;
+      if (y.type === 'call' && shifted(y)) return true;
+      if (y.type === 'cast') return /datetime/i.test(y.to.name);
+      if (y.type === 'member' && y.name.type === 'string') return /^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|now|today)$/i.test(y.name.value);
+      return y.type === 'var' && a.vars.get(y.name.toLowerCase()) === 'date';
+    }
+
+    // ---------- コマンドの引数の値 ----------
+
+    const PROPS = /^(?:Property|ExpandProperty|ExcludeProperty|GroupBy)$/;
+    // 計算して作る項目 @{ n='名前'; e={ 式 } }
+    function calc(x) {
+      const of = (re) => { const p = x.pairs.find((q) => q.key.type === 'string' && re.test(q.key.value)); return p ? p.value : null; };
+      const n = of(/^(?:n|name|l|label)$/i);
+      return { name: n && literal(only(n)), expr: of(/^(?:e|expression)$/i), format: of(/^(?:f|formatstring)$/i) };
+    }
+    // b は bind の 1 つ。c はコマンド
+    function value(b, c) {
+      const p = b.param;
+      const v = b.value;
+      if (!v) return '…';
+      if (p.name === 'FilterScript' && v.type === 'scriptblock') return cond(v.body);
+      if (p.kind === 'b' && v.type === 'scriptblock') return '次のコマンド';
+      if (p.kind === 'h' && /^Filter/.test(p.name) && bare(v).type === 'hash' && bare(v).pairs.length <= 4) return bare(v).pairs.map((x) => `${code(x.key)} が ${noun(x.value)}`).join('、').replace(/$/, ' の');
+      if (PROPS.test(p.name)) {
+        const items = bare(v).type === 'array' ? bare(v).items : [v];
+        const f = (i) => {
+          const t = literal(i);
+          if (i.type === 'hash') { const h = calc(i); return h.name ? `計算して作る項目 \u0001${h.name}\u0002` : '計算した値'; }
+          if (i.type === 'scriptblock') { const y = only(i.body); return y ? noun(y) : '計算した値'; }
+          return t !== null && !/[*?]/.test(t) ? propName(t, c.getKind) : t === '*' ? 'すべての項目' : noun(i);
+        };
+        return list(items, f);
+      }
+      if (b.hidden) return codeOf(v.value);
+      if (v.type === 'param' || bare(v).type === 'member') return isNow(v) ? noun(v) : code(v);
+      return noun(v);
+    }
+
+    return { code, noun, verb, cond, member, propName, propText, methodOf, value, calc, isNow, tidy, list, typeName, isIt, hash };
+  }
+
+  root.CmdletPhrase = { make, codeOf, tidy, base };
+}(typeof window === 'undefined' ? globalThis : window));
