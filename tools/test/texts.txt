@@ -322,7 +322,7 @@ caution: 保存していない作業は消えます
 
 # New-NetFirewallRule -DisplayName 'Web 8080' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
 [change]
-- ファイアウォールに規則「`'Web 8080'`」を足す（`Allow`）
+- ファイアウォールに規則「`'Web 8080'`」を足す（動きは `Allow`。`Inbound` の通信を対象にする。通信の種類は `TCP`。ローカルポートは `8080`）
 
 # Clear-DnsClientCache
 [change]
@@ -361,7 +361,7 @@ caution: ごみ箱の中のものは、元に戻せなくなります
 
 # Register-ScheduledTask -TaskName Backup -Trigger (New-ScheduledTaskTrigger -Daily -At 3am) -Action (New-ScheduledTaskAction -Execute powershell.exe -Argument '-File C:\work\backup.ps1')
 [change]
-- タスクスケジューラに、タスク `Backup` を登録する
+- タスクスケジューラに、タスク `Backup` を登録する（動かすものは `(New-ScheduledTaskAction -Execute powershell.exe -Argument …`）
   - 先に、タスクを動かすタイミング（毎日 `3am`）を用意する
   - 先に、タスクで動かすもの（`powershell.exe` `'-File C:\work\backup.ps1'`）を用意する
 

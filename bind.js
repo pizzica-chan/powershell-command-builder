@@ -106,11 +106,14 @@
     if (clash) sets = all;
 
     // 名前を省いた値を、順番で割り当てる。組ごとに試して、いちばんよく合うものを選ぶ
+    // 5.1 と 7 で引数の違うコマンドは、どちらか片方の引数だけで考える。どちらでも合うなら 7 のほう
+    const used = new Set(bound.map((b) => b.param && b.param.only).filter(Boolean));
+    const versions = used.size === 1 ? [...used] : ['7', '5'];
     const tryAll = (list) => {
       let best = null;
-      for (const s of list) {
+      for (const version of versions) for (const s of list) {
         const taken = new Set(bound.map((b) => b.param));
-        const slots = spec.params.filter((p) => !taken.has(p) && allows(p, s) && at(p, s).pos >= 0).sort((x, y) => at(x, s).pos - at(y, s).pos);
+        const slots = spec.params.filter((p) => !taken.has(p) && allows(p, s) && at(p, s).pos >= 0 && (!p.only || p.only === version)).sort((x, y) => at(x, s).pos - at(y, s).pos);
         const got = [];
         const left = [];
         let from = slots.length ? at(slots[0], s).pos : 0;
@@ -126,9 +129,9 @@
           got.push({ p, v, bad: !fits(p, v) });
         }
         if (!loose.length) from = 0;
-        const need = spec.params.filter((p) => allows(p, s) && at(p, s).must && !taken.has(p) && ![...taken].some((t) => t && (t.aliases.includes(p.name) || p.aliases.includes(t.name))) && !got.some((g) => g.p === p));
-        const cost = left.length * 100 + got.filter((g) => g.bad).length * 50 + from * 10 + need.length;
-        if (!best || cost < best.cost) best = { s, got, left, need, cost };
+        const need = spec.params.filter((p) => allows(p, s) && at(p, s).must && (!p.only || p.only === version) && !taken.has(p) && ![...taken].some((t) => t && (t.aliases.includes(p.name) || p.aliases.includes(t.name))) && !got.some((g) => g.p === p));
+        const cost = (version === '5' ? 0.5 : 0) + left.length * 100 + got.filter((g) => g.bad).length * 50 + from * 10 + need.length;
+        if (!best || cost < best.cost) best = { s, got, left, need: version === '5' && spec.five && spec.seven ? [] : need, cost }; // 7 の引数の組の情報を使っているので、5.1 で足りないものは決められない
       }
       return best;
     };

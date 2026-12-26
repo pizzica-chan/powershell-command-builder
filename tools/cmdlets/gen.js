@@ -19,6 +19,13 @@ const COMMON = new Set('Verbose Debug ErrorAction WarningAction InformationActio
 // Windows のモジュールのうち、入れるもの
 const MODULES = 'NetTCPIP NetAdapter DnsClient netsecurity SmbShare ScheduledTasks Storage Defender Appx Dism PrintManagement BitLocker BitsTransfer PnpDevice NetConnection International VpnClient PKI WindowsUpdate ServerManager TrustedPlatformModule SecureBoot PackageManagement PowerShellGet NetDiagnostics Microsoft.PowerShell.Archive'.split(' ');
 
+// Required の欄。ConnectionURI は WSMan: ドライブのときだけの引数なので、いつも必須とはしない（呼び出し側で外す）。
+// 「True (A, B), False (C)」のように、引数の組ごとに違うことがある
+function required(text, set) {
+  for (const [, yes, sets] of text.matchAll(/(True|False)\s*\(([^)]*)\)/gi)) if (sets.split(/,\s*/).includes(set)) return /^t/i.test(yes);
+  return /^True/i.test(text) && !text.includes('(');
+}
+
 /** name → { module, five, seven, def, params: { name → { type, aliases, sets: { set → { pos, m, vp } }, values, five, seven } } } */
 const all = new Map();
 const lower = new Map();
@@ -80,7 +87,7 @@ function readDoc(file, version) {
       const pos = /^\d+$/.test(f('Position')) ? Number(f('Position')) : -1;
       for (const s of f('Parameter Sets').split(/,\s*/)) {
         const key = !s || s === '(All)' ? '__AllParameterSets' : s;
-        if (!sets[key]) sets[key] = { pos, m: /^True/i.test(f('Required')), vp: /ByValue/.test(f('Accept pipeline input')) };
+        if (!sets[key]) sets[key] = { pos, m: name !== 'ConnectionURI' && required(f('Required'), s), vp: /ByValue/.test(f('Accept pipeline input')) };
       }
     }
     if (Object.keys(sets).length) q.sets = sets;

@@ -114,7 +114,7 @@
       WorkingSet64 | 使っているメモリ
       PM | 割り当てたメモリ
       VM | 仮想メモリ
-      Handles | 開いているものの数
+      Handles | 開いているハンドルの数
       StartTime | 始まった日時
       Path | プログラムの場所
       Company | 作った会社

@@ -5,8 +5,8 @@
 
   add('file', `
     Get-ChildItem | r | {Path|LiteralPath~受け取った場所:今いる場所} の中にある[Filter: {Filter} に合う][Include: {Include} に合う][Hidden:隠し][Directory&!File:フォルダー][File&!Directory:ファイル][!Directory&!File:ファイルとフォルダー]の[Name:名前だけの]一覧を出す[Force:（隠しファイルも）][Recurse:（中のフォルダーの中も、すべてたどる）][Depth&!Recurse:（中のフォルダーも {Depth} 段までたどる）][Exclude:。{Exclude} は除く] | ファイルとフォルダーの一覧を出す
-    Get-Item | r | {Path|LiteralPath~受け取ったもの} の情報を取り出す | ファイルやフォルダーそのものの情報を取り出す
-    New-Item | c | [ItemType=Directory:フォルダー ][ItemType=File:ファイル ][ItemType=SymbolicLink:シンボリックリンク ][ItemType=Junction:ジャンクション（フォルダーへのリンク） ][ItemType=HardLink:ハードリンク ][Path:{Path} ][Name&Path:の中に ][Name:{Name} ]を[Value: {Value} を指すように]作る[Force:（途中のフォルダーも作る。同じ名前のファイルは、中身を空にして作り直す）] | ファイルやフォルダーを作る
+    Get-Item | r | {Path|LiteralPath~受け取ったもの} の[Stream:中の、別の記録（ストリーム）{Stream} の]情報を取り出す | ファイルやフォルダーそのものの情報を取り出す
+    New-Item | c | [ItemType=Directory:フォルダー ][ItemType=File:ファイル ][ItemType=SymbolicLink:シンボリックリンク ][ItemType=Junction:ジャンクション（フォルダーへのリンク） ][ItemType=HardLink:ハードリンク ][Path:{Path} ][Name&Path:の中に ][Name:{Name} ]を[Value&ItemType=SymbolicLink|ItemType=Junction|ItemType=HardLink: {Value} を指すように]作る[Value&!ItemType=SymbolicLink&!ItemType=Junction&!ItemType=HardLink:（中身は {Value}）][Force&!ItemType=Directory:（途中のフォルダーも作る。同じ名前のファイルは、作り直す）][Force&ItemType=Directory:（途中のフォルダーも作る。もうあれば、そのまま使う）] | ファイルやフォルダーを作る
     Copy-Item | c | {Path|LiteralPath~受け取ったファイル} を[Destination: {Destination} に]コピーする[Recurse:（中のものも、すべて）][ToSession:（別のパソコンへ）][FromSession:（別のパソコンから）] | ファイルやフォルダーをコピーする
     Move-Item | c | {Path|LiteralPath~受け取ったファイル} を[Destination: {Destination} に]移す[Force:（移す先に同じ名前のファイルがあれば、置き換える）] | ファイルやフォルダーを移す
     Remove-Item | c | {Path|LiteralPath~受け取ったもの} [Include:の中の {Include} ]を消す[Recurse:（中のものも、すべて）][Force:（隠しファイルと読み取り専用のファイルも）][Exclude:。{Exclude} は残す] | ファイルやフォルダーを消す
@@ -14,7 +14,7 @@
     Set-Item | c | {Path|LiteralPath~受け取ったもの} の値を[Value: {Value} に]変える | 環境変数や別名などの値を変える
     Clear-Item | c | {Path|LiteralPath~受け取ったもの} の中身を空にする（ものは残す） | 環境変数や変数などの中身を空にする
     Invoke-Item | m | {Path|LiteralPath~受け取ったファイル} を、決まっているアプリで開く | ファイルを、決まっているアプリで開く
-    Test-Path | r | {Path|LiteralPath~受け取った場所} が[PathType=Leaf:ファイルとして][PathType=Container:フォルダーとして]あるかを調べる[IsValid:（あるかではなく、場所の書き方が正しいかを見る）] | ファイルやフォルダーがあるかを調べる
+    Test-Path | r | {Path|LiteralPath~受け取った場所} [!IsValid:が][PathType=Leaf&!IsValid:ファイルとして][PathType=Container&!IsValid:フォルダーとして][!IsValid:あるかを調べる][IsValid:の書き方が、場所として正しいかを調べる（あるかは調べない）][Include:（{Include} に合うものだけを見る）][Exclude:（{Exclude} は数えない）] | ファイルやフォルダーがあるかを調べる
     Resolve-Path | r | {Path|LiteralPath~受け取った場所} を、絶対パスにする[Relative:のではなく、今いる場所からの相対パスにする] | 場所を、絶対パスにする
     Convert-Path | r | {Path|LiteralPath~受け取った場所} を、Windows での場所の文字列にする | PowerShell での場所を、Windows での場所にする
     Join-Path | r | {Path~受け取った場所} と {ChildPath} [AdditionalChildPath:と {AdditionalChildPath} ]をつないで、1 つの場所にする | フォルダーとファイルの名前をつないで、1 つの場所にする
@@ -36,7 +36,7 @@
     Expand-Archive | c | {Path|LiteralPath~受け取った zip} を {DestinationPath:今いる場所} に展開する[Force:（同じ名前のファイルは上書きする）] | zip を展開する
     Get-FileHash | r | {Path|LiteralPath~受け取ったファイル} のハッシュ値（{Algorithm:SHA256}）を計算する | ファイルのハッシュ値を計算する
     Unblock-File | c | {Path|LiteralPath~受け取ったファイル} の「インターネットから入手した」印を外して、動かせるようにする | ダウンロードしたファイルのブロックを外す
-    Get-PSDrive | r | [Name|LiteralName:ドライブ {Name|LiteralName} の情報][!Name&!LiteralName:使えるドライブ（C: や、環境変数の Env: など）の一覧]を出す | 使えるドライブの一覧を出す
+    Get-PSDrive | r | [Name|LiteralName:ドライブ {Name|LiteralName} の情報][!Name&!LiteralName:使えるドライブ（C: や、環境変数の Env: など）の一覧]を出す[PSProvider:（種類は {PSProvider}）] | 使えるドライブの一覧を出す
     New-PSDrive | m | {Name} という名前のドライブを、{Root} につなぐ[Persist:（Windows のネットワークドライブとして残る）] | ドライブを作って、共有フォルダーなどにつなぐ
     Remove-PSDrive | m | ドライブ {Name|LiteralName~受け取ったもの} を外す | ドライブを外す
     New-TemporaryFile | c | 一時ファイルを新しく作る
@@ -67,28 +67,39 @@
     Set-Clipboard | c | {Value|Path|LiteralPath~受け取ったもの} をクリップボードに入れる | クリップボードに入れる
     Format-Hex | r | {Path|LiteralPath|InputObject~受け取ったもの} の中身を 16 進数で出す | 中身を 16 進数で出す
     Compare-Object | r | {ReferenceObject} と {DifferenceObject~受け取ったもの} を[Property:、{Property} で]比べて、違う所を出す[IncludeEqual:（同じものも出す）][ExcludeDifferent:（違うものは出さない）] | 2 つの一覧を比べる
+    Get-FormatData | r | [TypeName:型 {TypeName} の、]表示の形の設定を取り出す | 型ごとの、表示の形の設定を取り出す
+    Update-FormatData | s | 表示の形の設定を[AppendPath|PrependPath: {AppendPath|PrependPath} から]読み込む | 表示の形の設定を読み込む
+    Export-FormatData | c | 表示の形の設定を {Path|LiteralPath} に保存する | 表示の形の設定を、ファイルに保存する
+    Export-Alias | c | 別名（短い名前）の一覧を {Path|LiteralPath} に保存する | 別名の一覧を、ファイルに保存する
+    Import-Alias | s | 別名（短い名前）を {Path|LiteralPath} から読み込む | ファイルに保存した別名を読み込む
+    Show-Markdown | r | {Path|LiteralPath|InputObject~受け取ったもの} の Markdown を、見やすい形で画面に出す[UseBrowser:（ブラウザーで開く）] | Markdown を、見やすい形で画面に出す
+    Get-MarkdownOption | r | Markdown を画面に出すときの色などの設定を出す
+    Set-MarkdownOption | s | Markdown を画面に出すときの色などの設定を変える
+    ConvertTo-CliXml | r | {InputObject~受け取ったもの} を、あとで元のデータに戻せる XML にする | データを、あとで元に戻せる XML にする
+    ConvertFrom-CliXml | r | {InputObject~受け取った文字} の XML を、元のデータに戻す | ConvertTo-CliXml で作った XML を、元のデータに戻す
   `);
 
   add('object', `
     Where-Object | r | 受け取ったものから、[FilterScript:{FilterScript} もの]だけを残す | 条件に合うものだけを残す
     ForEach-Object | i | 受け取ったものを 1 つずつ[Parallel:、同時に][MemberName:、{MemberName} にする][!MemberName:処理する] | 1 つずつ処理する
-    Select-Object | r | {InputObject~受け取ったもの}[Property|ExpandProperty&First:のはじめの {First} 個][Property|ExpandProperty&Last:の終わりの {Last} 個]から[Property:、{Property} だけ][ExpandProperty:、{ExpandProperty} の中身だけ][!Property&!ExpandProperty&First:、はじめの {First} 個][!Property&!ExpandProperty&Last:、終わりの {Last} 個][!Property&!ExpandProperty&!First&!Last&Index:、{Index} 番目][!Property&!ExpandProperty&!First&!Last&!Index&Skip:、{Skip} 個飛ばした残り]を取り出す[Skip&First:（はじめの {Skip} 個は飛ばす）][SkipLast:（終わりの {SkipLast} 個は飛ばす）][Unique:（同じものは 1 つにする）] | 項目や個数を選んで取り出す
+    Select-Object | r | {InputObject~受け取ったもの}[Property|ExpandProperty&First:のはじめの {First} 個][Property|ExpandProperty&Last:の終わりの {Last} 個]から[Property&!ExpandProperty:、{Property} だけ][ExpandProperty:、{ExpandProperty} の中身だけ][!Property&!ExpandProperty&First:、はじめの {First} 個][!Property&!ExpandProperty&Last:、終わりの {Last} 個][!Property&!ExpandProperty&!First&!Last&Index:、番号 {Index} のもの（はじめが 0）][!Property&!ExpandProperty&!First&!Last&!Index&Skip:、はじめの {Skip} 個を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&SkipLast:、終わりの {SkipLast} 個を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&!SkipLast&SkipIndex:、番号 {SkipIndex} のもの（はじめが 0）を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&!SkipLast&!SkipIndex:、すべての項目]を取り出す[Property&ExpandProperty:（{Property} も付ける）][Skip&First:（はじめの {Skip} 個は飛ばす）][SkipLast&Property|ExpandProperty|First|Last|Index|Skip:（終わりの {SkipLast} 個は飛ばす）][Unique:（同じものは 1 つにする）] | 項目や個数を選んで取り出す
     Sort-Object | r | {InputObject~受け取ったもの}を[Property:、{Property} の][Descending:大きい順に][!Descending:小さい順に]並べ替える[Unique:（同じものは 1 つにする）][Top:（先頭の {Top} 個だけ）][Bottom:（末尾の {Bottom} 個だけ）] | 並べ替える
     Group-Object | r | {InputObject~受け取ったもの}を[Property:、{Property} が同じものごとに][!Property:同じものごとに]まとめて、個数を数える[AsHashTable:（ハッシュテーブルで返す）] | 同じものごとにまとめる
     Measure-Object | r | {InputObject~受け取ったもの}の[Property: {Property} の][Sum:合計、][Average:平均、][Maximum:最大、][Minimum:最小、][Line:行数、][Word:単語の数、][Character:文字の数、]個数を求める | 個数、合計、平均、行数などを求める
     Get-Unique | r | {InputObject~受け取ったもの}から、続いている同じものを 1 つにする（先に並べ替えておく） | 続いている同じものを 1 つにする
     Tee-Object | c | {InputObject~受け取ったもの}を[FilePath|LiteralPath: {FilePath|LiteralPath} に書き込み][Variable:変数 {Variable} に入れ]ながら、次にも渡す | ファイルか変数に残しながら、次にも渡す
-    Get-Member | r | {InputObject~受け取ったもの}が持つ項目（プロパティ）と、できること（メソッド）の一覧を出す | 持っている項目とメソッドの一覧を出す
+    Get-Member | r | {InputObject~受け取ったもの}が持つ[!Name&!MemberType:項目（プロパティ）と、できること（メソッド）][!Name&MemberType:項目やメソッドのうち、種類が {MemberType} のもの][Name:項目やメソッドのうち、{Name}][Name&MemberType:（種類は {MemberType}）]の一覧を出す[Static:（型そのものが持つもの）] | 持っている項目とメソッドの一覧を出す
     Add-Member | s | {InputObject~受け取ったもの}に項目[NotePropertyName: {NotePropertyName} ][Name: {Name} ]を足す | データに項目を足す
     New-Object | r | {TypeName|ComObject} のオブジェクトを作る | .NET や COM のオブジェクトを作る
+    Update-List | m | {InputObject~受け取ったもの}[Property: の {Property} ]のリストの中身を変える[Add:（{Add} を足す）][Remove:（{Remove} を取り除く）][Replace:（{Replace} に置き換える）] | リストに足したり、取り除いたりする
   `);
 
   add('data', `
     Get-Date | r | [Date:{Date}][!Date:今の日時]を[Format: {Format} の形の文字で][UFormat: {UFormat} の形の文字で]取り出す[AsUTC:（世界標準時で）] | 今の日時を取り出す
     Set-Date | c | パソコンの時計を {Date|Adjust~受け取った日時} に合わせる | パソコンの時計を合わせる
-    New-TimeSpan | r | [Start|End:{Start:今} から {End:今} までの長さ][!Start&!End:時間の長さ]を求める | 時間の長さを作る。2 つの日時の差も求められる
+    New-TimeSpan | r | [Start|End:{Start:今} から {End:今} までの長さ][!Start&!End&Days:{Days} 日][!Start&!End&Hours:{Hours} 時間][!Start&!End&Minutes:{Minutes} 分][!Start&!End&Seconds:{Seconds} 秒][!Start&!End:の長さの時間]を[Start|End:求める][!Start&!End:作る] | 時間の長さを作る。2 つの日時の差も求められる
     Get-Random | r | [Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の数を][InputObject:{InputObject} から][~:受け取ったものから][!Minimum&!Maximum&!InputObject&!~:0 以上の数を][Count:、{Count} 個]ランダムに選ぶ | ランダムに選ぶ
-    Get-SecureRandom | r | 推測されにくい乱数を作る
+    Get-SecureRandom | r | [InputObject:{InputObject} から、][~:受け取ったものから、][Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の、]推測されにくい乱数を作る[Count:（{Count} 個）] | 推測されにくい乱数を作る
     New-Guid | r | 重ならない ID（GUID）を新しく作る
     Out-String | r | {InputObject~受け取ったもの}を、画面に出すときの形の文字列にする[Stream:（1 行ずつ）] | 画面に出すときの形の文字列にする
     Join-String | r | {InputObject~受け取ったもの}を[Separator: {Separator} で]つないで、1 つの文字列にする | つないで 1 つの文字列にする
@@ -96,25 +107,29 @@
     ConvertFrom-SecureString | r | {SecureString~受け取ったもの} を、[AsPlainText:そのまま読める文字][!AsPlainText:保存できる形の文字]にする | 暗号化した文字列を、保存できる文字にする
     Measure-Command | i | {Expression} にかかる時間を計る | かかる時間を計る
     ConvertFrom-Markdown | r | {Path|LiteralPath|InputObject~受け取ったもの} の Markdown を HTML などにする | Markdown を HTML などにする
+    ConvertFrom-String | r | {InputObject~受け取った文字} を[Delimiter: {Delimiter} で]区切って、項目を持つデータにする（Windows PowerShell 5.1 だけ） | 文字を区切って、項目を持つデータにする
+    Convert-String | r | {InputObject~受け取った文字} を、例[Example: {Example} ]のとおりの形に変える（Windows PowerShell 5.1 だけ） | 文字を、例のとおりの形に変える
+    ConvertFrom-SddlString | r | {Sddl~受け取った文字} のアクセス権の記号（SDDL）を、読める形にする | アクセス権の記号（SDDL）を、読める形にする
+    Import-LocalizedData | r | 使っている言語に合う文の一覧[FileName: {FileName} ]を読む[BindingVariable:（変数 {BindingVariable} に入れる）] | 使っている言語に合う文の一覧を、ファイルから読む
   `);
 
   add('out', `
     Write-Output | r | {InputObject~受け取ったもの} を次に渡す（渡す先がなければ、画面に出る） | 値を次に渡す。渡す先がなければ画面に出る
-    Write-Host | r | [Object:{Object}][!Object:改行だけ]を画面に出す[ForegroundColor:（文字の色は {ForegroundColor}）][NoNewline:（改行しない）] | 画面に文字を出す
+    Write-Host | r | [Object:{Object} を画面に出す][!Object&!NoNewline:改行だけを画面に出す][!Object&NoNewline:何も出さない][ForegroundColor:（文字の色は {ForegroundColor}）][Object&NoNewline:（改行しない）] | 画面に文字を出す
     Write-Error | r | エラーとして {Message|Exception|ErrorRecord~受け取った文字} を出す | エラーを出す
     Write-Warning | r | 警告として {Message~受け取った文字} を出す | 警告を出す
-    Write-Verbose | r | 詳しい経過として {Message~受け取った文字} を出す（-Verbose を付けて動かしたときだけ見える） | 詳しい経過を出す（ふだんは見えない）
-    Write-Debug | r | 調査用に {Message~受け取った文字} を出す（-Debug を付けて動かしたときだけ見える） | 調査用の文を出す（ふだんは見えない）
+    Write-Verbose | r | 詳しい経過として {Message~受け取った文字} を出す[!Verbose:（-Verbose を付けて動かしたときだけ見える）] | 詳しい経過を出す（ふだんは見えない）
+    Write-Debug | r | 調査用に {Message~受け取った文字} を出す[!Debug:（-Debug を付けて動かしたときだけ見える）] | 調査用の文を出す（ふだんは見えない）
     Write-Information | r | お知らせとして {MessageData} を出す | お知らせを出す
-    Write-Progress | r | 進み具合を「{Activity}」[PercentComplete:（{PercentComplete}%）]として画面に出す[Completed:のをやめる] | 進み具合を画面に出す
+    Write-Progress | r | [!Completed:進み具合を「{Activity}」[PercentComplete:（{PercentComplete}%）]として画面に出す][Completed:進み具合「{Activity}」の表示を消す] | 進み具合を画面に出す
     Read-Host | r | [Prompt:{Prompt} と出して、]キーボードからの入力を待つ[AsSecureString:（打った文字は隠す）][MaskInput:（打った文字は隠す）] | キーボードからの入力を待つ
     Out-Host | r | {InputObject~受け取ったもの}を画面に出す[Paging:（1 画面ずつ）] | 画面に出す
     Out-Null | r | {InputObject~受け取ったもの}を捨てて、画面に出さない | 結果を捨てて、画面に出さない
     Out-GridView | r | {InputObject~受け取ったもの}を、並べ替えや絞り込みのできる別の画面に出す[PassThru:（選んだものを次に渡す）][OutputMode:（選んだものを次に渡す）] | 並べ替えや絞り込みのできる別の画面に出す
     Out-Printer | c | {InputObject~受け取ったもの}を[Name:プリンター {Name} で][!Name:既定のプリンターで]印刷する | 印刷する
     Out-Default | r | {InputObject~受け取ったもの}を、既定の形式で画面に出す | 既定の形式で画面に出す
-    Format-Table | r | {InputObject~受け取ったもの}を[Property:、{Property} の]表の形で出す | 表の形で出す
-    Format-List | r | {InputObject~受け取ったもの}を[Property: {Property} だけ]「項目 : 値」の形で縦に並べて出す | 「項目 : 値」の形で縦に並べて出す
+    Format-Table | r | {InputObject~受け取ったもの}を[Property:、{Property} の]表の形で出す[GroupBy:（{GroupBy} が変わるごとに表を分ける）][Wrap:（長い文字は折り返す）][HideTableHeaders:（見出しは出さない）] | 表の形で出す
+    Format-List | r | {InputObject~受け取ったもの}を[Property:、{Property} だけ]「項目 : 値」の形で縦に並べて出す | 「項目 : 値」の形で縦に並べて出す
     Format-Wide | r | {InputObject~受け取ったもの}の[Property: {Property} ][!Property:名前]だけを、横に並べて出す[Column:（{Column} 列）] | 名前だけを横に並べて出す
     Format-Custom | r | {InputObject~受け取ったもの}を、中の入れ子までそのままの形で出す | 中の入れ子までそのままの形で出す
     Clear-Host | s | 画面を消してきれいにする
@@ -125,12 +140,12 @@
   `);
 
   add('process', `
-    Get-Process | r | 動いているプロセス[Name: {Name} ][Id:（ID は {Id}）]の一覧を出す[IncludeUserName:（動かしているユーザーも）] | 動いているプロセスの一覧を出す
+    Get-Process | r | [ComputerName:{ComputerName} で]動いているプロセス[Name: {Name} ][Id:（ID は {Id}）]の一覧を出す[IncludeUserName:（動かしているユーザーも）] | 動いているプロセスの一覧を出す
     Stop-Process | c | プロセス {Name|Id|InputObject~（受け取ったもの）} を止める[Force:（確かめずに）] | プロセスを止める
-    Start-Process | m | {FilePath} を[ArgumentList: {ArgumentList} を付けて][Verb=RunAs:管理者として][!Verb:別に]動かす[Wait:（終わるまで待つ）] | アプリやコマンドを別に動かす
+    Start-Process | m | {FilePath} を[ArgumentList: {ArgumentList} を付けて][Verb=RunAs:管理者として][!Verb:別に][Verb&!Verb=RunAs:、操作 {Verb} で]動かす[Wait:（終わるまで待つ）] | アプリやコマンドを別に動かす
     Wait-Process | r | プロセス {Name|Id|InputObject~（受け取ったもの）} が終わるのを待つ[Timeout:（{Timeout} 秒まで）] | プロセスが終わるのを待つ
     Debug-Process | m | プロセス {Name|Id|InputObject~（受け取ったもの）} にデバッガーをつなぐ | プロセスにデバッガーをつなぐ
-    Get-Service | r | [Name|DisplayName:サービス {Name|DisplayName}][!Name&!DisplayName:すべてのサービス]の状態を出す | サービスの状態を出す
+    Get-Service | r | [ComputerName:{ComputerName} の][Name|DisplayName:サービス {Name|DisplayName}][!Name&!DisplayName:すべてのサービス]の状態を出す[Exclude:（{Exclude} は除く）] | サービスの状態を出す
     Start-Service | c | サービス {Name|DisplayName|InputObject~（受け取ったもの）} を始める | サービスを始める
     Stop-Service | c | サービス {Name|DisplayName|InputObject~（受け取ったもの）} を止める[Force:（頼っているほかのサービスも）] | サービスを止める
     Restart-Service | c | サービス {Name|DisplayName|InputObject~（受け取ったもの）} をいったん止めて、もう一度始める[Force:（頼っているほかのサービスも）] | サービスを再起動する
@@ -140,30 +155,31 @@
     New-Service | c | サービス {Name} を作る（動かすのは {BinaryPathName}） | サービスを新しく作る
     Remove-Service | c | サービス {Name|InputObject~（受け取ったもの）} を消す | サービスを消す
     Start-Sleep | r | [Milliseconds:{Milliseconds} ミリ秒][Seconds:{Seconds} 秒][Duration:{Duration} の間]待つ | 決めた時間だけ待つ
-    Get-Counter | r | [Counter:{Counter} の]性能の値（CPU の使用率など）を調べる[Continuous:（止めるまで続ける）] | CPU の使用率などの性能の値を調べる
+    Get-Counter | r | [ComputerName:{ComputerName} の][Counter:{Counter} の][!ListSet:性能の値（CPU の使用率など）を調べる][ListSet:調べられる性能の値の一覧（{ListSet}）を出す][Continuous:（止めるまで続ける）][MaxSamples:（{MaxSamples} 回）] | CPU の使用率などの性能の値を調べる
+    Get-Uptime | r | パソコンが起動してからの時間を出す[Since:（起動した日時で）] | パソコンが起動してからの時間を出す
   `);
 
   add('system', `
     Get-ComputerInfo | r | パソコンの OS や機器の情報を[Property: {Property} だけ][!Property:まとめて]出す | パソコンの OS や機器の情報をまとめて出す
-    Get-CimInstance | r | [ClassName|Query:{ClassName|Query} の][ComputerName:{ComputerName} の]情報を取り出す[Filter:（{Filter} に合うものだけ）] | Windows の管理情報（CIM / WMI）を取り出す
-    Get-CimClass | r | 管理情報（CIM）のクラス[ClassName: {ClassName} ]を調べる | 管理情報（CIM）のクラスを調べる
-    Invoke-CimMethod | c | [ClassName:{ClassName} の][InputObject:{InputObject} の][~:受け取ったものの]操作 {MethodName} を行う | 管理情報（CIM）の操作を行う
+    Get-CimInstance | r | [ComputerName:{ComputerName} の、][ClassName:{ClassName} の][Query:問い合わせ {Query} に合う][InputObject:{InputObject} の、今の]情報を取り出す[Filter:（{Filter} に合うものだけ）][Property:（{Property} だけ）] | Windows の管理情報（CIM / WMI）を取り出す
+    Get-CimClass | r | 管理情報（CIM）のクラス[ClassName: {ClassName} ][Namespace:（名前空間は {Namespace}）]を調べる | 管理情報（CIM）のクラスを調べる
+    Invoke-CimMethod | c | [ClassName:{ClassName} の][InputObject:{InputObject} の][Query:問い合わせ {Query} に合うものの][~:受け取ったものの]操作 {MethodName} を行う | 管理情報（CIM）の操作を行う
     Set-CimInstance | c | 管理情報 {InputObject|Query~（受け取ったもの）} の値を変える | 管理情報（CIM）の値を変える
     New-CimInstance | c | {ClassName} の管理情報を新しく作る | 管理情報（CIM）を新しく作る
     Remove-CimInstance | c | 管理情報 {InputObject|Query~（受け取ったもの）} を消す | 管理情報（CIM）を消す
     New-CimSession | s | [ComputerName:{ComputerName} と]管理情報を調べるための接続を作る | 管理情報を調べるための接続を作る
     Get-CimSession | r | 管理情報を調べるための接続の一覧を出す
     Remove-CimSession | s | 管理情報を調べるための接続を切る
-    Get-WmiObject | r | [Class|Query:{Class|Query} の]情報を取り出す（Windows PowerShell 5.1 だけ。新しくは Get-CimInstance を使う） | Windows の管理情報を取り出す（旧式のコマンド）
-    Invoke-WmiMethod | c | [Class:{Class} の]操作 {Name} を行う（Windows PowerShell 5.1 だけ） | 管理情報の操作を行う（旧式のコマンド）
+    Get-WmiObject | r | [ComputerName:{ComputerName} の、][Class:{Class} の][Query:問い合わせ {Query} に合う][!List:情報を取り出す][List:クラスの一覧を出す][Filter:（{Filter} に合うものだけ）]（Windows PowerShell 5.1 だけ。新しくは Get-CimInstance を使う） | Windows の管理情報を取り出す（旧式のコマンド）
+    Invoke-WmiMethod | c | [Class|Path:{Class|Path} の]操作 {Name} を行う（Windows PowerShell 5.1 だけ） | 管理情報の操作を行う（旧式のコマンド）
     Restart-Computer | c | [ComputerName:{ComputerName}][!ComputerName:このパソコン]を再起動する[Force:（ほかの人が使っていても、すぐに）] | パソコンを再起動する
     Stop-Computer | c | [ComputerName:{ComputerName}][!ComputerName:このパソコン]の電源を切る[Force:（すぐに）] | パソコンの電源を切る
-    Rename-Computer | c | パソコンの名前を {NewName} に変える | パソコンの名前を変える
-    Add-Computer | c | このパソコンを[DomainName:ドメイン {DomainName} ][WorkgroupName:ワークグループ {WorkgroupName} ]に入れる | ドメインやワークグループに入れる
+    Rename-Computer | c | [ComputerName:{ComputerName} の][!ComputerName:パソコンの]名前を {NewName} に変える[Restart:（そのあと再起動する）] | パソコンの名前を変える
+    Add-Computer | c | このパソコンを[DomainName:ドメイン {DomainName} ][WorkgroupName:ワークグループ {WorkgroupName} ][!DomainName&!WorkgroupName:ドメインやワークグループ]に入れる | ドメインやワークグループに入れる
     Checkpoint-Computer | c | 復元ポイント「{Description}」を作る | Windows の復元ポイントを作る
     Get-ComputerRestorePoint | r | Windows の復元ポイントの一覧を出す
-    Get-EventLog | r | イベントログ {LogName} から[Newest:新しい {Newest} 件の]記録を取り出す（Windows PowerShell 5.1 だけ） | イベントログを読む（旧式のコマンド）
-    Get-WinEvent | r | [LogName:イベントログ {LogName} の][ProviderName:{ProviderName} が書き込んだ][Path:{Path} の][!LogName&!ProviderName&!Path&!ListLog:イベントログの][ListLog:イベントログ {ListLog} の設定や大きさ][!ListLog:記録][FilterHashtable:のうち、{FilterHashtable} もの]を[MaxEvents:、新しい順に {MaxEvents} 件]取り出す | イベントログを読む
+    Get-EventLog | r | [ComputerName:{ComputerName} の]イベントログ[!List: {LogName} から][Newest:新しい {Newest} 件の][!List:記録を取り出す][List:の種類の一覧を出す][EntryType:（種類は {EntryType}）][Source:（出したのは {Source}）]（Windows PowerShell 5.1 だけ） | イベントログを読む（旧式のコマンド）
+    Get-WinEvent | r | [LogName:イベントログ {LogName} の][ProviderName:{ProviderName} が書き込んだ][Path:{Path} の][!LogName&!ProviderName&!Path&!ListLog&!ListProvider:イベントログの][ListLog:イベントログ {ListLog} の設定や大きさ][ListProvider:記録を書き込むプログラム {ListProvider} の情報][!ListLog&!ListProvider:記録][FilterHashtable:のうち、{FilterHashtable} もの]を[MaxEvents&!Oldest:、新しい順に {MaxEvents} 件][MaxEvents&Oldest:、古い順に {MaxEvents} 件]取り出す | イベントログを読む
     Write-EventLog | c | イベントログ {LogName} に {Message} を書き込む（Windows PowerShell 5.1 だけ） | イベントログに書き込む
     New-EventLog | c | イベントログ {LogName} に、書き込む元 {Source} を登録する（Windows PowerShell 5.1 だけ） | イベントログの書き込み元を登録する
     Clear-EventLog | c | イベントログ {LogName} の記録をすべて消す（Windows PowerShell 5.1 だけ） | イベントログの記録をすべて消す
@@ -193,6 +209,26 @@
     Start-MpScan | m | ウイルスのスキャン[ScanType:（{ScanType}）]を始める | ウイルスのスキャンを始める
     Update-MpSignature | c | ウイルス対策の定義を新しくする
     Get-MpThreatDetection | r | ウイルス対策が見つけたものの記録を出す
+    Limit-EventLog | c | イベントログ {LogName} の[MaximumSize:大きさの上限を {MaximumSize} に][RetentionDays&MaximumSize:、][RetentionDays:残す日数を {RetentionDays} 日に][OverflowAction&!MaximumSize&!RetentionDays:、上限になったときの動きを {OverflowAction} に][!MaximumSize&!RetentionDays&!OverflowAction:大きさや残し方の決まりを]変える（Windows PowerShell 5.1 だけ） | イベントログの大きさの上限と、残す日数を変える
+    Show-EventLog | r | イベントビューアーを開く（Windows PowerShell 5.1 だけ）
+    Remove-EventLog | c | イベントログ[LogName: {LogName} ][Source:に書き込むプログラムの登録 {Source} ]を消す（Windows PowerShell 5.1 だけ） | イベントログを消す
+    New-WinEvent | c | イベントログに、{ProviderName} の番号 {Id} の記録を書き込む | イベントログに記録を書き込む
+    Import-Counter | r | 性能の記録 {Path} を読む（Windows PowerShell 5.1 だけ） | ファイルに保存した、性能の記録を読む
+    Export-Counter | c | {InputObject~受け取った性能の値} を {Path} に保存する（Windows PowerShell 5.1 だけ） | 性能の値を、ファイルに保存する
+    Get-ControlPanelItem | r | コントロールパネルの項目[Name: {Name} ]の一覧を出す（Windows PowerShell 5.1 だけ） | コントロールパネルの項目の一覧を出す
+    Show-ControlPanelItem | r | コントロールパネルの項目 {Name~（受け取ったもの）} を開く（Windows PowerShell 5.1 だけ） | コントロールパネルの項目を開く
+    Remove-Computer | c | [ComputerName:{ComputerName} ][!ComputerName:このパソコン]をドメインから外す[Restart:（そのあと再起動する）]（Windows PowerShell 5.1 だけ） | パソコンをドメインから外す
+    Test-ComputerSecureChannel | m | このパソコンとドメインの信頼関係が正しいかを調べる[Repair:。壊れていれば直す]（Windows PowerShell 5.1 だけ） | パソコンとドメインの信頼関係が正しいかを調べる
+    Reset-ComputerMachinePassword | c | ドメインに登録してある、このパソコンのパスワードを新しくする（Windows PowerShell 5.1 だけ） | ドメインに登録してある、パソコンのパスワードを新しくする
+    Enable-ComputerRestore | c | ドライブ {Drive} で、復元ポイントを作れるようにする（Windows PowerShell 5.1 だけ） | 復元ポイントを作れるようにする
+    Disable-ComputerRestore | c | ドライブ {Drive} で、復元ポイントを作らないようにする（Windows PowerShell 5.1 だけ） | 復元ポイントを作らないようにする
+    Restore-Computer | c | パソコンを、復元ポイント {RestorePoint} の状態に戻す（Windows PowerShell 5.1 だけ） | パソコンを、復元ポイントの状態に戻す
+    Get-CimAssociatedInstance | r | {InputObject~受け取ったもの} とつながりのある管理情報[ResultClassName:（{ResultClassName} だけ）]を取り出す | つながりのある管理情報（CIM）を取り出す
+    New-CimSessionOption | r | 管理情報（CIM）を調べる接続の、細かい設定を用意する
+    Register-CimIndicationEvent | s | [ClassName:{ClassName} の][Query:問い合わせ {Query} の]出来事が起きたときに、知らせを受け取れるようにする[Action:（起きたら、決めたことを動かす）] | 管理情報（CIM）の変化の知らせを受け取れるようにする
+    Register-WmiEvent | s | [Class:{Class} の][Query:問い合わせ {Query} の]出来事が起きたときに、知らせを受け取れるようにする[Action:（起きたら、決めたことを動かす）]（Windows PowerShell 5.1 だけ） | 管理情報の変化の知らせを受け取れるようにする（旧式のコマンド）
+    Remove-WmiObject | c | 管理情報 {InputObject|Path|Class~（受け取ったもの）} を消す（Windows PowerShell 5.1 だけ） | 管理情報を消す（旧式のコマンド）
+    Set-WmiInstance | c | 管理情報 {InputObject|Path|Class~（受け取ったもの）} の値を変えるか、新しく作る（Windows PowerShell 5.1 だけ） | 管理情報の値を変えるか、新しく作る（旧式のコマンド）
   `);
 
   add('net', `
@@ -224,7 +260,7 @@
     Get-NetConnectionProfile | r | つながっているネットワークの種類（プライベートかパブリックか）を出す
     Set-NetConnectionProfile | c | つながっているネットワークの種類を[NetworkCategory: {NetworkCategory} に]変える | ネットワークの種類を変える
     Get-NetFirewallRule | r | ファイアウォールの規則[DisplayName: {DisplayName} ][Name: {Name} ]の一覧を出す[Enabled:（有効かは {Enabled}）] | ファイアウォールの規則の一覧を出す
-    New-NetFirewallRule | c | ファイアウォールに規則「{DisplayName}」を足す[Action:（{Action}）] | ファイアウォールに規則を足す
+    New-NetFirewallRule | c | ファイアウォールに規則「{DisplayName}」を足す[Action:（動きは {Action}）] | ファイアウォールに規則を足す
     Set-NetFirewallRule | c | ファイアウォールの規則[DisplayName: {DisplayName} ][Name: {Name} ]を変える | ファイアウォールの規則を変える
     Enable-NetFirewallRule | c | ファイアウォールの規則[DisplayName: {DisplayName} ][Name: {Name} ][DisplayGroup:のグループ {DisplayGroup} ]を有効にする | ファイアウォールの規則を有効にする
     Disable-NetFirewallRule | c | ファイアウォールの規則[DisplayName: {DisplayName} ][Name: {Name} ][DisplayGroup:のグループ {DisplayGroup} ]を無効にする | ファイアウォールの規則を無効にする
@@ -243,6 +279,19 @@
     Remove-SmbMapping | c | 共有フォルダー[RemotePath: {RemotePath} ][LocalPath: {LocalPath} ]とのつなぎを切る | 共有フォルダーとのつなぎを切る
     Send-MailMessage | c | {To} にメール「{Subject}」を送る（今は使わないように言われている古い機能） | メールを送る（古い機能）
     Get-VpnConnection | r | VPN の接続の設定[Name: {Name} ]を出す | VPN の接続の設定を出す
+    Set-NetIPAddress | c | [InterfaceAlias:「{InterfaceAlias}」の][IPAddress:IP アドレス {IPAddress} の][!IPAddress:IP アドレスの]設定を変える[PrefixLength:（サブネットは /{PrefixLength}）] | IP アドレスの設定を変える
+    Get-NetIPInterface | r | ネットワークの接続口[InterfaceAlias:「{InterfaceAlias}」]の IP の設定（優先の順や DHCP など）を出す | ネットワークの接続口ごとの、IP の設定を出す
+    Set-NetRoute | c | [DestinationPrefix:{DestinationPrefix} への]経路の設定を変える[RouteMetric:（優先の順は {RouteMetric}）] | 経路の設定を変える
+    Rename-NetAdapter | c | ネットワークアダプター {Name|InterfaceDescription~（受け取ったもの）} の名前を {NewName} に変える | ネットワークアダプターの名前を変える
+    Get-NetAdapterStatistics | r | ネットワークアダプター[Name: {Name} ]が送り受けした量を出す | ネットワークアダプターが送り受けした量を出す
+    Set-DnsClient | c | [InterfaceAlias:「{InterfaceAlias}」の]DNS の使い方の設定を変える | DNS の使い方の設定を変える
+    Get-SmbConnection | r | つないでいる共有フォルダー[ServerName:（{ServerName}）]の一覧を出す | つないでいる共有フォルダーの一覧を出す
+    Set-SmbShare | c | 共有フォルダー {Name~（受け取ったもの）} の設定を変える | 共有フォルダーの設定を変える
+    Get-SmbShareAccess | r | 共有フォルダー {Name~（受け取ったもの）} を使える人の一覧を出す | 共有フォルダーを使える人の一覧を出す
+    Grant-SmbShareAccess | c | 共有フォルダー {Name~（受け取ったもの）} を、{AccountName} が使えるようにする[AccessRight:（{AccessRight}）] | 共有フォルダーを使える人を足す
+    Revoke-SmbShareAccess | c | 共有フォルダー {Name~（受け取ったもの）} を、{AccountName} が使えないようにする | 共有フォルダーを使える人から外す
+    Add-VpnConnection | c | VPN の接続 {Name} （相手は {ServerAddress}）を足す | VPN の接続を足す
+    Remove-VpnConnection | c | VPN の接続 {Name~（受け取ったもの）} を消す | VPN の接続を消す
   `);
 
   add('user', `
@@ -271,6 +320,17 @@
     Export-Certificate | c | 証明書 {Cert~（受け取ったもの）} を {FilePath} に書き出す | 証明書を書き出す
     Import-PfxCertificate | c | 秘密鍵の入った証明書 {FilePath} を取り込む | 秘密鍵の入った証明書を取り込む
     Export-PfxCertificate | c | 証明書を、秘密鍵ごと {FilePath} に書き出す | 証明書を、秘密鍵ごと書き出す
+    Set-LocalGroup | c | グループ {Name|SID|InputObject~（受け取ったもの）} の説明を[Description: {Description} に]変える | グループの説明を変える
+    Rename-LocalGroup | c | グループ {Name|SID|InputObject~（受け取ったもの）} の名前を {NewName} に変える | グループの名前を変える
+    Get-PfxCertificate | r | 証明書ファイル {FilePath|LiteralPath~（受け取ったもの）} の情報を取り出す | 証明書ファイルの情報を取り出す
+    Protect-CmsMessage | m | {Content|Path|LiteralPath~受け取ったもの} を、{To} だけが読めるように暗号化する[OutFile:（{OutFile} に保存する）] | 証明書を使って、文を暗号化する
+    Unprotect-CmsMessage | r | {Content|Path|LiteralPath|EventLogRecord~受け取ったもの} の暗号を、証明書を使って元に戻す | 証明書を使って、暗号化した文を元に戻す
+    Get-CmsMessage | r | {Content|Path|LiteralPath~受け取ったもの} が、だれに向けて暗号化してあるかを調べる | 暗号化した文の宛先を調べる
+    New-FileCatalog | c | {Path} のファイルが変わっていないかをあとで確かめるための記録を、{CatalogFilePath} に作る | ファイルが変わっていないかを、あとで確かめるための記録を作る
+    Test-FileCatalog | r | {Path} のファイルが、記録 {CatalogFilePath} を作ったときから変わっていないかを調べる | ファイルが、記録を作ったときから変わっていないかを調べる
+    Add-MpPreference | c | Windows のウイルス対策（Defender）の設定に足す[ExclusionPath:（{ExclusionPath} を調べない場所にする）][ExclusionProcess:（{ExclusionProcess} が開くファイルを調べない）][ExclusionExtension:（拡張子 {ExclusionExtension} を調べない）] | ウイルス対策（Defender）の設定に足す
+    Remove-MpPreference | c | Windows のウイルス対策（Defender）の設定から取り除く[ExclusionPath:（{ExclusionPath} を、また調べるようにする）] | ウイルス対策（Defender）の設定から取り除く
+    Get-Tpm | r | パソコンの TPM（暗号のかぎを入れておく部品）の状態を出す
   `);
 
   add('disk', `
@@ -291,6 +351,12 @@
     Dismount-DiskImage | c | {ImagePath} をドライブから外す | ISO などをドライブから外す
     Get-BitLockerVolume | r | BitLocker（ドライブの暗号化）の状態を出す
     Clear-RecycleBin | c | [DriveLetter:ドライブ {DriveLetter} の]ごみ箱を空にする[Force:（確かめずに）] | ごみ箱を空にする
+    Set-Partition | c | [DriveLetter:ドライブ {DriveLetter} の][DiskNumber:ディスク {DiskNumber} の]パーティション[PartitionNumber: {PartitionNumber} ]の設定を変える[NewDriveLetter:（ドライブ文字を {NewDriveLetter} にする）] | パーティションの設定（ドライブ文字など）を変える
+    Set-Volume | c | [DriveLetter:ドライブ {DriveLetter} の][!DriveLetter:ボリュームの][NewFileSystemLabel:名前を {NewFileSystemLabel} に][!NewFileSystemLabel:設定を]変える | ドライブの名前などを変える
+    Get-VirtualDisk | r | 記憶域スペースの仮想ディスク[FriendlyName: {FriendlyName} ]の一覧を出す | 記憶域スペースの仮想ディスクの一覧を出す
+    Get-StorageSubSystem | r | 記憶域（ディスクをまとめて管理するもの）[FriendlyName: {FriendlyName} ]の一覧を出す | 記憶域（ディスクをまとめて管理するもの）の一覧を出す
+    Enable-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の暗号化（BitLocker）を始める | ドライブの暗号化（BitLocker）を始める
+    Disable-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の暗号化（BitLocker）をやめて、元に戻す | ドライブの暗号化（BitLocker）をやめる
   `);
 
   add('task', `
@@ -315,22 +381,67 @@
     Stop-Job | c | ジョブ {Name|Id|Job~（受け取ったもの）} を止める | ジョブを止める
     Remove-Job | s | ジョブ {Name|Id|Job~（受け取ったもの）} を一覧から消す[Force:（動いていても）] | ジョブを一覧から消す
     Register-ScheduledJob | c | 決まった日時に動くジョブ {Name} を登録する（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブを登録する
-    Get-ScheduledJob | r | 登録した、決まった日時に動くジョブの一覧を出す（Windows PowerShell 5.1 だけ）
+    Get-ScheduledJob | r | 登録した、決まった日時に動くジョブ[Name: {Name} ][Id: {Id} ]の一覧を出す（Windows PowerShell 5.1 だけ） | 登録した、決まった日時に動くジョブの一覧を出す
+    Set-ScheduledJob | c | 決まった日時に動くジョブ {Name|InputObject~（受け取ったもの）} の設定を変える[ClearExecutionHistory:（動いた記録を消す）]（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブの設定を変える
+    Unregister-ScheduledJob | c | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} を消す（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブを消す
+    Enable-ScheduledJob | c | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} を有効にする（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブを有効にする
+    Disable-ScheduledJob | c | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} を無効にする（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブを無効にする
+    Get-ScheduledJobOption | r | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} の、細かい設定を出す（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブの、細かい設定を出す
+    Set-ScheduledJobOption | c | 決まった日時に動くジョブの、細かい設定 {InputObject~（受け取ったもの）} を変える（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブの、細かい設定を変える
+    New-ScheduledJobOption | r | 決まった日時に動くジョブの、細かい設定を用意する（Windows PowerShell 5.1 だけ） | 決まった日時に動くジョブの、細かい設定を用意する
+    New-JobTrigger | r | ジョブを動かすタイミング（[Daily:毎日][Weekly:毎週][Once:1 回だけ][AtLogOn:サインインしたとき][AtStartup:起動したとき][DaysOfWeek:、{DaysOfWeek}][At:、{At}]）を用意する（Windows PowerShell 5.1 だけ） | ジョブを動かすタイミングを用意する
+    Get-JobTrigger | r | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} を動かすタイミングを出す（Windows PowerShell 5.1 だけ） | ジョブを動かすタイミングを出す
+    Add-JobTrigger | c | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} に、動かすタイミング {Trigger} を足す（Windows PowerShell 5.1 だけ） | ジョブに、動かすタイミングを足す
+    Set-JobTrigger | c | ジョブを動かすタイミング {InputObject~（受け取ったもの）} を変える（Windows PowerShell 5.1 だけ） | ジョブを動かすタイミングを変える
+    Remove-JobTrigger | c | 決まった日時に動くジョブ {Name|Id|InputObject~（受け取ったもの）} から、動かすタイミングを消す（Windows PowerShell 5.1 だけ） | ジョブから、動かすタイミングを消す
+    Enable-JobTrigger | c | ジョブを動かすタイミング {InputObject~（受け取ったもの）} を有効にする（Windows PowerShell 5.1 だけ） | ジョブを動かすタイミングを有効にする
+    Disable-JobTrigger | c | ジョブを動かすタイミング {InputObject~（受け取ったもの）} を無効にする（Windows PowerShell 5.1 だけ） | ジョブを動かすタイミングを無効にする
+    Suspend-Job | c | ワークフローのジョブ {Name|Id|Job~（受け取ったもの）} を一時的に止める（Windows PowerShell 5.1 だけ） | ワークフローのジョブを一時的に止める
+    Resume-Job | m | 一時的に止めたジョブ {Name|Id|Job~（受け取ったもの）} を再び動かす（Windows PowerShell 5.1 だけ） | 一時的に止めたジョブを再び動かす
+    Debug-Job | r | ジョブ {Name|Id|Job~（受け取ったもの）} の中に入って、1 行ずつ調べる | ジョブの中に入って、1 行ずつ調べる
+    Export-ScheduledTask | r | タスク[TaskName: {TaskName} ]の内容を XML で出す | タスクの内容を XML で出す
+    New-ScheduledTask | r | タスク（動かすもの、タイミングなどをまとめたもの）を用意する
   `);
 
   add('remote', `
     Invoke-Command | i | [ComputerName:{ComputerName} で][Session:接続 {Session} の先で][HostName:{HostName} で][VMName:仮想マシン {VMName} で][ScriptBlock|FilePath:{ScriptBlock|FilePath} を動かす][AsJob:（バックグラウンドで）] | 別のパソコンでコマンドを動かす
     Enter-PSSession | m | [ComputerName:{ComputerName} ][HostName:{HostName} ][Session:接続 {Session} の先]に入って、続きのコマンドをそこで打てるようにする | 別のパソコンに入って操作する
     Exit-PSSession | s | 入っていた別のパソコンから戻る
-    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ]と、続けて使える接続を作る | 別のパソコンとの接続を作る
-    Get-PSSession | r | 別のパソコンとの接続の一覧を出す
+    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ][ConnectionUri:{ConnectionUri} ]と、続けて使える接続[Name: {Name} ]を作る | 別のパソコンとの接続を作る
+    Get-PSSession | r | [ComputerName:{ComputerName} との][!ComputerName:別のパソコンとの]接続[Name: {Name} ][Id: {Id} ]の一覧を出す | 別のパソコンとの接続の一覧を出す
     Remove-PSSession | s | 別のパソコンとの接続 {Session|Name|Id|ComputerName~（受け取ったもの）} を切る | 別のパソコンとの接続を切る
     Disconnect-PSSession | s | 接続 {Session|Name|Id~（受け取ったもの）} を、動いているものを残したまま離れる | 接続から、動いているものを残したまま離れる
-    Connect-PSSession | s | 離れていた接続につなぎ直す
+    Connect-PSSession | s | [ComputerName:{ComputerName} の、][Name|Id|Session:離れていた接続 {Name|Id|Session} ][!Name&!Id&!Session:離れていた接続]につなぎ直す | 離れていた接続につなぎ直す
     Enable-PSRemoting | c | このパソコンを、別のパソコンから操作できるようにする[Force:（確かめずに）] | 別のパソコンから操作できるようにする
     Disable-PSRemoting | c | このパソコンを、別のパソコンから操作できないようにする
     New-PSSessionOption | r | 別のパソコンにつなぐときの細かい設定を用意する
     Test-WSMan | r | [ComputerName:{ComputerName} が][!ComputerName:このパソコンが]リモート操作を受け付けているかを調べる | リモート操作を受け付けているかを調べる
+    Receive-PSSession | r | 離れていた接続 {Name|Id|Session|InstanceId~（受け取ったもの）} につなぎ直して、結果を受け取る | 離れていた接続につなぎ直して、結果を受け取る
+    Export-PSSession | c | 接続 {Session} の先のコマンドを、モジュール {OutputModule} として保存する | 別のパソコンのコマンドを、モジュールとして保存する
+    Import-PSSession | s | 接続 {Session} の先のコマンドを、このパソコンでも呼べるようにする[Prefix:（名前に {Prefix} を付ける）] | 別のパソコンのコマンドを、このパソコンでも呼べるようにする
+    Get-PSSessionConfiguration | r | 別のパソコンから入れる口（セッション構成）[Name: {Name} ]の一覧を出す | 別のパソコンから入れる口（セッション構成）の一覧を出す
+    Register-PSSessionConfiguration | c | 別のパソコンから入れる口（セッション構成）{Name} を作る[Path:（設定は {Path} から）] | 別のパソコンから入れる口（セッション構成）を作る
+    Set-PSSessionConfiguration | c | 別のパソコンから入れる口（セッション構成）{Name} の設定を変える | 別のパソコンから入れる口（セッション構成）の設定を変える
+    Unregister-PSSessionConfiguration | c | 別のパソコンから入れる口（セッション構成）{Name~（受け取ったもの）} を消す | 別のパソコンから入れる口（セッション構成）を消す
+    Enable-PSSessionConfiguration | c | 別のパソコンから入れる口（セッション構成）[Name: {Name} ]を使えるようにする | 別のパソコンから入れる口（セッション構成）を使えるようにする
+    Disable-PSSessionConfiguration | c | 別のパソコンから入れる口（セッション構成）[Name: {Name} ]を使えないようにする | 別のパソコンから入れる口（セッション構成）を使えないようにする
+    New-PSSessionConfigurationFile | c | セッション構成の設定ファイル {Path} を作る | セッション構成の設定ファイルを作る
+    Test-PSSessionConfigurationFile | r | セッション構成の設定ファイル {Path} が正しいかを調べる | セッション構成の設定ファイルが正しいかを調べる
+    Get-PSSessionCapability | r | セッション構成 {ConfigurationName} で、{Username} が使えるコマンドを調べる | セッション構成で、あるユーザーが使えるコマンドを調べる
+    New-PSRoleCapabilityFile | c | 使えるコマンドを絞る設定ファイル {Path} を作る | 使えるコマンドを絞る設定ファイルを作る
+    New-PSTransportOption | r | セッション構成の、時間や数の上限の設定を用意する
+    Enable-WSManCredSSP | c | [Role=Client:{DelegateComputer} に、自分のパスワードを渡せるようにする（CredSSP）][Role=Server:つないできた人のパスワードを、このパソコンが受け取れるようにする（CredSSP）][!Role:パスワードを渡す認証（CredSSP）を使えるようにする] | つなぐ先にパスワードを渡す認証（CredSSP）を使えるようにする
+    Disable-WSManCredSSP | c | つなぐ先にパスワードを渡す認証（CredSSP）を使えないようにする[Role:（{Role} の側）] | つなぐ先にパスワードを渡す認証（CredSSP）を使えないようにする
+    Get-WSManCredSSP | r | つなぐ先にパスワードを渡す認証（CredSSP）の設定を出す
+    Set-WSManQuickConfig | c | このパソコンで、別のパソコンからのリモート操作（WinRM）を使えるようにする
+    Connect-WSMan | s | {ComputerName|ConnectionURI:このパソコン} のリモート操作（WinRM）の設定を、WSMan: ドライブで見られるようにする | 別のパソコンの WinRM の設定を、WSMan: ドライブで見られるようにする
+    Disconnect-WSMan | s | {ComputerName:このパソコン} の WinRM の設定を見るための接続を切る | WinRM の設定を見るための接続を切る
+    Get-WSManInstance | r | [ComputerName:{ComputerName} の]{ResourceURI} の情報を取り出す | WinRM で管理情報を取り出す
+    Set-WSManInstance | c | [ComputerName:{ComputerName} の]{ResourceURI} の値を変える | WinRM で管理情報の値を変える
+    New-WSManInstance | c | [ComputerName:{ComputerName} に]{ResourceURI} を新しく作る | WinRM で管理情報を新しく作る
+    Remove-WSManInstance | c | [ComputerName:{ComputerName} の]{ResourceURI} を消す | WinRM で管理情報を消す
+    Invoke-WSManAction | c | [ComputerName:{ComputerName} の]{ResourceURI} の操作 {Action} を行う | WinRM で管理情報の操作を行う
+    New-WSManSessionOption | r | WinRM でつなぐときの、細かい設定を用意する
   `);
 
   add('package', `
@@ -342,8 +453,8 @@
     Save-Module | c | モジュール {Name|InputObject~（受け取ったもの）} を、入れずに {Path|LiteralPath} に保存する | モジュールを、入れずに保存する
     Install-Script | c | 公開されているスクリプト {Name|InputObject~（受け取ったもの）} を入れる | 公開されているスクリプトを入れる
     Publish-Module | c | モジュール[Name: {Name} ][Path: {Path} ]を公開する | モジュールを公開する
-    Get-PSRepository | r | モジュールを取得先の一覧を出す
-    Set-PSRepository | c | モジュールを取得先 {Name} の設定を変える[InstallationPolicy:（{InstallationPolicy} に）] | モジュールを取得先の設定を変える
+    Get-PSRepository | r | モジュールの取得先[Name: {Name} ]の一覧を出す | モジュールの取得先の一覧を出す
+    Set-PSRepository | c | モジュールの取得先 {Name} の設定を変える[InstallationPolicy:（{InstallationPolicy} に）] | モジュールの取得先の設定を変える
     Install-PSResource | c | モジュールやスクリプト {Name|InputObject~（受け取ったもの）} を入れる[Scope:（{Scope} 用に）] | モジュールやスクリプトを入れる（新しい方式）
     Find-PSResource | r | 公開されているモジュールやスクリプトから[Name: {Name} を]探す | モジュールやスクリプトを探す（新しい方式）
     Update-PSResource | c | [Name:{Name}][!Name:入れたもののすべて]を新しくする | モジュールやスクリプトを新しくする（新しい方式）
@@ -361,22 +472,34 @@
     Get-AppxPackage | r | [AllUsers:すべてのユーザーの][!AllUsers:自分の]ストアアプリ[Name: {Name} ]の一覧を出す | ストアアプリの一覧を出す
     Add-AppxPackage | c | ストアアプリ {Path|MainPackage} を入れる | ストアアプリを入れる
     Remove-AppxPackage | c | ストアアプリ {Package~（受け取ったもの）} を消す | ストアアプリを消す
+    Test-ModuleManifest | r | モジュールの説明ファイル {Path~（受け取ったもの）} が正しいかを調べる | モジュールの説明ファイルが正しいかを調べる
+    Find-Script | r | 公開されているスクリプトから[Name: {Name} を]探す | 公開されているスクリプトを探す
+    Update-Script | c | 入れたスクリプト[Name: {Name} ][!Name:のすべて]を新しくする | 入れたスクリプトを新しくする
+    Register-PSRepository | c | モジュールの取得先[Name: {Name} ]を足す[SourceLocation:（場所は {SourceLocation}）] | モジュールの取得先を足す
+    Unregister-PSRepository | c | モジュールの取得先 {Name~（受け取ったもの）} を外す | モジュールの取得先を外す
+    Get-PSResourceRepository | r | モジュールやスクリプトの取得先[Name: {Name} ]の一覧を出す | モジュールやスクリプトの取得先の一覧を出す
+    Register-PSResourceRepository | c | モジュールやスクリプトの取得先[Name: {Name} ]を足す[Uri:（場所は {Uri}）] | モジュールやスクリプトの取得先を足す
+    Get-PackageSource | r | パッケージの取得先[Name: {Name} ]の一覧を出す | パッケージの取得先の一覧を出す
+    Register-PackageSource | c | パッケージの取得先[Name: {Name} ]を足す[Location:（場所は {Location}）] | パッケージの取得先を足す
+    Save-Package | c | パッケージ {Name|InputObject~（受け取ったもの）} を、入れずに[Path: {Path} に]保存する | パッケージを、入れずに保存する
+    Add-PSSnapin | s | 拡張（旧式のコマンド）{Name} を使えるようにする（Windows PowerShell 5.1 だけ） | 拡張（旧式のコマンド）を使えるようにする
+    Remove-PSSnapin | s | 拡張（旧式のコマンド）{Name~（受け取ったもの）} を外す（Windows PowerShell 5.1 だけ） | 拡張（旧式のコマンド）を外す
   `);
 
   add('shell', `
-    Get-Help | r | [Name:{Name} の]説明を出す[Examples:（使い方の例だけ）][Full:（すべて）][Detailed:（詳しく）][Online:（ブラウザーで開く）] | コマンドの説明を出す
-    Update-Help | c | 説明の文書を新しくする
-    Get-Command | r | 使えるコマンド[Name: {Name} ][Verb:（動詞が {Verb}）][Noun:（名詞が {Noun}）][Module:（モジュール {Module} の）]を調べる | 使えるコマンドを調べる
+    Get-Help | r | [Name:{Name} の][Parameter:引数 {Parameter} の]説明を出す[Examples:（使い方の例だけ）][Full:（すべて）][Detailed:（詳しく）][Online:（ブラウザーで開く）] | コマンドの説明を出す
+    Update-Help | c | [Module:モジュール {Module} の]説明の文書を新しくする[SourcePath:（{SourcePath} から）] | 説明の文書を新しくする
+    Get-Command | r | [!Syntax:使える]コマンド[Name: {Name} ][Verb:（動詞が {Verb}）][Noun:（名詞が {Noun}）][Module:（モジュール {Module} の）][CommandType:（種類は {CommandType}）][ParameterName:（引数 {ParameterName} を持つもの）][Syntax:の書き方（引数の並び）を出す][!Syntax:を調べる] | 使えるコマンドを調べる
     Get-Alias | r | 別名（短い名前）[Name: {Name} ][Definition:（{Definition} のもの）]の一覧を出す | 別名の一覧を出す
     Set-Alias | s | {Name} という短い名前で {Value} を呼べるようにする | 短い名前を付ける
     New-Alias | s | {Name} という短い名前で {Value} を呼べるようにする | 新しく短い名前を付ける
     Remove-Alias | s | 短い名前 {Name~（受け取ったもの）} をなくす | 短い名前をなくす
     Get-Variable | r | 変数[Name: {Name} ]の一覧を出す[ValueOnly:（値だけ）] | 変数の一覧を出す
-    Set-Variable | s | 変数 {Name} に {Value~受け取ったもの} を入れる[Scope:（{Scope} の範囲で）] | 変数に値を入れる
+    Set-Variable | s | 変数 {Name}[~: に受け取ったものを入れる][!~&Value: に {Value} を入れる][!~&!Value&Option|Visibility|Description: の設定を変える][!~&!Value&!Option&!Visibility&!Description: がなければ、空で作る][Scope:（{Scope} の範囲で）] | 変数に値を入れる
     New-Variable | s | 変数 {Name} [Value:（値は {Value}）]を作る[Option:（{Option}）] | 変数を作る
     Remove-Variable | s | 変数 {Name} を消す | 変数を消す
     Clear-Variable | s | 変数 {Name} の中身を空にする | 変数の中身を空にする
-    Get-History | r | 前に打ったコマンドの一覧を出す[Count:（{Count} 件）] | 前に打ったコマンドの一覧を出す
+    Get-History | r | 前に打ったコマンド[Id:（番号 {Id}）]の一覧を出す[Count:（{Count} 件）] | 前に打ったコマンドの一覧を出す
     Invoke-History | m | 前に打ったコマンド[Id: {Id} ]をもう一度動かす | 前に打ったコマンドをもう一度動かす
     Clear-History | s | 前に打ったコマンドの記録を消す
     Invoke-Expression | m | {Command~受け取った文字} を、PowerShell のコマンドとして動かす | 文字列を、コマンドとして動かす
@@ -387,25 +510,55 @@
     Add-Type | s | [TypeDefinition:C# などで書いた型を使えるようにする][AssemblyName:{AssemblyName} を読み込んで、中の型を使えるようにする][Path|LiteralPath:{Path|LiteralPath} を読み込んで、中の型を使えるようにする][MemberDefinition:Windows の機能を呼べるようにする] | .NET の部品を読み込んで、使えるようにする
     Set-PSDebug | s | スクリプトを 1 行ずつ追跡する設定を変える[Off:（やめる）] | スクリプトを 1 行ずつ追跡する設定を変える
     Set-PSBreakpoint | s | [Script:{Script} の][Line: {Line} 行目に][Variable:変数 {Variable} に][Command:コマンド {Command} に]ブレークポイント（途中で止まる所）を設定する | ブレークポイント（途中で止まる所）を設定する
-    Get-PSBreakpoint | r | 設定してあるブレークポイントの一覧を出す
-    Remove-PSBreakpoint | s | 設定してあるブレークポイントを消す
+    Get-PSBreakpoint | r | 設定してあるブレークポイント[Id:（番号 {Id}）][Script:（{Script} の）][Command:（コマンド {Command} の）][Variable:（変数 {Variable} の）][Type:（種類は {Type}）]の一覧を出す | 設定してあるブレークポイントの一覧を出す
+    Remove-PSBreakpoint | s | [Id:番号 {Id} の][Breakpoint:{Breakpoint} の][~:受け取った]ブレークポイントを消す | 設定してあるブレークポイントを消す
     Wait-Debugger | r | ここでいったん止めて、調べられるようにする
-    Export-ModuleMember | s | モジュールの外から使えるものを決める[Function:（関数は {Function}）] | モジュールの外から使えるものを決める
+    Export-ModuleMember | s | モジュールの外から使えるものを決める[Function:（関数は {Function}）][Alias:（別名は {Alias}）][Variable:（変数は {Variable}）][Cmdlet:（コマンドは {Cmdlet}）] | モジュールの外から使えるものを決める
     Set-PSReadLineOption | s | 入力のしかた（色や補完など）の設定を変える
     Get-PSReadLineOption | r | 入力のしかた（色や補完など）の設定を出す
     Set-PSReadLineKeyHandler | s | キー {Chord} を押したときの動きを決める[Function:（{Function}）] | キーを押したときの動きを決める
     Get-PSReadLineKeyHandler | r | キーごとの動きの一覧を出す
     Register-ObjectEvent | s | {InputObject} の {EventName} が起きたときに、決めたことを動かす | 何かが起きたときに動かすものを決める
     Unregister-Event | s | 何かが起きたときに動かす設定をやめる
-    Wait-Event | r | 登録した出来事が起きるのを待つ
-    Get-Event | r | 起きた出来事の一覧を出す
-    Get-TypeData | r | 型に足した項目の一覧を出す
-    Update-TypeData | s | 型に項目を足す
-    Get-PSProvider | r | ドライブとして開けるもの（ファイル、レジストリ、環境変数など）の一覧を出す
+    Wait-Event | r | 登録した出来事[SourceIdentifier: {SourceIdentifier} ]が起きるのを待つ[Timeout:（{Timeout} 秒まで）] | 登録した出来事が起きるのを待つ
+    Get-Event | r | 起きた出来事[SourceIdentifier: {SourceIdentifier} ]の一覧を出す | 起きた出来事の一覧を出す
+    Get-TypeData | r | 型[TypeName: {TypeName} ]に足した項目の一覧を出す | 型に足した項目の一覧を出す
+    Update-TypeData | s | [TypeName:型 {TypeName} ][!TypeName:型]に項目を足す[AppendPath|PrependPath:（{AppendPath|PrependPath} から読む）] | 型に項目を足す
+    Get-PSProvider | r | [PSProvider:{PSProvider} の情報][!PSProvider:ドライブとして開けるもの（ファイル、レジストリ、環境変数など）の一覧]を出す | ドライブとして開けるものの一覧を出す
     Get-PSSnapin | r | 読み込んである拡張（旧式のコマンド）の一覧を出す（Windows PowerShell 5.1 だけ）
     Trace-Command | i | {Expression} が中でどう動くかの記録を出す | 中でどう動くかの記録を出す
-    New-Module | s | 関数などを、その場でモジュールにまとめる
+    New-Module | s | 関数などを、その場でモジュール[Name: {Name} ]にまとめる | 関数などを、その場でモジュールにまとめる
     Get-ExperimentalFeature | r | 試しに入っている新しい機能の一覧を出す
     Switch-Process | m | 今の PowerShell を、ほかのコマンドに置き換える（Windows では使えない）
+    Save-Help | c | [Module:モジュール {Module} の]新しい説明の文書を、{DestinationPath|LiteralPath} に保存する | 新しい説明の文書を、ほかのパソコンで使えるように保存する
+    Register-ArgumentCompleter | s | [CommandName:{CommandName} の][ParameterName:引数 {ParameterName} の]入力の候補（Tab キーで出るもの）を決める | 入力の候補（Tab キーで出るもの）を決める
+    Enable-PSBreakpoint | s | ブレークポイント {Id|Breakpoint~（受け取ったもの）} を有効にする | ブレークポイントを有効にする
+    Disable-PSBreakpoint | s | ブレークポイント {Id|Breakpoint~（受け取ったもの）} を、消さずに無効にする | ブレークポイントを、消さずに無効にする
+    Register-EngineEvent | s | 出来事 {SourceIdentifier} が起きたときに、[Action:決めたことを動かす][!Action:知らせを受け取れるようにする] | PowerShell の終了などが起きたときに動かすものを決める
+    New-Event | s | 出来事 {SourceIdentifier} を起こす | 出来事を起こす
+    Remove-Event | s | 起きた出来事 {SourceIdentifier|EventIdentifier~（受け取ったもの）} を一覧から消す | 起きた出来事を一覧から消す
+    Get-EventSubscriber | r | 出来事が起きたときに動かす設定[SourceIdentifier: {SourceIdentifier} ]の一覧を出す | 出来事が起きたときに動かす設定の一覧を出す
+    Add-History | s | {InputObject~受け取ったもの} を、打ったコマンドの記録に足す | 打ったコマンドの記録に足す
+    Remove-TypeData | s | 型[TypeName: {TypeName} ][TypeData: {TypeData} ][~:（受け取ったもの）]に足した項目を消す | 型に足した項目を消す
+    Remove-PSReadLineKeyHandler | s | キー {Chord} に決めた動きをやめる | キーに決めた動きをやめる
+    Enable-ExperimentalFeature | c | 試しに入っている機能 {Name~（受け取ったもの）} を、次に開いたときから使えるようにする | 試しに入っている機能を使えるようにする
+    Disable-ExperimentalFeature | c | 試しに入っている機能 {Name~（受け取ったもの）} を、次に開いたときから使わないようにする | 試しに入っている機能を使わないようにする
+    Get-PSSubsystem | r | PowerShell の中で働いている部品[Kind:（種類は {Kind}）]の一覧を出す | PowerShell の中で働いている部品の一覧を出す
+    Get-TraceSource | r | 動きの記録をとれる PowerShell の部品[Name: {Name} ]の一覧を出す | 動きの記録をとれる PowerShell の部品の一覧を出す
+    Set-TraceSource | s | PowerShell の部品 {Name} の、動きの記録のとり方を変える | PowerShell の部品の、動きの記録のとり方を変える
+    Get-Runspace | r | PowerShell の中の実行の場（コマンドを動かす場所）[Name: {Name} ][Id: {Id} ]の一覧を出す | PowerShell の中の実行の場の一覧を出す
+    Get-RunspaceDebug | r | 実行の場ごとの、デバッグの設定を出す
+    Enable-RunspaceDebug | s | 実行の場 {RunspaceName|Runspace|RunspaceId~（受け取ったもの）} を、デバッグできるようにする | 実行の場を、デバッグできるようにする
+    Disable-RunspaceDebug | s | 実行の場 {RunspaceName|Runspace|RunspaceId~（受け取ったもの）} を、デバッグできないようにする | 実行の場を、デバッグできないようにする
+    Get-PSHostProcessInfo | r | 動いている PowerShell [Name:{Name} ][Id:（ID は {Id}）]の一覧を出す | 動いている PowerShell の一覧を出す
+    Enter-PSHostProcess | m | 動いている別の PowerShell [Id:（ID は {Id}）][Name:（{Name}）][CustomPipeName:（入口の名前は {CustomPipeName}）]の中に入る | 動いている別の PowerShell の中に入る
+    Exit-PSHostProcess | s | 入っていた別の PowerShell から戻る
+    Export-Console | c | 今の拡張（旧式のコマンド）の設定を[Path: {Path} に]保存する（Windows PowerShell 5.1 だけ） | 今の拡張（旧式のコマンド）の設定を保存する
+    New-WebServiceProxy | r | Web サービス {Uri} の機能を呼び出せるようにする（Windows PowerShell 5.1 だけ） | Web サービス（SOAP）の機能を呼び出せるようにする
+    Start-Transaction | s | まとめて確定するか取り消せる変更（トランザクション）を始める（Windows PowerShell 5.1 だけ）
+    Complete-Transaction | c | トランザクションの中の変更を確定する（Windows PowerShell 5.1 だけ）
+    Undo-Transaction | s | トランザクションの中の変更を取り消す（Windows PowerShell 5.1 だけ）
+    Get-Transaction | r | 今のトランザクションの状態を出す（Windows PowerShell 5.1 だけ）
+    Use-Transaction | m | {TransactedScript} を、今のトランザクションの中で動かす（Windows PowerShell 5.1 だけ） | スクリプトを、今のトランザクションの中で動かす
   `);
 }(typeof window === 'undefined' ? globalThis : window));

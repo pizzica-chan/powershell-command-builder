@@ -43,9 +43,13 @@
         const m = /^"?(\$\{?[\w:.]+\}?)[\\/]/.exec(src0);
         if (m && has(c, 'Recurse') && !/^\$(?:env:|HOME|PSScriptRoot|PWD)/i.test(m[1])) add('caution', v, `変数 ${q(m[1])} が空だと、ドライブの直下のものから、すべて消えます。先に、空ではないことを確かめてください`);
       }
-      if (/^(?:format-volume|clear-disk|initialize-disk|remove-partition)$/.test(n)) add('danger', x, 'ドライブやディスクの中身がすべて消えて、元に戻せません。番号や文字が合っているかを、もう一度確かめてください');
+      if (/^(?:format-volume|clear-disk|remove-partition)$/.test(n)) add('danger', x, 'ドライブやディスクの中身がすべて消えて、元に戻せません。番号や文字が合っているかを、もう一度確かめてください');
+      if (n === 'initialize-disk') add('caution', x, 'まだ使っていないディスクに使うコマンドです。番号が合っているかを、もう一度確かめてください');
+      if (n === 'restore-computer') add('caution', x, 'パソコンが再起動します。復元ポイントを作ったあとに入れたアプリや設定は、なくなります');
+      if (n === 'disable-bitlocker') add('caution', x, 'ドライブの暗号化がなくなり、ディスクを取り出した人が中身を読めるようになります');
+      if (n === 'add-mppreference' && c.bind.bound.some((b) => b.param && /^Exclusion/.test(b.param.name))) add('caution', x, '調べないものを増やすと、そこにあるウイルスを見つけられなくなります');
       if (n === 'clear-recyclebin') add('caution', x, 'ごみ箱の中のものは、元に戻せなくなります');
-      if (n === 'clear-eventlog') add('danger', x, '消した記録は、元に戻せません');
+      if (/^(?:clear|remove)-eventlog$/.test(n)) add('danger', x, '消した記録は、元に戻せません');
       if (/^(?:stop|restart)-computer$/.test(n)) add('caution', x, `保存していない作業は消えます${has(c, 'Force') ? '。ほかの人が使っていても止まります' : ''}`);
       if (n === 'stop-process') {
         const all = c.piped && c.before && c.before.name === 'Get-Process' && !c.before.node.args.length;
@@ -128,6 +132,7 @@
       if (c.spec.seven && !c.spec.five && a.core(c)) add('pitfall', c.nameNode, `${q(c.name)} は PowerShell 7 だけのコマンドです。Windows PowerShell 5.1 では動きません`);
       if (c.spec.five && !c.spec.seven && a.core(c)) add('pitfall', c.nameNode, `${q(c.name)} は Windows PowerShell 5.1 だけのコマンドです。PowerShell 7 にはありません${{ 'Get-WmiObject': '。Get-CimInstance を使います', 'Get-EventLog': '。Get-WinEvent を使います', 'Invoke-WmiMethod': '。Invoke-CimMethod を使います' }[c.name] || ''}`);
       for (const b of c.bind.bound) if (b.param && b.param.only === '7' && c.spec.five && a.core(c) && !a.both(b.param, c)) add('pitfall', b.arg, `${q(`-${b.param.name}`)} は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります`);
+      for (const b of c.bind.bound) if (b.param && b.param.only === '5' && b.node && c.spec.seven && a.core(c) && !a.both(b.param, c)) add('pitfall', b.arg, `${q(`-${b.param.name}`)} は Windows PowerShell 5.1 だけで使えます。PowerShell 7 ではエラーになります`);
       if (c.bind.need.length && !c.piped && !c.help) {
         const need = c.bind.need.filter((p) => p.name !== 'InputObject' && (n !== 'new-item' || p.name === 'Path')).map((p) => q(`-${p.name}`));
         if (need.length) add('pitfall', x, `${need.join('、')} を書いていないので、動かすと入力を求められます`, { need: true });
@@ -149,11 +154,12 @@
         if (/^(?:not)?like$/.test(op) && rr.type === 'string' && !(rr.parts || []).some((p) => p.type !== 'text') && !/[*?[]/.test(rr.value)) add('pitfall', x, `${q(`-${x.op}`)} の右に ${q('*')} がないので、全体が同じときだけ合います。一部を探すなら ${q(`"*${rr.value}*"`)} と書きます`);
       }
       if (x.type === 'cmdexpr' && x.redirs.length && cond(x)) add('pitfall', x, `${q('>')} は「より大きい」ではなく、ファイルへの書き込みになります。大きさを比べるなら ${q(x.redirs[0].op === '<' ? '-lt' : '-gt')} を使います`);
+      if (x.type === 'binary' && x.op === '..' && [x.left, x.right].every((v) => /^\D$/.test(literal(v) || ''))) add('pitfall', x, `${q('..')} で文字を並べられるのは、PowerShell 7 だけです。Windows PowerShell 5.1 ではエラーになります`);
       if (x.type === 'string' && x.kind === 'double' && x.parts) {
         x.parts.forEach((p, k) => {
           const t = x.parts[k + 1];
           const m = p.type === 'var' && t && t.type === 'text' && /^(\.[A-Za-z]\w*|\[[^\]]+\])/.exec(t.value);
-          if (!m || /^\.(?:txt|log|csv|json|xml|ps1|psm1|zip|bak|html?|js|css|md|exe|dll|msi|jpe?g|png|gif|pdf|xlsx?|docx?|pptx?|ini|conf|ya?ml|sql|bat|cmd|old|tmp|dat|db|local|com|net|org|jp|co|io)$/i.test(m[1])) return;
+          if (!m || /^\$\{/.test(a.textOf(p)) || /^(?:\.\w+)*\.(?:txt|log|csv|json|xml|ps1|psm1|zip|bak|html?|js|css|md|exe|dll|msi|jpe?g|png|gif|pdf|xlsx?|docx?|pptx?|ini|conf|ya?ml|sql|bat|cmd|old|tmp|dat|db|psd1|ps1xml|evtx|etl|reg|inf|vbs|msc|lnk|cs|java|jar|class|py|rb|go|sh|iso|vhdx?|cab|msu|cer|crt|pfx|pem|key|rtf|svg|ico|mp[34]|wav|tar|gz|7z|rar|out|err|lock|config|cfg|env|toml|xsd|xslt?|nupkg|csproj|sln|dmp|bin|part|new|orig|local|com|net|org|jp|co|io)$/i.test(/^(?:\.\w+)*/.exec(t.value)[0])) return;
           const v = a.textOf(p);
           add('pitfall', { start: p.start, end: p.end + m[1].length }, `文字列の中では ${q(v)} だけが値に置き換わり、${q(m[1])} は文字のまま残ります。項目の値を入れるなら ${q(`$(${v}${m[1]})`)} と書きます`, { fix: 'sub' });
         });

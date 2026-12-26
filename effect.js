@@ -95,7 +95,7 @@
       }
       if (x.type === 'redir' && x.op.startsWith('>') && x.op !== '>&') {
         const t = bare(x.target);
-        if (!(t.type === 'var' && /^null$/i.test(t.name))) out.push({ level: 'change', text: x.op === '>>' ? `${P.noun(x.target)} の終わりに書き足す` : `${P.noun(x.target)} に書き込む（もとの中身は消える）` });
+        if (!(t && t.type === 'var' && /^null$/i.test(t.name))) out.push({ level: 'change', text: !x.target ? 'ファイルに書き込む' : x.op === '>>' ? `${P.noun(x.target)} の終わりに書き足す` : `${P.noun(x.target)} に書き込む（もとの中身は消える）` });
       }
       if (x.type === 'assign') {
         let left = x.left;

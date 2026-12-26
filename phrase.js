@@ -7,6 +7,8 @@
  */
 (function (root) {
   'use strict';
+  // [型]::名前 の型の名前。$x::名前 のように、型を式で書いたときは空
+  const typeOf = (x) => (x.target && x.target.type === 'type' && typeof x.target.name === 'string' ? x.target.name : '');
   const Net = root.NetText;
   const Dict = root.CmdletDict;
   const { literal, only, bare } = root.CmdletAnalyze;
@@ -82,7 +84,7 @@
       const name = x.name.type === 'string' ? x.name.value : null;
       if (name === null) return code(x);
       if (x.static) {
-        const s = Net.staticOf(x.target.name || '', name);
+        const s = Net.staticOf(typeOf(x), name);
         return s ? s[1] : code(x);
       }
       const kind = a.kinds.get(x) || '';
@@ -104,7 +106,7 @@
         const c = a.byNode.get(p.elems[0]);
         return c && c.name === 'Get-Date' && !p.elems[0].args.length;
       }
-      return x && x.type === 'member' && x.static && /^(?:system\.)?datetime$/i.test(x.target.name || '') && /^now$/i.test(x.name.value || '');
+      return x && x.type === 'member' && x.static && /^(?:system\.)?datetime$/i.test(typeOf(x)) && /^now$/i.test(x.name.value || '');
     }
     const UNITS = { years: '年', months: 'か月', days: '日', hours: '時間', minutes: '分', seconds: '秒', milliseconds: 'ミリ秒' };
     // (Get-Date).AddDays(-7) を「今から 7 日前」に
@@ -167,7 +169,7 @@
           return t ? `${inside}（${t}として）` : code(x);
         }
         case 'binary':
-          if (x.op === '..') return `${noun(x.left)} から ${noun(x.right)} までの数`;
+          if (x.op === '..') return `${noun(x.left)} から ${noun(x.right)} までの${letters(x) ? '文字' : '数'}`;
           return code(x);
         case 'pipeline': { const y = only(x); return y ? noun(y) : code(x); }
         default: return code(x);
@@ -189,12 +191,14 @@
       const name = x.name.type === 'string' ? x.name.value : null;
       if (name === null) return null;
       if (x.static) {
-        const s = Net.staticOf(x.target.name || '', name);
+        const s = Net.staticOf(typeOf(x), name);
         if (s) return { effect: s[0], text: fill(s[1], '', x.args || []) };
-        if (/^new$/i.test(name)) return { effect: 'r', text: `${typeName(x.target.name)} を新しく作る` };
+        if (/^new$/i.test(name)) return { effect: 'r', text: `${typeOf(x) ? typeName(typeOf(x)) : noun(x.target)} を新しく作る` };
         return null;
       }
       const m = Net.METHODS.get(name.toLowerCase());
+      // (…).Where({ 条件 })
+      if (/^where$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'scriptblock') return { effect: m[0], text: `${noun(x.target)} から、${cond(bare(x.args[0]).body)}ものを選ぶ` };
       return m ? { effect: m[0], text: fill(m[1], noun(x.target), x.args || []) } : null;
     }
     const typeName = (name) => { const t = Net.typeText(name || ''); return t ? `${t}（\u0001[${name}]\u0002）` : `\u0001${name}\u0002`; };
@@ -207,7 +211,7 @@
         if (s) return `${s}の日時を求める`;
         const m = methodOf(y);
         if (m) return m.text;
-        return y.static ? `${typeName(y.target.name)} の ${code(y.name)} を呼び出す` : `${noun(y.target)} の ${code(y.name)} を呼び出す`;
+        return y.static && typeOf(y) ? `${typeName(typeOf(y))} の ${code(y.name)} を呼び出す` : `${noun(y.target)} の ${code(y.name)} を呼び出す`;
       }
       if (y.type === 'binary') {
         const op = base(y.op);
@@ -228,7 +232,7 @@
             return `${code(y)} を計算する${op === '%' ? '（% は割った余り）' : ''}`;
           case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': return `${code(y)} をビットごとに計算する`;
           case '??': return `${l} が空（\u0001$null\u0002）なら ${r} を、そうでなければ ${l} を使う`;
-          case '..': return `${l} から ${r} までの数を順に作る`;
+          case '..': return `${l} から ${r} までの${letters(y) ? '文字' : '数'}を順に作る`;
           default: return `${cond(y).replace(/の$/, '')}かを調べる`;
         }
       }
@@ -244,6 +248,8 @@
       if (y.type === 'cast' && bare(y.child).type === 'call') return `${verb(y.child)}。結果は${Net.typeText(y.to.name) || code(y.to)}にする`;
       return '';
     }
+    // 'a'..'z' のような、文字の並び
+    const letters = (x) => [x.left, x.right].every((v) => /^\D$/.test(literal(bare(v)) || ''));
     const stringy = (x) => { const y = bare(x); return y.type === 'string' || (y.type === 'binary' && y.op === '+' && (stringy(y.left) || stringy(y.right))); };
     const chain = (x) => { const y = bare(x); return y.type === 'binary' && y.op === '+' ? [...chain(y.left), ...chain(y.right)] : [x]; };
 
@@ -276,7 +282,7 @@
           const both = (op === 'and') !== no;
           return `${wrap(x.left, op, no).replace(/の$/, '')}、${both ? 'かつ、' : 'または、'}${wrap(x.right, op, no)}`;
         }
-        if (op === 'xor') return `${cond(x.left, false)}と${cond(x.right, false)}の、${no ? '両方か、どちらでもない' : '片方だけの'}`;
+        if (op === 'xor') return `「${cond(x.left, false).replace(/の$/, '')}」と「${cond(x.right, false).replace(/の$/, '')}」の${no ? '両方か、どちらでもない' : '片方だけが当てはまる'}`;
         const right = bare(x.right);
         if ((op === 'eq' || op === 'ne') && (isNull(right) || isNull(bare(x.left)))) {
           const other = isNull(right) ? x.left : x.right;
@@ -340,8 +346,11 @@
     // 計算して作る項目 @{ n='名前'; e={ 式 } }
     function calc(x) {
       const of = (re) => { const p = x.pairs.find((q) => q.key.type === 'string' && re.test(q.key.value)); return p ? p.value : null; };
-      const n = of(/^(?:n|name|l|label)$/i);
-      return { name: n && literal(only(n)), expr: of(/^(?:e|expression)$/i), format: of(/^(?:f|formatstring)$/i) };
+      const n = of(/^[nl]/i);
+      const yes = (re) => { const v = of(re); return v ? !/^\$false$/i.test(a.textOf(v)) : null; };
+      const down = yes(/^desc/i);
+      const up = yes(/^asc/i);
+      return { name: n && literal(only(n)), order: down === null && up === null ? '' : down || up === false ? '大きい' : '小さい', expr: of(/^e/i) && only(of(/^e/i)), format: of(/^f/i) };
     }
     // b は bind の 1 つ。c はコマンド
     function value(b, c) {
@@ -350,12 +359,23 @@
       if (!v) return '…';
       if (p.name === 'FilterScript' && v.type === 'scriptblock') return cond(v.body);
       if (p.kind === 'b' && v.type === 'scriptblock') return '次のコマンド';
-      if (p.kind === 'h' && /^Filter/.test(p.name) && bare(v).type === 'hash' && bare(v).pairs.length <= 4) return bare(v).pairs.map((x) => `${code(x.key)} が ${noun(x.value)}`).join('、').replace(/$/, ' の');
+      if (p.kind === 'h' && /^Filter/.test(p.name)) {
+        const h = bare(v);
+        if (h.type !== 'hash' || !h.pairs.length) return `${noun(v)} に合う`;
+        const one = (x) => `${code(x.key)} が ${noun(x.value)}`;
+        return h.pairs.length <= 4 ? `${h.pairs.map(one).join('、')} の` : `${h.pairs.slice(0, 3).map(one).join('、')} など、${h.pairs.length} 個の条件に合う`;
+      }
       if (PROPS.test(p.name)) {
         const items = bare(v).type === 'array' ? bare(v).items : [v];
         const f = (i) => {
           const t = literal(i);
-          if (i.type === 'hash') { const h = calc(i); return h.name ? `計算して作る項目 \u0001${h.name}\u0002` : '計算した値'; }
+          if (i.type === 'hash') {
+            const h = calc(i);
+            const y = h.expr && (h.expr.type === 'scriptblock' ? only(h.expr.body) : literal(h.expr) === null && h.expr);
+            const what = h.name ? `計算して作る項目 \u0001${h.name}\u0002` : h.expr && literal(h.expr) !== null ? propName(literal(h.expr), c.getKind) : y ? noun(y) : '計算した値';
+            // Sort-Object では、項目ごとに順を変えられる
+            return `${what}${c.name === 'Sort-Object' && h.order ? `（これは${h.order}順）` : ''}`;
+          }
           if (i.type === 'scriptblock') { const y = only(i.body); return y ? noun(y) : '計算した値'; }
           return t !== null && !/[*?]/.test(t) ? propName(t, c.getKind) : t === '*' ? 'すべての項目' : noun(i);
         };

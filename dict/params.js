@@ -110,6 +110,7 @@
     Enabled | 有効かを {v} にする
     LogName | ログの名前を {v} にする
     Source | もとを {v} にする
+    Find-Package,Install-Package,Save-Package,Uninstall-Package,Get-Package.Source | 取得先を {v} にする
     Number | 番号を {v} にする
     DiskNumber | ディスクの番号を {v} にする
     PartitionNumber | パーティションの番号を {v} にする
@@ -1456,6 +1457,381 @@
     Set-MpPreference.AttackSurfaceReductionRules_Ids | 攻撃を防ぐ規則（ASR）を、ID の {v} で選ぶ
     Set-MpPreference.AttackSurfaceReductionRules_Actions | 選んだ規則（ASR）の動きを {v} にする
     Set-MpPreference.EnableLowCpuPriority | 定期スキャンの CPU の優先度を下げるかを {v} にする
+
+    // 接続の設定、ジョブ、証明書などの、使う人の少ないコマンドの引数
+    ApplicationName | つなぎ先の口の名前を {v} にする（ふつうは変えない）
+    OptionSet | 操作に渡す細かい指定を {v} にする
+    NoServiceRestart | リモート操作のサービス（WinRM）を、自動では再起動しない
+    SelectorSet | 選ぶ条件を {v} にする
+    ModulesToImport | はじめに読み込むモジュールを {v} にする
+    AppDomainName | アプリケーションドメインを {v} にする
+    Forward | 起きた出来事を、このパソコンに送る
+    MaxTriggerCount | {v} 回起きたら、動かすのをやめる
+    SupportEvent | 一覧に出さない登録にする
+    Content | 対象の文を {v} にする
+    CommandName | 対象のコマンドを {v} にする
+    SecurityDescriptorSddl | 使える人の決まり（SDDL の形）を {v} にする
+    ValueSet | 入れる値を {v} にする
+    RunspaceName RunspaceId | 実行の場を {v} にする
+    RunspaceInstanceId | 実行の場の ID を {v} にする
+    ProcessName | 対象のプロセスを {v} にする
+    PowerShellVersion | PowerShell {v} 向けのものにする
+    CanonicalName | 項目の正式な名前を {v} にする
+    Server | 相手のドメインコントローラーを {v} にする
+    Drive | 対象のドライブを {v} にする
+    NoEncryption | 暗号化しない
+    ProxyAuthentication | プロキシでの確認のしかたを {v} にする
+    SkipCACheck | 証明書の発行元を確かめない
+    SkipCNCheck | 証明書の名前が、相手の名前と同じかを確かめない
+    SkipRevocationCheck | 証明書が取り消されていないかを確かめない
+    Authority | 確認のしかたと、確認する所を {v} にする
+    EnableAllPrivileges | 使える権限をすべて使う
+    Locale | 言語を {v} にする
+    AccountName | ユーザーやグループを {v} にする
+    AllUserConnection | すべてのユーザーの接続を対象にする
+    Protect-CmsMessage.To | {v} の証明書で暗号化する（この証明書を持つ人だけが読める）
+    Unprotect-CmsMessage.To | 元に戻すのに使う証明書を {v} にする
+    CatalogFilePath | 記録のファイルを {v} にする
+    Add-MpPreference.ExclusionPath | {v} を、調べない場所に足す
+    Remove-MpPreference.ExclusionPath | {v} を、調べない場所から外す
+    Add-MpPreference.ExclusionExtension | 拡張子 {v} を、調べないものに足す
+    Remove-MpPreference.ExclusionExtension | 拡張子 {v} を、調べないものから外す
+    Add-MpPreference.ExclusionProcess | {v} が開くファイルを、調べないものに足す
+    Remove-MpPreference.ExclusionProcess | {v} が開くファイルを、調べないものから外す
+    ThreatIDDefaultAction_Ids | 扱いを決めておくウイルスなどの番号を {v} にする
+    ThreatIDDefaultAction_Actions | 見つけたときの動きを {v} にする
+    AttackSurfaceReductionOnlyExclusions | 攻撃を受けにくくする規則から外すものを {v} にする
+    AttackSurfaceReductionRules_Ids | 攻撃を受けにくくする規則の番号を {v} にする
+    AttackSurfaceReductionRules_Actions | 規則に合ったときの動きを {v} にする
+    ControlledFolderAccessAllowedApplications | 守っているフォルダーを変えてよいアプリを {v} にする
+    ControlledFolderAccessProtectedFolders | 守るフォルダーを {v} にする
+    UnknownThreatDefaultAction LowThreatDefaultAction ModerateThreatDefaultAction HighThreatDefaultAction SevereThreatDefaultAction | この危険の段階で見つけたときの動きを、初めの設定に戻す
+    HealthStatus | 状態が {v} のものにする
+    Disk | 対象のディスクを {v} にする
+    MaskingSet | 使える相手の設定が {v} のものにする
+    InitiatorId | つなぐ側の ID が {v} のものにする
+    TargetPort | つながれる側の口が {v} のものにする
+    TargetPortal | つながれる側の入口が {v} のものにする
+    InitiatorPort | つなぐ側の口が {v} のものにする
+    MountPoint | 対象のドライブを {v} にする
+    ContinueIfGoingOnBattery | 途中でバッテリーに切り替わっても続ける
+    DoNotAllowDemandStart | 手で動かせないようにする
+    HideInTaskScheduler | タスクスケジューラの一覧に出さない
+    IdleDuration | パソコンを使っていない時間が {v} 続いたら動かす
+    IdleTimeout | 使っていない状態になるのを待つのは {v} までにする
+    Set-ScheduledJobOption,New-ScheduledJobOption.MultipleInstancePolicy | 前の分がまだ動いているときの動きを {v} にする
+    RequireNetwork | ネットワークにつながっているときだけ動かす
+    RestartOnIdleResume | また使っていない状態になったら、動かし直す
+    RunElevated | 管理者として動かす
+    StartIfIdle | パソコンを使っていないときだけ動かす
+    StartIfOnBattery | バッテリーのときも動かす
+    StopIfGoingOffIdle | パソコンを使い始めたら止める
+    WakeToRun | 時刻になったら、スリープを解いて動かす
+    At | 日時を {v} にする
+    AtLogOn | サインインしたときに動かす
+    AtStartup | 起動したときに動かす
+    Daily | 毎日動かす
+    DaysInterval | {v} 日ごとに動かす
+    DaysOfWeek | 曜日を {v} にする
+    Once | 1 回だけ動かす
+    RandomDelay | {v} までの間で、ばらばらに遅らせる
+    RepeatIndefinitely | いつまでも繰り返す
+    RepetitionDuration | 繰り返す期間を {v} にする
+    RepetitionInterval | 繰り返す間隔を {v} にする
+    User | {v} がサインインしたときに動かす
+    Weekly | 毎週動かす
+    WeeksInterval | {v} 週ごとに動かす
+    TriggerId | タイミングの番号を {v} にする
+    BreakAll | すぐに止めて調べ始める
+    Export-PSSession,Import-PSSession.CommandType | 種類が {v} のコマンドだけにする
+    FormatTypeName | 表示の形も使う型を {v} にする
+    Certificate | 署名に使う証明書を {v} にする
+    AccessMode | 使える人の範囲を {v} にする
+    ApplicationBase | 部品（.dll）を置いてある場所を {v} にする
+    Register-PSSessionConfiguration,Set-PSSessionConfiguration.AssemblyName | 部品（.dll）の名前を {v} にする
+    ConfigurationTypeName | 設定に使う型を {v} にする
+    MaximumReceivedDataSizePerCommandMB | 1 つのコマンドで受け取る量は {v} MB までにする
+    MaximumReceivedObjectSizeMB | 1 つのデータの大きさは {v} MB までにする
+    PSVersion | つないだ先で使う PowerShell を {v} にする
+    RunAsCredential | つないだ先で動かすユーザーを {v} にする
+    SessionTypeOption | 種類ごとの細かい設定を {v} にする
+    ShowSecurityDescriptorUI | 使える人を決める画面を出す
+    StartupScript | つながったときに動かすスクリプトを {v} にする
+    ThreadApartmentState | スレッドの種類を {v} にする
+    ThreadOptions | スレッドの使い方を {v} にする
+    TransportOption | 時間や数の上限の設定を {v} にする
+    UseSharedProcess | 同じユーザーのつなぎ先を、1 つのプロセスにまとめる
+    SessionType | はじめから使えるコマンドの範囲を {v} にする
+    SkipNetworkProfileCheck | 公共のネットワークにつながっていても行う
+    Guid | 見分けるための ID を {v} にする
+    Author | 作った人を {v} にする
+    CompanyName | 会社名を {v} にする
+    Copyright | 著作権の表記を {v} にする
+    ScriptsToProcess | はじめに動かすスクリプトを {v} にする
+    VisibleAliases | 使える別名を {v} にする
+    VisibleCmdlets | 使えるコマンドを {v} にする
+    VisibleFunctions | 使える関数を {v} にする
+    VisibleExternalCommands | 使える外部のコマンドを {v} にする
+    VisibleProviders | 使えるドライブの種類を {v} にする
+    AliasDefinitions | 用意しておく別名を {v} にする
+    FunctionDefinitions | 用意しておく関数を {v} にする
+    VariableDefinitions | 用意しておく変数を {v} にする
+    EnvironmentVariables | 用意しておく環境変数を {v} にする
+    TypesToProcess | 読み込む型の設定ファイル（.ps1xml）を {v} にする
+    FormatsToProcess | 読み込む表示の形の設定ファイル（.ps1xml）を {v} にする
+    AssembliesToLoad | 読み込む部品（.dll）を {v} にする
+    Role | {v} の側にする（Client はつなぐ側、Server はつながれる側）
+    Dialect | 条件の書き方の種類を {v} にする
+    Fragment | 一部だけなら、その場所を {v} にする
+    Find-Script,Save-Package.Command | コマンド {v} が入っているものにする
+    Register-PSResourceRepository.Uri | 取得先の場所を {v} にする
+    New-WebServiceProxy.Uri | Web サービスの場所を {v} にする
+    Trusted | 信用する取得先にする（入れるときに確かめられない）
+    Location | 取得先の場所を {v} にする
+    Breakpoint | 対象のブレークポイントを {v} にする
+    Process | 対象のプロセスを {v} にする
+    AppendPath | {v} を、もとの設定の後に読む
+    PrependPath | {v} を、もとの設定より先に読む
+    IncludeScriptBlock | 設定の中のスクリプトも保存する
+    Export-Alias.As | 保存する形を {v} にする
+    UseBrowser | ブラウザーで開く
+    Header1Color Header2Color Header3Color Header4Color Header5Color Header6Color | この段の見出しの色を {v} にする
+    Code | コードの色を {v} にする
+    ImageAltTextForegroundColor | 画像の代わりの文の色を {v} にする
+    LinkForegroundColor | リンクの色を {v} にする
+    ItalicsForegroundColor | 斜体の色を {v} にする
+    BoldForegroundColor | 太字の色を {v} にする
+    Theme | 色の組を {v} にする
+    ConvertTo-CliXml.Depth | 入れ子は {v} 段までにする
+    Add | {v} を足す
+    Remove | {v} を取り除く
+    Replace | 中身を {v} に置き換える
+    IncludeExtent | もとの文字の位置の情報も付ける
+    PropertyNames | 区切ったものに付ける項目の名前を {v} にする
+    TemplateContent | 区切り方の見本を {v} にする
+    TemplateFile | 区切り方の見本を書いたファイルを {v} にする
+    UpdateTemplate | 学んだことを、見本のファイルに書き足す
+    Example | 見本を {v} にする（「変える前=変えた後」の形）
+    Sddl | 調べる文字を {v} にする
+    BindingVariable | 読んだものを変数 {v} に入れる
+    BaseDirectory | 言語ごとのフォルダーがある場所を {v} にする
+    FileName | ファイルの名前を {v} にする
+    SupportedCommand | 中で使ってよいコマンドを {v} にする
+    Since | 起動してからの時間ではなく、起動した日時を出す
+    MaximumSize | 大きさの上限を {v} にする
+    OverflowAction | 上限になったときの動きを {v} にする
+    RetentionDays | 残す日数を、少なくとも {v} 日にする
+    Payload | 記録に入れる値を {v} にする
+    Import-Counter.Counter | {v} だけを読む
+    Import-Counter.ListSet | {v} の種類だけを調べる
+    EndTime | {v} までのものにする
+    StartTime | {v} からのものにする
+    Import-Counter.MaxSamples | {v} 回分までにする
+    Summary | 1 回ごとの値ではなく、全体のまとめを出す
+    Circular | 大きさの上限になったら、古いものから上書きする
+    FileFormat | ファイルの形を {v} にする
+    MaxSize | 大きさは {v} MB までにする
+    Category | 分類が {v} のものにする
+    UnjoinDomainCredential | ドメインから外すときに使うユーザーを {v} にする
+    WorkgroupName | 外したあとに入るワークグループを {v} にする
+    Repair | 壊れていれば直す
+    RestorePoint | 復元ポイントの番号を {v} にする
+    Association | つながりの種類を {v} にする
+    KeyOnly | 見分けるための項目だけを取り出す
+    ResultClassName | 種類が {v} のものだけにする
+    EncodePortInServicePrincipalName | サービスの名前（SPN）にポート番号を入れる
+    HttpPrefix | 場所の終わりに付ける部分を {v} にする
+    MaxEnvelopeSizeKB | 1 回にやり取りする大きさは {v} KB までにする
+    PacketIntegrity | やり取りの途中で変えられていないかを確かめる
+    PacketPrivacy | やり取りを暗号化する
+    ProxyCertificateThumbprint | プロキシで使う証明書の番号（拇印）を {v} にする
+    ProxyType | プロキシの決め方を {v} にする
+    Set-WmiInstance.Arguments | 変える項目と値を {v} にする
+    PutType | 作るか変えるかを {v} にする
+    Forwarding | 届いたものを、ほかの接続口に回すかを {v} にする
+    ClampMss | 送る単位（MSS）を小さく合わせるかを {v} にする
+    Advertising | 自分が通り道であることを知らせるかを {v} にする
+    NlMtuBytes | 1 回に送る大きさの上限（MTU）を {v} バイトにする
+    InterfaceMetric | 優先の順を {v} にする（小さいほうを先に使う）
+    NeighborUnreachabilityDetection | 近くの相手につながらなくなったのを見つけるかを {v} にする
+    BaseReachableTimeMs ReachableTimeMs | 近くの相手につながるとみなす時間を {v} ミリ秒にする
+    RetransmitTimeMs | 近くの相手への問い合わせを送り直す間隔を {v} ミリ秒にする
+    DadTransmits | アドレスの重なりを確かめる回数を {v} にする
+    DadRetransmitTimeMs | アドレスの重なりを確かめる間隔を {v} ミリ秒にする
+    RouterDiscovery | ルーターを自動で見つけるかを {v} にする
+    ManagedAddressConfiguration | アドレスを DHCP で受け取るかを {v} にする
+    OtherStatefulConfiguration | アドレスのほかの設定を DHCP で受け取るかを {v} にする
+    WeakHostSend | ほかの接続口のアドレスでも送るかを {v} にする
+    WeakHostReceive | ほかの接続口のアドレス宛てでも受け取るかを {v} にする
+    IgnoreDefaultRoutes | 既定の経路を使わないかを {v} にする
+    AdvertisedRouterLifetime | ルーターとして知らせる有効な時間を {v} にする
+    AdvertiseDefaultRoute | 既定の経路として知らせるかを {v} にする
+    CurrentHopLimit | 通り抜けられるルーターの数は {v} までにする
+    ForceArpNdWolPattern DirectedMacWolPattern | ネットワークから起こす合図の設定を {v} にする
+    EcnMarking | 混み具合を知らせる印（ECN）を {v} にする
+    Dhcp | DHCP（アドレスの自動取得）を {v} にする
+    ConnectionState | つながり具合が {v} のものにする
+    AutomaticMetric | 優先の順を自動で決めるかを {v} にする
+    NeighborDiscoverySupported | 近くの相手を見つける機能があるかを {v} にする
+    AssociatedRoute | 経路 {v} につながるものにする
+    AssociatedIPAddress | IP アドレス {v} につながるものにする
+    AssociatedNeighbor | 近くの相手 {v} につながるものにする
+    AssociatedAdapter | ネットワークアダプター {v} につながるものにする
+    Publish | 経路をほかに知らせるかを {v} にする
+    ConnectionSpecificSuffix | 名前の後に補うドメインを {v} にする
+    RegisterThisConnectionsAddress | この接続のアドレスを DNS に登録するかを {v} にする
+    UseSuffixWhenRegistering | 登録するときに、補うドメインも使うかを {v} にする
+    ResetConnectionSpecificSuffix | 名前の後に補うドメインの設定を、初めの状態に戻す
+    ServerName | 相手のパソコンを {v} にする
+    SecurityDescriptor | 使える人の決まりを {v} にする
+    AccessRight | できることを {v} にする
+    ServerAddress | 相手の場所を {v} にする
+    TunnelType | VPN の種類を {v} にする
+    RememberCredential | ユーザー名とパスワードを覚えておく
+    SplitTunneling | 社内などへの通信だけを VPN に通す
+    L2tpPsk | L2TP で使う、前もって決めたかぎを {v} にする
+    UseWinlogonCredential | Windows にサインインしたときのユーザーでつなぐ
+    ServerList | 相手の候補を {v} にする
+    DnsSuffix | 補うドメインを {v} にする
+    IdleDisconnectSeconds | 使わないまま {v} 秒たったら切る
+    EapConfigXmlStream | 確認のしかた（EAP）の設定を {v} にする
+    AuthenticationMethod | 確認のしかたを {v} にする
+    EncryptionLevel | 暗号化の決まりを {v} にする
+    MachineCertificateIssuerFilter | 使う証明書の発行元を {v} にする
+    MachineCertificateEKUFilter | 使う証明書の用途を {v} にする
+    PlugInApplicationID | 使う VPN アプリを {v} にする
+    CustomConfiguration | VPN アプリに渡す設定を {v} にする
+    NoPromptForPassword | パスワードを聞かない
+    Protect-CmsMessage.OutFile | 暗号化したものを {v} に保存する
+    EventLogRecord | イベントログの記録 {v} の中の暗号を元に戻す
+    IncludeContext | 暗号の前後の文も出す
+    CatalogVersion | 記録の形の版を {v} にする（2.0 のほうが安全）
+    FilesToSkip | 調べないファイルを {v} にする
+    Set-Partition.IsReadOnly | 書き込めないようにするかを {v} にする
+    NoDefaultDriveLetter | ドライブ文字を自動で付けないかを {v} にする
+    IsActive | 起動に使うパーティションにするかを {v} にする
+    IsHidden | 隠すかを {v} にする
+    IsShadowCopy | シャドウコピー用にするかを {v} にする
+    IsDAX | メモリに近い速さで使う形（DAX）にするかを {v} にする
+    MbrType GptType | パーティションの種類を {v} にする
+    Offset | 始まりの位置を {v} バイトにする
+    IsOffline | 使えない状態にするかを {v} にする
+    NewDriveLetter | ドライブ文字を {v} にする
+    NewFileSystemLabel | ドライブの名前を {v} にする
+    DedupMode | 重複をまとめる使い方を {v} にする
+    Get-VirtualDisk.Usage | 使い道が {v} のものにする
+    OtherUsageDescription | 使い道の説明が {v} のものにする
+    IsSnapshot | スナップショットかを {v} にする
+    PhysicalDisk | 物理ディスク {v} を使うものにする
+    StorageEnclosure | ディスクの入れ物が {v} のものにする
+    StorageScaleUnit StorageChassis StorageRack | 置き場所が {v} のものにする
+    StorageTier | 速さの段が {v} のものにする
+    SourceVirtualDisk | コピー元の仮想ディスクが {v} のものにする
+    TargetVirtualDisk | コピー先の仮想ディスクが {v} のものにする
+    PhysicalRangeMin | 範囲の始まりを {v} にする
+    PhysicalRangeMax | 範囲の終わりを {v} にする
+    NoRedundancy | 予備を持たないものだけにする
+    AssociatedObjects | つながりのあるものも調べる
+    Manufacturer | メーカーが {v} のものにする
+    Model | 型番が {v} のものにする
+    StorageProvider | 管理しているプログラムが {v} のものにする
+    VirtualDisk | 仮想ディスク {v} につながるものにする
+    OffloadDataTransferSetting | コピーをディスク側に任せる設定が {v} のものにする
+    Partition | パーティション {v} につながるものにする
+    Volume | ボリューム {v} につながるものにする
+    FileServer | ファイルサーバー {v} につながるものにする
+    StorageFaultDomain | 置き場所の区切り {v} につながるものにする
+    EncryptionMethod | 暗号の方式を {v} にする
+    HardwareEncryption | ディスクが持つ暗号化の機能を使う
+    SkipHardwareTest | 始める前の、機械の確認を省く
+    UsedSpaceOnly | 使っている部分だけを暗号化する
+    PasswordProtector | パスワードで開けるようにする
+    RecoveryPasswordProtector | 回復用の番号（48 桁）で開けるようにする
+    RecoveryPassword | 回復用の番号を {v} にする
+    StartupKeyProtector | USB メモリなどに入れたかぎで開けるようにする
+    StartupKeyPath | 起動用のかぎを置く場所を {v} にする
+    AdAccountOrGroupProtector | ドメインのユーザーやグループで開けるようにする
+    AdAccountOrGroup | 開けるユーザーやグループを {v} にする
+    TpmAndPinAndStartupKeyProtector | TPM と PIN とかぎの、3 つがそろうと開くようにする
+    Pin | PIN を {v} にする
+    TpmAndPinProtector | TPM と PIN の両方で開くようにする
+    TpmAndStartupKeyProtector | TPM とかぎの両方で開くようにする
+    TpmProtector | パソコンの TPM で、自動で開くようにする
+    RecoveryKeyProtector | 回復用のかぎのファイルで開けるようにする
+    RecoveryKeyPath | 回復用のかぎを置く場所を {v} にする
+    ClearExecutionHistory | 動いた記録と、残してある結果を消す
+    MaxResultCount | 結果を残すのは {v} 回分までにする
+    RunEvery | {v} ごとに動かす
+    RunNow | すぐに 1 回動かす
+    ScheduledJobOption | 細かい設定を {v} にする
+    JobName | 結果を受け取るジョブの名前を {v} にする
+    OutTarget | 結果の受け取り方を {v} にする
+    OutputModule | 保存するモジュールの名前か場所を {v} にする
+    Import-PSSession.Prefix | コマンドの名前に {v} を付ける
+    DisableNameChecking | 名前の付け方の注意を出さない
+    ProcessorArchitecture | 32 ビットか 64 ビットかを {v} にする
+    SchemaVersion | 設定ファイルの形の版を {v} にする
+    TranscriptDirectory | 画面の記録を置く場所を {v} にする
+    RunAsVirtualAccount | 一時的に作る管理者のユーザーで動かす
+    RunAsVirtualAccountGroups | 一時的に作るユーザーを入れるグループを {v} にする
+    MountUserDrive | つないだ人ごとの置き場所（User: ドライブ）を用意する
+    UserDriveMaximumSize | つないだ人ごとの置き場所は {v} バイトまでにする
+    GroupManagedServiceAccount | 動かすのに使うサービス用のユーザーを {v} にする
+    RoleDefinitions | グループごとに使えるコマンドの決まりを {v} にする
+    RequiredGroups | つなげるのに必要なグループを {v} にする
+    LanguageMode | 使える PowerShell の書き方の範囲を {v} にする
+    New-PSSessionConfigurationFile.ExecutionPolicy | スクリプトを動かせる決まりを {v} にする
+    MaxIdleTimeoutSec | 使わない接続を残せるのは {v} 秒までにする
+    ProcessIdleTimeoutSec | つながりがなくなったプロセスを残すのは {v} 秒までにする
+    MaxSessions | 接続は、合わせて {v} までにする
+    MaxConcurrentCommandsPerSession | 1 つの接続で同時に動かせるコマンドは {v} までにする
+    MaxSessionsPerUser | 1 人がつなげる数は {v} までにする
+    MaxMemoryPerSessionMB | 1 つの接続で使えるメモリは {v} MB までにする
+    MaxProcessesPerSession | 1 つの接続で動かせるプロセスは {v} までにする
+    MaxConcurrentUsers | 同時に使える人は {v} 人までにする
+    New-PSTransportOption.IdleTimeoutSec | 返事がないまま接続を残すのは {v} 秒までにする
+    New-PSTransportOption.OutputBufferingMode | 離れているあいだに、ためる場所がいっぱいになったときの動きを {v} にする
+    DelegateComputer | パスワードを渡してよい相手を {v} にする
+    Associations | つながりそのものの情報を取り出す
+    BasePropertiesOnly | もとの種類が持つ項目だけを取り出す
+    Enumerate | 当てはまるものをすべて取り出す
+    ReturnType | 返すものの形を {v} にする
+    Shallow | もとの種類のものだけを取り出す
+    New-WSManSessionOption.OperationTimeout | 待つ時間は {v} ミリ秒までにする
+    ProxyAccessType | プロキシの決め方を {v} にする
+    SPNPort | サービスの名前（SPN）に付けるポート番号を {v} にする
+    UseUTF16 | UTF-8 ではなく UTF-16 で送る
+    SourceLocation | モジュールを取ってくる場所を {v} にする
+    Default | 標準の取得先（PowerShell ギャラリー）を足す
+    InstallationPolicy | 信用するかどうかを {v} にする
+    PSGallery | 標準の取得先（PowerShell ギャラリー）を足す
+    ApiVersion | 取得先とのやり取りの形を {v} にする
+    CredentialInfo | 取得先のパスワードを置いてある場所を {v} にする
+    Save-Help.DestinationPath | 保存するフォルダーを {v} にする
+    Save-Help.UseDefaultCredentials | 今のユーザーでつなぐ
+    Register-ArgumentCompleter.ParameterName | 対象の引数を {v} にする
+    Native | PowerShell のコマンドではなく、外部のコマンドの候補にする
+    NativeFallback | 候補の決まりがない外部のコマンドすべてに使う
+    Sender | 起こしたものを {v} にする
+    EventArguments | 出来事に付ける値を {v} にする
+    EventIdentifier | 出来事の番号を {v} にする
+    SubscriptionId | 登録の番号を {v} にする
+    TypeData | 対象の型の設定を {v} にする
+    ViMode | vi の {v} モードのときのものにする
+    Kind | 種類を {v} にする
+    SubsystemType | 種類の型を {v} にする
+    ListenerOption | 記録に付ける情報を {v} にする
+    Debugger | デバッガーにも送る
+    Set-TraceSource.PSHost | 画面にも出す
+    RemoveListener | {v} への記録をやめる
+    RemoveFileListener | ファイル {v} への記録をやめる
+    HostProcessInfo | 入る先を {v} にする
+    CustomPipeName | 入口の名前を {v} にする
+    UseDefaultCredential | 今のユーザーでつなぐ
+    Independent | 今のトランザクションとは別に始める
+    RollbackPreference | 自動で取り消す条件を {v} にする
+    TransactedScript | 中で動かすものを {v} にする
+    UICulture | 言語を {v} にする
   `);
 
   // 値の候補の説明（ErrorAction など）

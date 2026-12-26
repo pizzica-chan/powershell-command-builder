@@ -116,7 +116,7 @@
         case 'index': return kindOf(x.target, ctx);
         case 'member': {
           const p = x.name.type === 'string' ? String(x.name.value).toLowerCase() : '';
-          if (x.static && /datetime/i.test(x.target.name || '')) return 'date';
+          if (x.static && x.target.type === 'type' && /datetime/i.test(x.target.name)) return 'date';
           if (/^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon)$/.test(p)) return 'date';
           if (p === 'directory' || p === 'parent') return 'file';
           if (p === 'group') return kindOf(x.target, ctx);
