@@ -30,8 +30,8 @@ PowerShell のコマンドを画面で組み立て、内容を日本語で説明
 
 Windows PowerShell 5.1 と PowerShell 7 です。
 
-- 日本語の説明があるコマンド：517。ファイル、文字列、CSV と JSON、プロセス、サービス、イベントログ、レジストリ、ネットワーク、ユーザー、ディスク、タスク スケジューラ、リモート操作、モジュールの管理など
-- 引数の名前と型を調べられるコマンド：1039
+- 日本語の説明があるコマンド：539。ファイル、文字列、CSV と JSON、プロセス、サービス、イベントログ、レジストリ、ネットワーク、ユーザー、Active Directory、ディスク、タスク スケジューラ、リモート操作、モジュールの管理など
+- 引数の名前と型を調べられるコマンド：1061
 - Windows のプログラム（`ipconfig`、`robocopy`、`winget` など）と、よく使うツール（`git`、`docker` など）：135。紹介と、よく使う形の説明だけです
 
 説明のないコマンドと引数は「詳しい説明は、まだありません」と出し、意味を推測しません。ActiveDirectory など、別に入れるモジュールは入っていません。
@@ -41,10 +41,11 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | ファイル | 役割 |
 |---|---|
 | `ps-parse.js` | PowerShell の構文を読んで木にする。読めない所は誤りとして返し、残りを読み続ける |
-| `cmdlets-data.js` | コマンドの引数の名前、型、順番、別名。`tools/cmdlets/gen.js` で作るので、直接は直さない |
+| `cmdlets-data.js` | コマンドの引数の名前、型、順番、別名。`tools/cmdlets/gen.js` で作るので、直接は直さない。もとになる一覧にないものは `tools/cmdlets/extra.txt` に書く |
 | `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム |
 | `bind.js` | コマンドに書いた値が、どの引数に入るかを PowerShell と同じ決まりで決める |
 | `analyze.js` | 木から、コマンド、関数、パイプで渡るものの種類を調べる |
+| `shell-call.js` | `powershell -File …` や `cmd /c …` のように、別に動かす書き方を読む |
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `danger.js` | 注意を出す |

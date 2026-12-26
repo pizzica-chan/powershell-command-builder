@@ -4,7 +4,7 @@
  *
  * 1 行の形式
  *   名前 | 変更が起きるか（r 参照のみ、c 変更あり、m 場合による） | 紹介
- *   > 正規表現 | 変更が起きるか | 引数がこの形のときの説明      すぐ上のプログラムのもの。先に合ったものを使う。{1} は正規表現の 1 つ目の ()
+ *   > 正規表現 | 変更が起きるか | 引数がこの形のときの説明      すぐ上のプログラムのもの。先に合ったものを使う。{1} は正規表現の 1 つ目の ()、{1|2} は 1 つ目か 2 つ目の ()
  */
 (function (root) {
   'use strict';
@@ -17,10 +17,16 @@
     > ^[/-]flushdns | c | DNS キャッシュを消す
     > ^[/-]displaydns | r | DNS キャッシュを出す
     ping | r | 相手に ping を送り、つながるかを調べる
+    > -t\\b.*?([\\w.:-]*[\\w])$ | r | {1} に ping を送り続ける（Ctrl+C で止める）
     > -t\\b | r | 相手に ping を送り続ける（Ctrl+C で止める）
+    > (?:^|\\s)([^\\s/-]\\S*\\.\\S+|localhost|::1)$|^([^\\s/-]\\S*)(?:\\s+-\\w.*)?$ | r | {1|2} に ping を送り、つながるかを調べる
     tracert | r | 相手までの経路を調べる
+    > (?:^|\\s)([^\\s/-]\\S*)$ | r | {1} までの経路を調べる
     pathping | r | 相手までの経路と、パケットの損失率を調べる
     nslookup | r | 名前から IP アドレスを調べる（DNS）
+    > ^-type=(\\w+)\\s+(\\S+) | r | {2} の {1} の記録を調べる（DNS）
+    > ^([^\\s-]\\S*)\\s+(\\S+)$ | r | {1} の IP アドレスを、DNS サーバー {2} に聞く
+    > ^([^\\s-]\\S*)$ | r | {1} の IP アドレスを調べる（DNS）
     netstat | r | 通信の接続の一覧を出す
     > ^-\\w*[ab]\\w*o|^-\\w*o\\w*a | r | 通信の接続と待ち受けているポートを、使っているプロセス ID と一緒に出す
     arp | r | IP アドレスと MAC アドレスの対応を出す
@@ -46,6 +52,8 @@
     > [/-]im\\s+(\\S+) | c | {1} という名前のプロセスを、すべて止める
     > [/-]pid\\s+(\\S+) | c | ID が {1} のプロセスを止める
     shutdown | m | パソコンの電源を切るか、再起動する
+    > (?=.*[/-]r\\b).*[/-]t\\s+0*([1-9]\\d*) | c | {1} 秒後に、パソコンを再起動する
+    > (?=.*[/-]s\\b).*[/-]t\\s+0*([1-9]\\d*) | c | {1} 秒後に、パソコンの電源を切る
     > ^[/-]a\\b | c | 予約したシャットダウンを取り消す
     > [/-]r\\b | c | パソコンを再起動する
     > [/-]s\\b | c | パソコンの電源を切る
@@ -64,12 +72,14 @@
     > [/-]save\\b | c | アクセス権をファイルに保存する
     > ^\\S+$ | r | {0} のアクセス権を出す
     takeown | c | ファイルやフォルダーの所有者を、自分にする
+    > [/-]f\\s+(\\S+) | c | {1} の所有者を、自分にする
     attrib | m | ファイルの属性（読み取り専用や隠しファイルなど）を調べるか、変える
     > [+-][rashi]\\b | c | ファイルの属性を変える
     cipher | m | ファイルの暗号化を調べるか、変える
     compact | m | ファイルの圧縮を調べるか、変える
     fsutil | m | ファイルシステムの細かい情報を調べるか、変える
     mklink | c | リンクを作る（cmd だけの命令なので、PowerShell では cmd /c mklink と書く）
+    > ^[/-]d\\s+(\\S+)\\s+(\\S+)$ | c | フォルダー {2} へのシンボリックリンク {1} を作る（cmd だけの命令なので、PowerShell では cmd /c mklink と書く）
     chkdsk | m | ドライブに問題がないかを調べる
     > [/-][frbx]\\b | c | ドライブを調べて、問題を直す
     diskpart | m | ディスクの分け方を変える画面を開く
@@ -138,7 +148,13 @@
     > ^-hashfile | r | ファイルのハッシュ値を計算する
     > ^-(?:encode|decode|urlcache) | c | ファイルを変換するか取ってきて、保存する
     msiexec | c | アプリ（.msi）を入れるか、消す
+    > [/-]i\\s+(\\S+).*[/-](?:qn|quiet)\\b | c | アプリ {1} を、画面を出さずに入れる
+    > [/-]i\\s+(\\S+) | c | アプリ {1} を入れる
+    > [/-](?:x|uninstall)\\s*(\\S+) | c | アプリ {1} を消す
     winget | m | アプリを探すか、入れるか、消す
+    > ^(?:upgrade|update)\\b.*--all\\b | c | 入っているアプリを、すべて新しくする
+    > ^(?:install|add)\\s+(?:.*(?:--id|-e|--exact)\\s+)?([^\\s-]\\S*) | c | アプリ {1} を入れる
+    > ^(?:uninstall|remove|rm)\\s+(?:.*(?:--id|-e|--exact)\\s+)?([^\\s-]\\S*) | c | アプリ {1} を消す
     > ^(?:search|list|show|source\\s+list|--version|-v)\\b | r | アプリの情報を出す
     > ^(?:install|add)\\b | c | アプリを入れる
     > ^(?:upgrade|update)\\s+\\S | c | アプリを新しくする
@@ -147,9 +163,15 @@
     > ^export\\b | c | 入っているアプリの一覧を、ファイルに書き出す
     > ^import\\b | c | ファイルに書いてあるアプリを、まとめて入れる
     choco | m | アプリを探すか、入れるか、消す（Chocolatey）
+    > ^install\\s+([^\\s-]\\S*) | c | アプリ {1} を入れる（Chocolatey）
+    > ^upgrade\\s+([^\\s-]\\S*) | c | アプリ {1} を新しくする（Chocolatey）
+    > ^uninstall\\s+([^\\s-]\\S*) | c | アプリ {1} を消す（Chocolatey）
     > ^(?:list|search|info|outdated)\\b | r | アプリの情報を出す（Chocolatey）
     > ^(?:install|upgrade|uninstall)\\b | c | アプリを入れるか、新しくするか、消す（Chocolatey）
     scoop | m | アプリを探すか、入れるか、消す（Scoop）
+    > ^(?:list|search|info|status)\\b | r | アプリの情報を出す（Scoop）
+    > ^install\\s+([^\\s-]\\S*) | c | アプリ {1} を入れる（Scoop）
+    > ^uninstall\\s+([^\\s-]\\S*) | c | アプリ {1} を消す（Scoop）
     wsl | m | Windows の中で Linux を動かす
     > ^(?:-l|--list|--status|--version)\\b | r | 入っている Linux の一覧や状態を出す
     > ^--install\\b | c | Windows の中で動く Linux を入れる
@@ -160,8 +182,11 @@
     powershell | m | Windows PowerShell 5.1 を動かす
     pwsh | m | PowerShell 7 を動かす
     explorer | r | エクスプローラーでフォルダーを開く
+    > ^([^\\s-]\\S*)$ | r | {1} をエクスプローラーで開く
     notepad | r | メモ帳で開く
+    > ^([^\\s-]\\S*)$ | r | {1} をメモ帳で開く
     code | r | Visual Studio Code で開く
+    > ^([^\\s-]\\S*)$ | r | {1} を Visual Studio Code で開く
     > --(?:un)?install-extension | c | Visual Studio Code の拡張機能を入れるか、消す
     mstsc | r | リモートデスクトップで別のパソコンにつなぐ
     clip | c | 受け取ったものを、クリップボードに入れる
@@ -169,10 +194,12 @@
     find.exe | r | 文字を含む行を探す
     sort.exe | r | 行を並べ替える
     where.exe | r | プログラムのファイルがある場所を調べる
+    > ^(\\w[\\w.*-]*)$ | r | プログラム {1} のファイルがある場所を調べる
     fc.exe | r | 2 つのファイルを比べる
     tree.com | r | フォルダーの中を、木の形で出す
     more.com | r | 1 画面ずつ出す
     timeout | r | 指定した秒数だけ待つ
+    > ^(?:[/-]t\\s+)?(\\d+) | r | {1} 秒待つ
     msinfo32 | r | システム情報の画面を開く
     quser | r | サインインしているユーザーの一覧を出す
     query | r | サインインしているユーザーやセッションの一覧を出す
@@ -192,10 +219,18 @@
     > ^-?\\w*x | c | まとめたファイルから取り出す
     > ^-?\\w*c | c | ファイルを 1 つにまとめる
     ssh | m | 別のパソコンに入って操作する
+    > ^([^\\s-]\\S*)$ | m | {1} に入って操作する（SSH）
+    > ^([^\\s-]\\S*)\\s+(.+)$ | m | {1} に入って、{2} を動かす（SSH）
     ssh-keygen | c | SSH の鍵を作る
     scp | c | 別のパソコンとのあいだで、ファイルをコピーする
+    > (?:^|\\s)([^\\s-]\\S*)\\s+(\\S+)$ | c | {1} を {2} にコピーする（SSH）
     sftp | m | 別のパソコンとのあいだで、ファイルをやり取りする
     git | m | ファイルの変更の履歴を管理する
+    > ^(?:-C\\s+\\S+\\s+)?status\\b | r | 変えたファイルと、次のコミットに含めるファイルを出す
+    > ^(?:-C\\s+\\S+\\s+)?log\\b | r | コミットの履歴を出す
+    > ^(?:-C\\s+\\S+\\s+)?diff\\b | r | 変えた所を出す
+    > ^(?:-C\\s+\\S+\\s+)?blame\\b | r | 行ごとに、いつだれが変えたかを出す
+    > ^(?:-C\\s+\\S+\\s+)?config\\s+(?:--\\w+\\s+)*(?:--list|-l|--get\\b.*|[\\w.]+)$ | r | Git の設定を出す
     > ^(?:-C\\s+\\S+\\s+)?(?:status|log|diff|show|blame|shortlog|describe|rev-parse|ls-files|ls-remote|grep|reflog|cat-file|remote\\s+-v|--version|help)\\b | r | 変更の状態や履歴を出す
     > ^(?:-C\\s+\\S+\\s+)?(?:branch|tag|remote|stash\\s+list)(?:\\s+(?:-a|-r|-v|-vv|--list))*$ | r | ブランチなどの一覧を出す
     > ^(?:-C\\s+\\S+\\s+)?clone\\b | c | リポジトリを丸ごと取ってきて、コピーを作る
@@ -206,33 +241,119 @@
     > ^(?:-C\\s+\\S+\\s+)?commit\\b | c | 変更を記録する
     > ^(?:-C\\s+\\S+\\s+)?(?:checkout|switch)\\b | c | ブランチを切り替えるか、ファイルを戻す
     > ^(?:-C\\s+\\S+\\s+)?reset\\b.*--hard | c | コミットしていない変更を捨てて、前の状態に戻す
+    > ^(?:-C\\s+\\S+\\s+)?config\\b | c | Git の設定を変える
+    > ^(?:-C\\s+\\S+\\s+)?init\\b | c | リポジトリを作る
+    > ^(?:-C\\s+\\S+\\s+)?restore\\b.*--staged | c | 次のコミットに含める変更から外す（ファイルはそのまま）
+    > ^(?:-C\\s+\\S+\\s+)?restore\\b | c | コミットしていない変更を捨てて、前の状態に戻す
+    > ^(?:-C\\s+\\S+\\s+)?reset\\b | c | 今のコミットか、コミットに含める変更を、前の状態に戻す
+    > ^(?:-C\\s+\\S+\\s+)?clean\\b.*\\s-\\w*n | r | 消えるファイルの一覧を出すだけで、消さない
+    > ^(?:-C\\s+\\S+\\s+)?clean\\b | c | Git で管理していないファイルを消す
+    > ^(?:-C\\s+\\S+\\s+)?stash(?:\\s+(?:push|save)\\b.*)?$ | c | コミットしていない変更を、いったんしまう
+    > ^(?:-C\\s+\\S+\\s+)?stash\\s+(?:pop|apply)\\b | c | しまっておいた変更を戻す
+    > ^(?:-C\\s+\\S+\\s+)?stash\\s+(?:drop|clear)\\b | c | しまっておいた変更を消す
+    > ^(?:-C\\s+\\S+\\s+)?merge\\b | c | ほかのブランチの変更を取り込む
+    > ^(?:-C\\s+\\S+\\s+)?rebase\\b | c | 自分のコミットを、ほかのブランチの先に付け直す
+    > ^(?:-C\\s+\\S+\\s+)?cherry-pick\\b | c | 選んだコミットの変更だけを取り込む
+    > ^(?:-C\\s+\\S+\\s+)?revert\\b | c | 選んだコミットを打ち消すコミットを作る
+    > ^(?:-C\\s+\\S+\\s+)?rm\\b | c | ファイルを消して、次のコミットに含める
+    > ^(?:-C\\s+\\S+\\s+)?mv\\b | c | ファイルの名前や場所を変えて、次のコミットに含める
+    > ^(?:-C\\s+\\S+\\s+)?branch\\s+.*-\\w*[dD]\\b | c | ブランチを消す
+    > ^(?:-C\\s+\\S+\\s+)?branch\\b | c | ブランチを作るか、名前などを変える
+    > ^(?:-C\\s+\\S+\\s+)?(?:tag|remote|submodule|worktree)\\b | c | タグやリモートなどの設定を変える
     gh | m | GitHub を操作する
     docker | m | コンテナを動かす、調べる、消すなどする
+    > ^compose\\s+(?:\\S+\\s+)*?up\\b | c | compose.yaml に書いてあるコンテナを、まとめて動かす
+    > ^compose\\s+(?:\\S+\\s+)*?down\\b | c | compose.yaml に書いてあるコンテナを、まとめて止めて消す
+    > ^build\\b | c | Dockerfile から、イメージを作る
+    > ^pull\\s+(\\S+)$ | c | イメージ {1} を取ってくる
+    > ^push\\s+(\\S+)$ | c | イメージ {1} を送る
+    > ^run\\b | c | イメージから新しいコンテナを作って、動かす
+    > ^exec\\b | m | 動いているコンテナの中で、コマンドを動かす
+    > ^(?:container\\s+)?stop\\b | c | コンテナを止める
+    > ^(?:container\\s+)?(?:start|restart)\\b | c | コンテナを動かす
     > ^(?:ps|images|logs|inspect|stats|top|version|info|port|history|search|container\\s+ls|image\\s+ls|volume\\s+ls|network\\s+ls|compose\\s+(?:ps|logs|config))\\b | r | コンテナやイメージの情報を出す
     > ^(?:rm|rmi|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
     > ^(?:run|start|stop|restart|kill|pull|push|build|exec|compose|cp|tag|create|load|save)\\b | c | コンテナを動かすなどの操作をする
     kubectl | m | Kubernetes を操作する
+    > ^(?:apply|create|replace|patch|edit|scale|set|label|annotate|rollout\\s+(?:restart|undo))\\b | c | Kubernetes の中身を変える
+    > ^delete\\b | c | Kubernetes の中のものを消す
     > ^(?:get|describe|logs|top|version|explain|cluster-info|api-resources)\\b | r | Kubernetes の状態を出す
     terraform | m | サーバーなどの構成を、ファイルに書いたとおりにする
+    > ^apply\\b | c | ファイルに書いたとおりに、サーバーなどを作るか変える
+    > ^destroy\\b | c | ファイルに書いてあるサーバーなどを、すべて消す
+    > ^init\\b | c | 使い始める準備をする（必要な部品を取ってくる）
     > ^(?:plan|show|output|validate|version|providers)\\b | r | 構成の変わる所を出すなど、調べるだけのことをする
     az | m | Azure を操作する
     aws | m | AWS を操作する
     node | m | JavaScript を動かす（Node.js）
+    > ^(?:-v|--version)$ | r | Node.js の版を出す
+    > ^([^\\s-]\\S*) | m | JavaScript のファイル {1} を動かす（Node.js）
     npm | m | JavaScript のパッケージを管理する
-    > ^(?:ls|list|view|outdated|audit$|search|--version|-v)\\b | r | JavaScript のパッケージの情報を出す
-    > ^(?:install|i|ci|update|uninstall|remove|rm)\\b | c | JavaScript のパッケージを入れるか、消す
+    > ^(?:ls|list|view|info|outdated|audit$|search|why|explain|--version|-v)\\b | r | JavaScript のパッケージの情報を出す
+    > ^(?:run|run-script)\\s+(\\S+) | m | package.json に書いてある手順 {1} を動かす
+    > ^(test|start|stop)\\b | m | package.json に書いてある手順 {1} を動かす
+    > ^init\\b | c | package.json を作る
+    > ^(?:install|i|add)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を入れる
+    > ^(?:uninstall|remove|rm)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を消す
+    > ^(?:install|i|add|ci)\\b(?!.*\\s[^\\s-]) | c | package.json に書いてあるパッケージを、すべて入れる
+    > ^(?:install|i|add|uninstall|remove|rm|ci|update|up|upgrade)\\b | c | JavaScript のパッケージを入れるか、新しくするか、消す
+    > ^(?:audit\\s+fix)\\b | c | 問題の見つかった JavaScript のパッケージを、直した版に変える
+    > ^publish\\b | c | 作ったパッケージを公開する
+    > ^exec\\b | m | JavaScript のパッケージのコマンドを動かす
     npx | m | JavaScript のパッケージを、入れずに動かす
+    > ^(?:-y\\s+|--yes\\s+)?([^\\s-]\\S*) | m | JavaScript のパッケージ {1} を、入れずに動かす
     yarn | m | JavaScript のパッケージを管理する
+    > ^(?:ls|list|view|info|outdated|audit$|search|why|explain|--version|-v)\\b | r | JavaScript のパッケージの情報を出す
+    > ^(?:run|run-script)\\s+(\\S+) | m | package.json に書いてある手順 {1} を動かす
+    > ^(test|start|stop)\\b | m | package.json に書いてある手順 {1} を動かす
+    > ^init\\b | c | package.json を作る
+    > ^(?:add|install)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を入れる
+    > ^(?:remove)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を消す
+    > ^(?:add|install|ci)\\b(?!.*\\s[^\\s-]) | c | package.json に書いてあるパッケージを、すべて入れる
+    > ^(?:add|install|remove|ci|update|up|upgrade)\\b | c | JavaScript のパッケージを入れるか、新しくするか、消す
+    > ^$ | c | package.json に書いてあるパッケージを、すべて入れる
     pnpm | m | JavaScript のパッケージを管理する
+    > ^(?:ls|list|view|info|outdated|audit$|search|why|explain|--version|-v)\\b | r | JavaScript のパッケージの情報を出す
+    > ^(?:run|run-script)\\s+(\\S+) | m | package.json に書いてある手順 {1} を動かす
+    > ^(test|start|stop)\\b | m | package.json に書いてある手順 {1} を動かす
+    > ^init\\b | c | package.json を作る
+    > ^(?:install|i|add)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を入れる
+    > ^(?:remove|rm|uninstall)\\s+(?:-\\S+\\s+)*([^\\s-]\\S*)$ | c | JavaScript のパッケージ {1} を消す
+    > ^(?:install|i|add|ci)\\b(?!.*\\s[^\\s-]) | c | package.json に書いてあるパッケージを、すべて入れる
+    > ^(?:install|i|add|remove|rm|uninstall|ci|update|up|upgrade)\\b | c | JavaScript のパッケージを入れるか、新しくするか、消す
     python | m | Python を動かす
+    > ^-m\\s+venv\\s+(\\S+)$ | c | Python の仮想環境（このフォルダー専用の環境）を {1} に作る
+    > ^-m\\s+pip\\s+(?:list|show|freeze|check)\\b | r | Python のパッケージの情報を出す
+    > ^-m\\s+pip\\s+(?:install|uninstall)\\b | c | Python のパッケージを入れるか、消す
+    > ^-m\\s+http\\.server\\b | m | 今いるフォルダーの中を、ブラウザで見られるようにする
+    > ^-m\\s+(\\S+) | m | Python のモジュール {1} を動かす
+    > ^-c\\b | m | 書いた Python のコードを動かす
+    > ^([^\\s-]\\S*) | m | Python のスクリプト {1} を動かす
     > ^(?:--version|-V)$ | r | Python の版を出す
     py | m | Python を動かす
+    > ^(?:-0p?|--list(?:-paths)?)$ | r | 入っている Python の一覧を出す
+    > ^(?:-[\\d.]+\\s+)?([^\\s-]\\S*) | m | Python のスクリプト {1} を動かす
     pip | m | Python のパッケージを管理する
+    > ^install\\s+(?:.*\\s)?(?:-r|--requirement)\\s+(\\S+) | c | {1} に書いてある Python のパッケージを、すべて入れる
+    > ^install\\s+(?:-U|--upgrade)\\s+(\\S+)$ | c | Python のパッケージ {1} を新しくする
+    > ^install\\s+([^\\s-]\\S*)$ | c | Python のパッケージ {1} を入れる
+    > ^uninstall\\s+(?:-y\\s+)?([^\\s-]\\S*)$ | c | Python のパッケージ {1} を消す
     > ^(?:list|show|freeze|check|--version)\\b | r | Python のパッケージの情報を出す
     > ^(?:install|uninstall)\\b | c | Python のパッケージを入れるか、消す
     dotnet | m | .NET のアプリを作る、動かすなどする
+    > ^build\\b | c | .NET のプログラムをビルドする
+    > ^run\\b | m | .NET のプログラムをビルドして、動かす
+    > ^test\\b | m | .NET のプログラムのテストを動かす
+    > ^publish\\b | c | .NET のプログラムを、配れる形にまとめる
+    > ^new\\s+([^\\s-]\\S*) | c | .NET のプログラムのひな形 {1} を作る
+    > ^restore\\b | c | 使っているパッケージを取ってくる
+    > ^clean\\b | c | ビルドでできたファイルを消す
+    > ^tool\\s+(?:install|update|uninstall)\\b | c | .NET の道具を入れるか、新しくするか、消す
+    > ^add\\s+(?:\\S+\\s+)?package\\s+(\\S+) | c | 使うパッケージに {1} を足す
     > ^(?:--version|--info|--list-sdks|--list-runtimes)\\b | r | .NET の版を出す
     java | m | Java のプログラムを動かす
+    > ^-?-version$ | r | Java の版を出す
+    > ^(?:-\\S+\\s+)*-jar\\s+(\\S+) | m | Java のプログラム {1} を動かす
     mvn | m | Java のプログラムをビルドする（Maven）
     gradle | m | Java のプログラムをビルドする（Gradle）
     msbuild | m | Visual Studio のプロジェクトをビルドする
@@ -294,11 +415,12 @@
     const low = name.toLowerCase().replace(/^.*[\\/]/, '');
     return NATIVE.get(low) || NATIVE.get(low.replace(/\.(?:exe|com|cmd|bat)$/, '')) || NATIVE.get(`${low}.exe`) || NATIVE.get(`${low}.com`) || null;
   }
+  const spot = (t) => (t === '.' ? '今いるフォルダー' : `\u0001${t.replace(/^(['"])(.*)\1$/, '$2')}\u0002`);
   // args は、引数を書いたままつないだもの
   function nativeForm(info, args) {
     for (const f of info.forms) {
       const m = f.re.exec(args);
-      if (m) return { effect: f.effect, text: f.text.replace(/\{(\d)\}/g, (_, k) => `\u0001${m[Number(k)] || ''}\u0002`) };
+      if (m) return { effect: f.effect, text: f.text.replace(/\{(\d)(?:\|(\d))?\}/g, (_, k, l) => spot(m[Number(k)] || m[Number(l)] || '')) };
     }
     return { effect: info.effect, text: info.sum };
   }

@@ -65,7 +65,9 @@
     // 「する」を「して」に。文を 1 つにつなぐのに使う
     const te = (t) => t.replace(/(?:（[^（）]*）)?$/, (tail) => `\u0003${tail}`).replace(/する\u0003/, 'して\u0003').replace(/([作取切送割戻削残計測])る\u0003/, '$1って\u0003').replace(/減らす\u0003/, '減らして\u0003').replace(/([すくぐむぶつう])\u0003/, (_, c) => `${{ す: 'して', く: 'いて', ぐ: 'いで', む: 'んで', ぶ: 'んで', つ: 'って', う: 'って' }[c]}\u0003`).replace(/る\u0003/, 'て\u0003').replace('\u0003', '');
 
-    const on = (b) => b && !(b.param.sw && b.value && /^\$(?:false|0)$/i.test(a.textOf(b.value)));
+    // -Recurse:$x のように、変数で決めるスイッチは、付けたとも付けていないとも言えない。extras で別に書く
+    const unsure = (b) => Boolean(b && b.param && b.param.sw && b.value && !/^\$(?:true|false|0|1)$/i.test(a.textOf(b.value)));
+    const on = (b) => b && !unsure(b) && !(b.param.sw && b.value && /^\$(?:false|0)$/i.test(a.textOf(b.value)));
     function render(text, c) {
       const get = (n) => { const b = c.bind.get(n); return on(b) ? b : null; };
       const test = (atom) => {
@@ -96,7 +98,8 @@
         return m[2] && !c.piped ? m[2] : '…';
       }));
     }
-    const native = (c) => Dict.nativeForm(c.native, c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '');
+    const shellOf = (c) => root.CmdletShellCall.of(c, a);
+    const native = (c) => shellOf(c) || Dict.nativeForm(c.native, c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '');
     // 条件を、-Property と -GT などに分けて書いたもの
     function simpleWhere(c) {
       const p = c.bind.get('Property');
@@ -119,13 +122,19 @@
       const more = [];
       for (const b of c.bind.bound) {
         const p = b.param;
+        if (unsure(b) && !/^(?:Verbose|Debug|Confirm)$/.test(p.name)) {
+          const t = Dict.paramText(c.info.name, p.name).replace(/（[^（）]*）$/, '');
+          if (t) more.push(`${noun(b.value)} が True なら、${t}`);
+          continue;
+        }
+        if (p && p.kind === 'b' && b.value && b.value.type === 'scriptblock') continue;
         if (!p || p.common || !b.node || !EXTRA.has(p.name.toLowerCase()) || new RegExp(`\\b${p.name}\\b`).test(c.info.say)) continue;
         if (p.sw ? !on(b) : !b.value) continue;
         const pair = p.name === 'Context' && bare(b.value).type === 'array' ? bare(b.value).items : null;
         if (pair && pair.length === 2) { more.push(`前の ${noun(pair[0])} 行と、後の ${noun(pair[1])} 行も出す`); continue; }
         const text = Dict.paramText(c.info.name, p.name).replace(/（.*）/g, '');
         if (!text) continue;
-        more.push(text.replace('{v}', p.sw ? '' : noun(b.value))
+        more.push(text.replace('{v}', () => (p.sw ? '' : noun(b.value)))
           .replace(/ものを除く$/, 'ものは除く').replace(/名前を除く$/, '名前は除く').replace(/ものを(?:出す|対象にする)$/, 'もの').replace(/だけ(?:を出す|にする)$/, 'だけ').replace(/ものにする$/, 'もの').replace(/^([^、]+)を (.+?) ?にする$/, '$1は $2'));
       }
       return more.slice(0, 4).map((x) => `（${tidy(x)}）`).join('');
@@ -147,7 +156,7 @@
           } else if (low === 'foreach-object' && c.bind.get('MemberName') && c.bind.get('MemberName').value) {
             const name = literal(c.bind.get('MemberName').value);
             const m = name !== null && Net.METHODS.get(name.toLowerCase());
-            t = name === null ? render(c.info.say, c) : m && !P.propText(name, c.getKind) ? `受け取ったもの 1 つずつに、${q(name)} をする` : `受け取ったもの 1 つずつから、${P.propName(name, c.getKind)} を取り出す`;
+            t = name === null ? render(c.info.say, c) : (m || /^(?:Get|To|Set|Add|Remove|Close|Dispose|Kill|Delete)[A-Z]/.test(name)) && !P.propText(name, c.getKind) ? `受け取ったもの 1 つずつに、${q(name)} をする` : `受け取ったもの 1 つずつから、${P.propName(name, c.getKind)} を取り出す`;
           } else t = render(c.info.say, c);
           t = t.replace(/(?:を|から)、すべての項目(?:だけ)?を?/, 'の、すべての項目を');
           // 日時で並べるときは、大きい小さいではなく、新しい古いと書く
@@ -159,12 +168,20 @@
             const d = v && /^(\w+):[\\/]?$/.exec(v);
             const D = { env: '環境変数', variable: '変数', alias: '別名', function: '関数' };
             if (d && D[d[1].toLowerCase()]) t = `${D[d[1].toLowerCase()]}の一覧を出す`;
-            else if (v && /^(?:HK\w+:|Registry::)/i.test(v)) t = t.replace('ファイルとフォルダー', 'レジストリのキー');
+            else if (v && /^(?:HK\w+:|Registry::)/i.test(v)) t = t.replace('ファイルとフォルダー', 'レジストリのキー').replace('中のフォルダーの中も', '中のキーの中も');
             else if (v && /^Cert:/i.test(v)) t = t.replace('ファイルとフォルダー', '証明書');
             else if (v && /^WSMan:/i.test(v)) t = t.replace('ファイルとフォルダー', 'リモート操作（WinRM）の設定');
-            if (v && /[*?][^\\/]*$/.test(v)) t = t.replace('の中にある', 'に合う');
+            if (b && b.value && /[*?][^\\/]*$/.test(v || (b.value.type === 'string' ? a.textOf(b.value).replace(/["']$/, '') : ''))) t = t.replace('の中にある', 'に合う');
+          }
+          // Env:PATH などは、ファイルではなく変数など
+          if (low === 'get-item') {
+            const b = c.bind.get('Path') || c.bind.get('LiteralPath');
+            const m = /^(env|variable|alias|function):[\\/]?(.+)$/i.exec((b && literal(b.value)) || '');
+            if (m) t = `${{ env: '環境変数', variable: '変数', alias: '別名', function: '関数' }[m[1].toLowerCase()]} ${q(m[2])} を取り出す`;
           }
           t = t.replace('、個数を求める', 'と、個数を求める').replace(/(?=（Windows PowerShell 5\.1 だけ[^（）]*）$)|$/, () => extras(c));
+          // 名前を { } で決めるとき
+          if (low === 'rename-item' && c.bind.get('NewName') && c.bind.get('NewName').value && c.bind.get('NewName').value.type === 'scriptblock') t = t.replace(/ を \u0001[^\u0002]*\u0002 に変える/, ' を、次のように決めたものに変える').replace(/名前を \u0001[^\u0002]*\u0002 に変える/, '名前を、次のように決めたものに変える');
           const w = c.bind.get('WhatIf');
           return on(w) ? `次のことを、実際にはせず、何が起きるかだけを出す: ${t}` : t;
         }
@@ -177,14 +194,25 @@
           return /\.ps1$/i.test(c.name) ? `スクリプト ${n} を動かす` : `${n} を動かす`;
         }
         case 'unknown': return /[^\x21-\x7e]/.test(c.name) ? `${q(c.name)} というコマンドは見つからず、エラーになる` : `${q(c.name)} を動かす`;
-        default: return c.nameNode ? `${noun(c.nameNode)} に入っているコマンドを動かす` : '動かす';
+        default: {
+          if (!c.nameNode) return '動かす';
+          const n = c.nameNode.type === 'string' && noun(c.nameNode);
+          if (n && /\.ps1['"]?$/i.test(a.textOf(c.nameNode))) return c.dot ? `スクリプト ${n} を、今の PowerShell の中で動かす（中の変数や関数が残る）` : `スクリプト ${n} を動かす`;
+          if (n && /\.(?:exe|bat|cmd|com)['"]?$/i.test(a.textOf(c.nameNode))) return `${n} を動かす`;
+          return `${noun(c.nameNode)} に入っているコマンドを動かす`;
+        }
       }
     }
 
     // ---------- ひとことで ----------
 
     const step = (x, text, more = {}) => ({ text: tidy(text), link: '', kind: 'do', kids: [], start: x.start, end: x.end, ...more });
-    const stepsOf = (list) => list.flatMap(statement);
+    const stepsOf = (list) => list.flatMap((x) => {
+      const out = statement(x);
+      // :outer foreach … のように、名前を付けた繰り返し
+      if (x.label && /^(?:foreach|for|while|dowhile|switch)$/.test(x.type) && out.length) out[out.length - 1].text += `（${q(x.label)} と名付ける）`;
+      return out;
+    });
 
     // 値の中にあるコマンドを、先に動くものとして並べる
     function inner(x, out = []) {
@@ -203,10 +231,15 @@
       let text = say(c);
       const s = step(e, text, { cmd: c, kids });
       if (c.kind === 'block') s.kids.push(...stepsOf(blockBody(e.name.body)));
+      const other = c.kind === 'native' && shellOf(c);
+      if (other && other.block) s.kids.push(...stepsOf(blockBody(other.block.body)));
+      // 文字列で渡したコマンドは、別に読んだもの。入力欄の範囲は、その文字列の全体にする
+      const place = (x) => ({ ...x, start: other.at.start, end: other.at.end, cmd: undefined, own: undefined, kids: x.kids.map(place) });
+      if (other && other.inner) s.kids.push(...other.inner.steps.map(place));
       if (c.kind === 'cmdlet') {
         const low = c.name.toLowerCase();
         const NAMES = { Begin: 'はじめに 1 度だけ', End: '最後に 1 度だけ' };
-        const blocks = low === 'where-object' || low === 'sort-object' ? [] : c.bind.bound.filter((b) => b.param && b.value && b.value.type === 'scriptblock' && b.param.name !== 'FilterScript');
+        const blocks = /^(?:where|sort|measure|group)-object$/.test(low) ? [] : c.bind.bound.filter((b) => b.param && b.value && b.value.type === 'scriptblock' && !/^Filter(?:Script)?$/.test(b.param.name));
         // ForEach-Object { はじめ } { 途中 } { 最後 }
         const loose = low === 'foreach-object' ? blocks.filter((b) => b.param.name === 'Process' || b.param.name === 'RemainingScripts') : [];
         blocks.forEach((b) => {
@@ -250,6 +283,13 @@
       const kids = inner(x);
       let text;
       const v = verb(x);
+      // [void]… は、結果を捨てる
+      if (!next && y.type === 'cast' && /^void$/i.test(y.to.name || '')) {
+        const c = bare(y.child);
+        const run = only(y.child) || c;
+        if (run.type === 'call') return step(e, `${te(verb(run))}、結果を捨てる`, { kids: inner(run) });
+        return step(e, kids.length ? 'その結果を捨てる' : `${noun(y.child)} を捨てる`, kids.length ? { before: kids.map((s) => ({ ...s, link: '' })) } : {});
+      }
       if (y.type === 'unary' && /^(?:\+\+|--)$/.test(y.op)) text = v;
       else if (next) text = v && !(y.type === 'binary' && y.op === '..') ? `${te(v)}、次に渡す` : y.type === 'binary' ? `${v}` : `${noun(x)} を${y.type === 'array' || y.type === 'arrayexpr' || (y.type === 'binary' && y.op === '..') ? '、1 つずつ' : ''}次に渡す`;
       else if (y.type === 'scriptblock') text = '{ } の中身を、動かさずにそのまま出す';
@@ -262,7 +302,9 @@
       const out = p.elems.flatMap((e, k) => {
         if (e.type === 'command') { const s = commandStep(e); const { after = [] } = s; delete s.after; return [s, ...after]; }
         const s = exprStep(e, k < p.elems.length - 1);
-        return [s, ...e.redirs.map((r) => step(r, redirText(r))).filter((r) => r.text)];
+        const { before = [] } = s;
+        delete s.before;
+        return [...before, s, ...e.redirs.map((r) => step(r, redirText(r))).filter((r) => r.text)];
       });
       if (p.background) out.push(step(p, 'ここまでを、バックグラウンドで動かす（ジョブになる）', { kind: 'note' }));
       if (tail) out.push(tail);
@@ -284,12 +326,24 @@
       if (!x.right) return [step(x, `${name} に値を入れる${as}`)];
       if (x.right.type === 'assign') { const kids = assignStep(x.right); return [...kids, step(x, `同じ値を${name} に入れる${as}`)]; }
       const y = x.right.type === 'pipeline' ? only(x.right) : null;
+      if (x.op === '=' && /^変数 \u0001\$null\u0002$/i.test(name)) {
+        const v = y && verb(y);
+        return y ? [step(x, v ? `${te(v)}、結果を捨てる` : `${noun(y)} を捨てる`, { kids: inner(y) })] : [...statement(x.right), step({ start: x.start, end: x.opEnd }, 'その結果を捨てる', { kind: 'keep' })];
+      }
       if (x.right.type !== 'pipeline') {
         // $x = if (…) { … } のような形
         const kids = statement(x.right);
         return [step(x, `次の結果を${name} に入れる${as}`, { kids })];
       }
       const put = (what) => {
+        let left = x.left;
+        while (left.type === 'cast') left = left.child;
+        if (x.op === '=' && left.type === 'member' && left.static && !/^\u0001/.test(name)) return `${name} を ${what.replace(/^文字コード /, /文字コード$/.test(name) ? '' : '文字コード ')} にする`;
+        const pref = x.op === '=' && left.type === 'var' && /^(?:error|warning|verbose|debug|information|progress)(?:action)?preference$/i.test(left.name) && only(x.right) && literal(only(x.right));
+        if (pref) {
+          const how = Object.entries(Dict.CHOICES.ActionPreference).find(([k]) => k.toLowerCase() === pref.toLowerCase());
+          return `${Net.VARS.get(left.name.toLowerCase()).replace(/を出すかの既定$/, 'を出すとき').replace(/の動きの既定$/, '')}の動きを、ここから後ろでは ${what} に変える${how ? `（${how[1].replace(/（.*$/, '')}）` : ''}`;
+        }
         if (x.op === '=') return `${name} に ${what} を入れる${as}`;
         if (x.op === '??=') return `${name} が空なら、${what} を入れる`;
         return `${name} に ${what} ${OPS[x.op] || 'を足す'}`.replace(/ に (?=.* (?:で割る|で割った余りにする|を掛ける|を引く)$)/, x.op === '-=' ? ' から ' : ' を ').replace(/を \u0001([^\u0002]*)\u0002 を掛ける$/, `に ${q('$1')} を掛ける`);
@@ -336,7 +390,7 @@
           const kids = x.cases.map((c) => {
             const t = c.test;
             const d = t.type === 'string' && t.kind === 'bare' && /^default$/i.test(t.value);
-            const text = d ? 'どれでもないとき' : t.type === 'scriptblock' ? ifText(t.body) : `${noun(t)} ${how.includes('regex') ? 'に合う（正規表現）とき' : how.includes('wildcard') ? 'の形に合うとき' : 'のとき'}`;
+            const text = d ? 'どれでもないとき' : t.type === 'scriptblock' ? ifText(t.body) : `${how.includes('regex') ? '正規表現 ' : ''}${noun(t)} ${how.includes('regex') ? 'に合うとき' : how.includes('wildcard') ? 'の形に合うとき' : 'のとき'}`;
             return step(c, tidy(text), { kind: 'case', kids: body(c.body) });
           });
           if (x.other) kids.push(step(x.other, 'どれでもないとき', { kind: 'case', kids: body(x.other) }));
@@ -360,7 +414,7 @@
         }
         case 'dowhile': {
           const c = x.cond.inner || x.cond;
-          return [step(x, tidy(x.until ? `まず動かして、${cond(c)}ようになるまで繰り返す` : `まず動かして、${cond(c)}あいだ繰り返す`).replace(/のように?なるまで/, 'になるまで').replace('なるようになるまで', 'なるまで'), { kind: 'loop', kids: [...body(x.body), ...inner(c)] })];
+          return [step(x, tidy(x.until ? `まず動かして、${cond(c)}ようになるまで繰り返す` : `まず動かして、${cond(c)}あいだ繰り返す`).replace(/のように?なるまで/, 'になるまで').replace(/ないようになるまで/, 'なくなるまで').replace(/同じようになるまで/, '同じになるまで').replace(/(大き|小さ|新し|古)いようになるまで/, '$1くなるまで').replace('なるようになるまで', 'なるまで'), { kind: 'loop', kids: [...body(x.body), ...inner(c)] })];
         }
         case 'function': {
           const params = (x.params || (x.body && x.body.params) || []).map((p) => p.name).filter(Boolean);
@@ -380,8 +434,8 @@
         case 'return': return backWith(x, 'を返して、ここを抜ける', 'ここを抜けて、呼び出したほうに戻る');
         case 'exit': return backWith(x, 'を終了コードにして終わる', 'スクリプトを終える');
         case 'throw': return backWith(x, 'というエラーを起こして、止める', 'エラーを起こして、止める');
-        case 'break': return [step(x, '繰り返しや switch を抜ける')];
-        case 'continue': return [step(x, 'この回の残りを飛ばして、次の回に進む')];
+        case 'break': return [step(x, x.label ? `${q(x.label)} と名付けた繰り返しを抜ける` : '繰り返しや switch を抜ける')];
+        case 'continue': return [step(x, x.label ? `${q(x.label)} と名付けた繰り返しの、次の回に進む` : 'この回の残りを飛ばして、次の回に進む')];
         case 'body': case 'block': return stepsOf(x.body);
         case 'phase': {
           const text = { begin: 'はじめに 1 度だけ、次のことをする', process: 'パイプで受け取ったもの 1 つごとに、次のことをする', end: '最後に 1 度だけ、次のことをする', dynamicparam: '引数を、動かすときに決める', clean: '終わりに必ず、次のことをする' }[String(x.kind).toLowerCase()];
@@ -424,7 +478,8 @@
         head.text = c.native.sum;
         const f = native(c);
         if (f.text !== c.native.sum) notes.push(f.text);
-        head.kids.push(...plainRows(e));
+        const other = shellOf(c);
+        head.kids.push(...(other ? other.rows.map((r) => row(r, r.text, { kind: /^[-/]/.test(src.slice(r.start, r.end)) ? 'opt' : 'arg' })) : plainRows(e)));
       } else {
         head.text = { function: 'この入力で作った関数', block: '{ } の中を動かす', file: /\.ps1$/i.test(c.name) ? 'スクリプト' : 'プログラム', dynamic: '変数や式の中身を、コマンドとして動かす', unknown: 'このツールの辞書にないコマンド' }[c.kind];
         if (c.kind === 'unknown') { head.kind = 'unknown'; const v = byVerb(c.name); if (v) notes.push(`名前からすると、${v}コマンド`); }
@@ -505,13 +560,13 @@
         if (full) notes.push(p.aliases.some((x) => x.toLowerCase() === b.node.name.toLowerCase()) ? `${q(`-${p.name}`)} の別名` : `${q(`-${p.name}`)} を縮めた書き方`);
         if (!b.node) notes.push(`${q(`-${p.name}`)} を省いた書き方`);
         const cut = v ? P.value(b, c) : '…';
-        let t = text ? tidy(text.replace(/\{v\}/g, v ? cut : '…')) : v ? tidy(`${q(`-${p.name}`)} を ${cut} にする（詳しい説明は、まだありません）`) : `${q(`-${p.name}`)} を付ける（詳しい説明は、まだありません）`;
+        let t = text ? tidy(text.replace(/\{v\}/g, () => (v ? cut : '…'))) : v ? tidy(`${q(`-${p.name}`)} を ${cut} にする（詳しい説明は、まだありません）`) : `${q(`-${p.name}`)} を付ける（詳しい説明は、まだありません）`;
         if (p.name === 'FilterScript' && v && v.type === 'scriptblock') t = tidy(`${cond(v.body)}ものを残す`);
         else if (p.kind === 'b' && v && v.type === 'scriptblock') t = (text || '{ } の中を動かす').replace(/\{v\}/g, '{ } の中');
         if (p.sw && v && /^\$false$/i.test(a.textOf(v))) t = p.name === 'Confirm' ? '確かめずに行う' : !text ? `${q(`-${p.name}`)} をオフにする` : `「${t.replace(/（[^（）]*）$/, '')}」をオフにする`;
         const note = v ? valueNote(b, c) : p.only === '7' && c.spec.five ? 'PowerShell 7 だけで使える' : p.only === '5' ? 'Windows PowerShell 5.1 だけで使える' : '';
         if (note) notes.push(note);
-        const kids = !v ? [] : v.type === 'scriptblock' ? blockRows(v.body) : exprRows(v, { quiet: true, prop: /Property$|^GroupBy$/.test(p.name) ? c.getKind || ' ' : '' });
+        const kids = !v || (p.name === 'Filter' && v.type === 'scriptblock') ? [] : v.type === 'scriptblock' ? blockRows(v.body) : exprRows(v, { quiet: true, prop: /Property$|^GroupBy$/.test(p.name) ? c.getKind || ' ' : '' });
         out.push(row(at, t, { kind: b.node ? 'opt' : 'arg', note: notes.join('。'), kids }));
       }
       for (const u of c.bind.unknown) {
@@ -740,9 +795,23 @@
     let steps = [];
     let rows = [];
     const top = [...(a.ast.params && a.ast.params.length ? [step({ start: a.ast.params[0].start, end: a.ast.params[a.ast.params.length - 1].end }, `引数 ${a.ast.params.map((p) => code(p.name)).join('、')} を受け取る`, { kind: 'note' })] : [])];
-    steps = [...top, ...(a.ast.using || []).flatMap(statement), ...stepsOf(blockBody(a.ast))];
+    // #Requires は、メモ書きではなく、動かす前に確かめる条件
+    const needs = a.tree.comments.filter((c) => !c.block && /^#requires\s+-/i.test(c.text) && /(?:^|\n)[ \t]*$/.test(src.slice(0, c.start)));
+    const need = (c) => {
+      const out = [];
+      const has = (re) => re.exec(c.text);
+      const v = has(/-Version\s+([\d.]+)/i);
+      const m = has(/-Modules?\s+(.+?)(?=\s+-\w|$)/i);
+      const e = has(/-PSEdition\s+(\w+)/i);
+      if (v) out.push(`PowerShell の版が ${q(v[1])} 以上の`);
+      if (e) out.push(/^core$/i.test(e[1]) ? 'PowerShell 6 か 7 の' : 'Windows PowerShell の');
+      if (has(/-RunAs/i)) out.push('管理者として動かしている');
+      if (m) out.push(`モジュール ${q(m[1].trim())} が入っている`);
+      return out.length ? `${out.map((t, k) => (k < out.length - 1 ? t.replace(/の$/, '') : t)).join('、かつ、')}ときだけ動く。そうでなければ、はじめる前に止まる` : '動かすための条件を書く行';
+    };
+    steps = [...needs.map((c) => step(c, need(c), { kind: 'note' })), ...top, ...(a.ast.using || []).flatMap(statement), ...stepsOf(blockBody(a.ast))];
     rows = [...(a.ast.using || []).flatMap(rowsOf), ...paramRows(a.ast), ...list.flatMap(rowsOf)];
-    rows.push(...a.tree.comments.map((c) => row(c, 'メモ書き（コメント）。動かない', { kind: 'comment' })));
+    rows.push(...a.tree.comments.map((c) => (needs.includes(c) ? row(c, need(c), { kind: 'op' }) : row(c, 'メモ書き（コメント）。動かない', { kind: 'comment' }))));
     rows.sort((x, y) => x.start - y.start);
     errors.sort((x, y) => Number(x.incomplete) - Number(y.incomplete) || x.start - y.start);
 

@@ -57,7 +57,7 @@
         else add('caution', x, `そのアプリで保存していない作業は消えます${val(c, 'Name') ? '。同じ名前のプロセスは、すべて止まります' : ''}`);
       }
       if (/^(?:stop|restart|suspend)-service$/.test(n)) add('caution', x, 'このサービスを使っているアプリや人に影響します');
-      if (/^(?:remove-localuser|remove-service|remove-smbshare|unregister-scheduledtask|remove-printer|remove-netfirewallrule|remove-aduser|remove-localgroup)$/.test(n)) add('caution', x, '消したものは、元に戻せません。要るときは、作り直すことになります');
+      if (/^(?:remove-localuser|remove-service|remove-smbshare|unregister-scheduledtask|remove-printer|remove-netfirewallrule|remove-aduser|remove-adgroup|remove-adcomputer|remove-localgroup)$/.test(n)) add('caution', x, '消したものは、元に戻せません。要るときは、作り直すことになります');
       if (n === 'set-executionpolicy') {
         const t = text(val(c, 'ExecutionPolicy')) || '';
         const s = text(val(c, 'Scope')) || '';
@@ -84,10 +84,17 @@
       if (read) add('danger', x, `読んでいるのと同じファイル ${q(name)} に書き込もうとしています。エラーになるか、中身が空になります。${q(`(${a.textOf(read.node)})`)} のように ${q('( )')} で囲むと、すべて読み終えてから書き込みます`);
     }
 
+    // powershell -Command "…" の "…" か。中の変数の書き方は、native で別に案内する
+    const inShellCall = (x) => a.commands.some((c) => c.kind === 'native' && c.node.args.includes(x) && (root.CmdletShellCall.of(c, a) || {}).lost);
+
     function native(c) {
       const args = c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '';
       const n = c.native.name;
       const x = c.node;
+      const other = root.CmdletShellCall.of(c, a);
+      if (other && other.inner) for (const w of other.inner.warnings) add(w.level, x, w.text);
+      if (other && other.encoded) add('caution', x, '何をするかが見た目では分からない書き方です。出どころの分からないものは、動かす前に中身を確かめます');
+      if (other && other.lost) add('pitfall', x, `${q('" "')} の中の ${q(other.lost[0])} は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。${q("' '")} で囲むか、${q('{ }')} で書きます`);
       if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
       if (n === 'format.com' || n === 'diskpart') add('danger', x, 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
       if (n === 'reg' && /^delete\b/i.test(args)) add('danger', x, 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
@@ -111,6 +118,17 @@
       if (n === 'write-host' && nc && c.last === false) add('pitfall', x, `${q('Write-Host')} は画面に出すだけで、次には何も渡しません。渡すなら ${q('Write-Output')} を使います`);
       if (n === 'get-childitem' && (c.bind.get('Include') || c.bind.get('Exclude')) && c.bind.get('Include') && !has(c, 'Recurse') && !/\*/.test(text(val(c, 'Path')) || '')) add('pitfall', x, `${q('-Include')} は、${q('-Recurse')} を付けるか、場所の終わりに ${q('\\*')} を書かないと、何も見つけません。${q('-Filter')} なら、そのままで絞り込めます`);
       if (n === 'where-object') {
+        // CSV から読んだ値は文字列なので、数と比べても文字の順になる
+        const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).filter((k) => k && !/^(?:Where-Object|Sort-Object|Select-Object)$/.test(k.name)).pop();
+        if (from && /^(?:Import-Csv|ConvertFrom-Csv)$/.test(from.name)) {
+          const num = (v) => v && v.type === 'number';
+          const warn = (at, op, name) => add('pitfall', at, `CSV から読んだ値は文字列なので、${q(`-${op}`)} は数ではなく、文字の順で比べます（${q('9')} は ${q('10')} より大きくなる）。数として比べるなら ${q(`{ [int]$_.${name} -${op} … }`)} のように書きます`);
+          const f = c.bind.get('FilterScript');
+          const p = c.bind.get('Property');
+          const o = c.bind.bound.find((b) => b.param && /^(?:GT|GE|LT|LE)$/i.test(b.param.name));
+          if (p && o && c.bind.get('Value') && num(c.bind.get('Value').value)) warn(x, o.param.name.toLowerCase(), text(p.value) || '項目');
+          else if (f && f.value) walk(f.value, (y) => { if (y.type === 'binary' && /^[ic]?(?:gt|ge|lt|le)$/i.test(y.op) && y.left.type === 'member' && P.isIt(y.left.target) && num(only(y.right) || y.right)) warn(y, y.op.toLowerCase(), y.left.name.value || '項目'); });
+        }
         const f = c.bind.get('FilterScript');
         const y = f && f.value && f.value.type === 'scriptblock' ? only(f.value.body) : null;
         if (f && f.value && f.value.type === 'scriptblock' && !/\$(?:_|PSItem)\b/i.test(a.textOf(f.value))) {
@@ -155,7 +173,8 @@
       }
       if (x.type === 'cmdexpr' && x.redirs.length && cond(x)) add('pitfall', x, `${q('>')} は「より大きい」ではなく、ファイルへの書き込みになります。大きさを比べるなら ${q(x.redirs[0].op === '<' ? '-lt' : '-gt')} を使います`);
       if (x.type === 'binary' && x.op === '..' && [x.left, x.right].every((v) => /^\D$/.test(literal(v) || ''))) add('pitfall', x, `${q('..')} で文字を並べられるのは、PowerShell 7 だけです。Windows PowerShell 5.1 ではエラーになります`);
-      if (x.type === 'string' && x.kind === 'double' && x.parts) {
+      if (x.type === 'var' && /[^?]\?$/.test(x.name) && !/^\$\{/.test(a.textOf(x)) && /^(?:\.[A-Za-z_]|\[)/.test(src.slice(x.end))) add('pitfall', x, `${q(a.textOf(x))} までが変数の名前として読まれます。空かもしれない値の項目を取り出すなら、${q(`\${${x.name.slice(0, -1)}}?${src[x.end]}…`)} のように ${q('{ }')} で囲みます`);
+      if (x.type === 'string' && x.kind === 'double' && x.parts && !inShellCall(x)) {
         x.parts.forEach((p, k) => {
           const t = x.parts[k + 1];
           const m = p.type === 'var' && t && t.type === 'text' && /^(\.[A-Za-z]\w*|\[[^\]]+\])/.exec(t.value);
@@ -184,7 +203,7 @@
       if (x.type !== 'if') return;
       for (const c of x.clauses) { const p = c.cond.inner; if (p && p.type === 'assign' && p.op === '=' && p.right.type === 'pipeline' && only(p.right) && literal(only(p.right)) !== null) add('pitfall', p, `${q('=')} は、比べるのではなく、値を入れる記号です。比べるなら ${q('-eq')} を使います`); }
     });
-    for (const s of a.tree.seven) add('pitfall', s, `${s.text}は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります`);
+    for (const s of a.tree.seven) add('pitfall', s, `${s.text}${/`$|\u0002$/.test(s.text) ? ' ' : ''}は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります`);
     for (const t of a.tree.traps) add('pitfall', t, t.message || t.text);
 
     // 同じ文は 1 回だけ。重いものから出す

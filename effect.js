@@ -49,6 +49,7 @@
             if (get('Method') ? !/^(?:get|head|options|trace|default)$/i.test(m || '') : get('Body') || get('Form') || get('InFile')) return out('maybe', `${say(c)}（送った先で何かが変わることがある）`);
             return out('read');
           }
+          if (low === 'invoke-cimmethod' && get('MethodName') && /^(?:Get|Is|Find|Query)[A-Z]/.test(literal(get('MethodName').value) || '')) return out('read');
           if (info.effect === 'c' && inShell(c) && /-(?:Item|Content|ItemProperty)$/.test(c.name) && c.name !== 'Copy-Item') return out('shell', say(c));
           if (low === 'new-object' && get('ComObject')) return out('maybe', say(c));
           if (low === 'remove-psdrive' || low === 'new-psdrive') return isOn(get('Persist')) ? out('change', say(c)) : out('shell', say(c));
@@ -69,6 +70,8 @@
           return out(NAMES[info.effect], say(c));
         }
         case 'native': {
+          const other = root.CmdletShellCall.of(c, a);
+          if (other) return out(NAMES[other.effect], other.what);
           const f = Dict.nativeForm(c.native, a.src.slice(c.node.args.length ? c.node.args[0].start : c.end, c.node.args.length ? c.node.args[c.node.args.length - 1].end : c.end));
           return out(NAMES[f.effect], f.text);
         }
@@ -101,6 +104,8 @@
         let left = x.left;
         while (left && left.type === 'cast') left = left.child;
         const v = left && left.type === 'var';
+        // ファイルの日時や属性は、項目に値を入れると、ファイルのほうも変わる
+        if (left && left.type === 'member' && left.name.type === 'string' && /^(?:LastWriteTime|CreationTime|LastAccessTime)(?:Utc)?$|^(?:IsReadOnly|Attributes)$/i.test(left.name.value)) { out.push({ level: 'change', text: `${P.noun(left)} を変える` }); for (const k of kidsOf(x)) parts(k, out, inFunc); return; }
         out.push({ level: 'shell', text: v && left.scope.toLowerCase() === 'env' ? `環境変数 \u0001${a.textOf(left)}\u0002 を変える（この PowerShell と、ここから動かすプログラムの中だけ）` : '', quiet: true });
       }
       if (x.type === 'unary' && /^(?:\+\+|--)$/.test(x.op)) out.push({ level: 'shell', text: '', quiet: true });

@@ -117,7 +117,7 @@
         case 'member': {
           const p = x.name.type === 'string' ? String(x.name.value).toLowerCase() : '';
           if (x.static && x.target.type === 'type' && /datetime/i.test(x.target.name)) return 'date';
-          if (/^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon)$/.test(p)) return 'date';
+          if (/^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|lastlogondate|passwordlastset|whencreated|whenchanged)$/.test(p)) return 'date';
           if (p === 'directory' || p === 'parent') return 'file';
           if (p === 'group') return kindOf(x.target, ctx);
           return '';
@@ -176,7 +176,9 @@
             const item = c.piped ? kind : '';
             const inner = { ...sub, parent: c, item: item || (c.kind === 'cmdlet' && /^(?:invoke-command|start-job)$/.test(low) ? '' : ctx.item) };
             if (e.name && e.name.type !== 'string') visit(e.name, inner);
-            for (const a of e.args) visit(a, inner);
+            // Get-ADUser -Filter { Name -like 'a*' } の { } は、コマンドではなく条件の文字列
+            const asText = c.bind && c.spec.module === 'ActiveDirectory' && c.bind.get('Filter');
+            for (const a of e.args) if (!asText || a !== asText.value) visit(a, inner);
             for (const r of e.redirs) visit(r, inner);
             if (/^(?:set|new)-alias$/.test(low) && c.bind) {
               const n = c.bind.get('Name');
@@ -236,7 +238,9 @@
     commands.sort((a, b) => a.start - b.start || b.end - a.end);
 
     // コマンドの中で直に使っている { } の中か
-    return { src, tree, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
+    // True か False だけが入る変数（[switch] と [bool] を付けたものと、$true、$false、Test-Path などの結果を入れたもの）
+    const flags = new Set([...src.matchAll(/\[(?:switch|bool|boolean)\]\s*\$(\w+)|\$(\w+)\s*=\s*(?:\$(?:true|false)\b|Test-Path\b|[^\n;]*(?:-Quiet|\.(?:TcpTestSucceeded|Success|Exists|HasExited))\s*(?=[;\n}]|$))/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
+    return { src, tree, flags, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
   }
 
   root.CmdletAnalyze = { analyze, literal, only, bare, isPath };

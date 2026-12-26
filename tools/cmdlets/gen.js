@@ -137,11 +137,54 @@ for (const [name, versions] of Object.entries(five)) {
   }
 }
 
+// ---------- 手で書いた分（extra.txt） ----------
+
+let mod = '';
+const choices = {};
+for (const l of fs.readFileSync(path.join(__dirname, 'extra.txt'), 'utf8').split('\n')) {
+  if (!l.trim() || l.startsWith('#')) continue;
+  const [mark, ...rest] = l.split(' ');
+  if (mark === '@') { mod = rest[0]; continue; }
+  if (mark === '?') { choices[rest[0]] = rest.slice(1); continue; }
+  if (mark === '=') {
+    const [, pos, must, pipe] = /^(\d+)(!?)(~?)$/.exec(rest[2]);
+    const q = (all.get(rest[0]) || { params: {} }).params[rest[1]];
+    if (!q) throw new Error(`引数がありません: ${l}`);
+    q.sets = q.sets && !q.sets.__AllParameterSets ? q.sets : { __AllParameterSets: { pos: -1 } };
+    for (const v of Object.values(q.sets)) Object.assign(v, { pos: Number(pos), m: v.m || Boolean(must), vp: v.vp || Boolean(pipe) });
+    continue;
+  }
+  const fresh = !all.has(mark);
+  const c = cmdOf(mark, mod);
+  if (fresh) { c.five = c.seven = true; c.lines = 0; }
+  const set = `Set${++c.lines}`;
+  let pos = 0;
+  for (const m of l.slice(mark.length).matchAll(/(\[?)(\[)?-(\w+)(\])?(?: <([^>]+?)(~?)>)?/g)) {
+    const [, open, inner, pn, close, type, pipe] = m;
+    const named = !type || !close; // [-Name] <型> と [[-Name] <型>] は、順番で書ける
+    const q = paramOf(c, pn);
+    q.five = q.seven = true;
+    q.type = type || 'switch';
+    if (choices[type]) q.values = choices[type];
+    q.sets = { ...q.sets, [set]: { pos: named ? -1 : pos++, m: named ? !open : !inner, vp: Boolean(pipe) } };
+  }
+  if (c.lines === 1) c.def = set;
+}
+// どの組でも同じなら、まとめる
+for (const c of all.values()) {
+  if (!c.lines) continue;
+  for (const q of Object.values(c.params)) {
+    const l = Object.values(q.sets);
+    if (l.length === c.lines && l.every((x) => JSON.stringify(x) === JSON.stringify(l[0]))) q.sets = { __AllParameterSets: l[0] };
+  }
+}
+
 // ---------- 書き出す ----------
 
 const SHORT = [
   [/^System\.Management\.Automation\.SwitchParameter$|^switch$/i, 'S'], [/^System\.String$|^string$/i, ''], [/^System\.U?Int(?:16|32|64)$|^System\.(?:Double|Byte|Single|Decimal)$/, 'n'],
   [/^System\.Management\.Automation\.ScriptBlock$/, 'b'], [/^System\.Collections\.(?:Hashtable|IDictionary)$/, 'h'], [/^System\.DateTime$/, 'd'], [/^System\.TimeSpan$/, 't'],
+  [/^(?:Int32)$/, 'n'], [/^Hashtable$/, 'h'], [/^DateTime$/, 'd'], [/^TimeSpan$/, 't'], [/^Boolean$/, 'B'],
   [/^System\.Boolean$/, 'B'], [/PSCredential$/, 'c'], [/^System\.(?:Object|Management\.Automation\.PSObject)$/, 'o'], [/^System\.Uri$/, 'u'], [/^System\.Text\.Encoding$|Encoding$/, 'e'], [/SecureString$/, 'z'],
 ];
 function typeOf(t) {

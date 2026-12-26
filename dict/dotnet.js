@@ -249,6 +249,34 @@
       SID | ID（SID）
       Description | 説明
     `),
+    ad: table(`
+      Name | 名前
+      DisplayName | 表示名
+      SamAccountName | ログオン名
+      UserPrincipalName | サインインに使う名前（UPN）
+      DistinguishedName | Active Directory の中の場所
+      GivenName | 名
+      Surname | 姓
+      Enabled | 使えるか
+      LockedOut | ロックされているか
+      LastLogonDate | 最後にサインインした日時
+      PasswordLastSet | 最後にパスワードを変えた日時
+      PasswordNeverExpires | パスワードに期限がないか
+      PasswordExpired | パスワードの期限が切れているか
+      EmailAddress | メールアドレス
+      Mail | メールアドレス
+      Department | 部署
+      Title | 役職
+      Description | 説明
+      MemberOf | 入っているグループ
+      Manager | 上司
+      OperatingSystem | OS の名前
+      IPv4Address | IP アドレス
+      ObjectClass | 種類
+      whenCreated | 作った日時
+      whenChanged | 変えた日時
+      SID | ID（SID）
+    `),
     error: table(`
       Exception | エラーの中身
       Message | エラーの文
@@ -271,6 +299,7 @@
   const OUTPUT = {
     'get-childitem': 'file', 'get-item': 'file', 'new-item': 'file', 'copy-item': 'file', 'move-item': 'file', 'rename-item': 'file', 'get-process': 'process', 'start-process': 'process', 'get-service': 'service', 'start-service': 'service', 'stop-service': 'service', 'restart-service': 'service',
     'get-nettcpconnection': 'tcp', 'get-netudpendpoint': 'tcp', 'get-winevent': 'event', 'get-eventlog': 'event', 'select-string': 'match', 'group-object': 'group', 'measure-object': 'measure', 'get-command': 'command', 'invoke-webrequest': 'web', 'get-date': 'date',
+    'get-aduser': 'ad', 'get-adcomputer': 'ad', 'get-adgroup': 'ad', 'get-adgroupmember': 'ad', 'get-adobject': 'ad', 'get-adprincipalgroupmembership': 'ad', 'search-adaccount': 'ad',
     'get-volume': 'volume', 'get-psdrive': 'volume', 'get-netadapter': 'adapter', 'get-localuser': 'user', 'get-localgroup': 'user', 'get-hotfix': 'hotfix', 'get-scheduledtask': 'task', 'get-scheduledtaskinfo': 'task',
   };
   // 受け取ったものを、同じ種類のまま渡すコマンド
@@ -520,7 +549,7 @@
     ForEach | i | {0} の 1 つずつに {1} をする
     Where | r | {0} から、{1} に合うものを選ぶ
     Invoke | m | {0} を動かす
-    Open | m | {0} を開く
+    Open | m | [1:{0} で {1} ][!1:{0} ]を開く
     Close | s | {0} を閉じる
     Dispose | s | {0} を破棄する
     Stop | s | {0} を止める
@@ -535,6 +564,9 @@
     Refresh | r | {0} の情報を新しくする
     ReadLine | r | {0} から 1 行読む
     ReadToEnd | r | {0} を最後まで読む
+    Append | s | {0} の終わりに {1} を足す
+    AppendLine | s | {0} の終わりに[1: {1} と]改行を足す
+    AppendFormat | s | {0} の終わりに、{1} に値を入れたものを足す
     WriteLine | m | {0} に {1} を 1 行書く
     Write | m | {0} に {1} を書く
     Flush | m | {0} にたまっている分を書き出す

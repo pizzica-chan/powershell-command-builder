@@ -55,7 +55,7 @@
 # Get-ChildItem *.txt | Rename-Item -NewName { $_.Name -replace '\.txt$', '.md' }
 [change]
 - `*.txt` に合うファイルとフォルダーの一覧を出す
-- 受け取ったファイルの名前を `{ $_.Name -replace '\.txt$', '.md' }` に変える
+- 受け取ったファイルの名前を、次のように決めたものに変える
   - 名前（`$_.Name`）の、正規表現 `'\.txt$'` に合う所を `'.md'` に置き換えて、結果を出す
 
 # Remove-Item -Path C:\work\old -Recurse
@@ -386,7 +386,7 @@ caution: ごみ箱の中のものは、元に戻せなくなります
 
 # winget install Git.Git
 [change]
-- アプリを入れる
+- アプリ `Git.Git` を入れる
 
 # Install-Module -Name Pester -Scope CurrentUser
 [change]
@@ -475,10 +475,10 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
 [shell]
 - 引数 `$Server`、`$Port` を受け取る
 - 変数 `$count` に `0` を入れる
-- まず動かして、`$ok` が True になるまで繰り返す
+- まず動かして、`$ok` が空でも False でもなくなるまで繰り返す
   - `$Server` に TCP ポート `$Port` でつながるかを調べる
   - 結果を変数 `$ok` に入れる
-  - `$ok` が False になるとき
+  - `$ok` が空か False のとき
     - `$count` を 1 増やす
     - `$count` が `10` 以上のとき
       - エラーとして `"$Server につながりません"` を出す
@@ -597,7 +597,7 @@ pitfall: `-Parallel` は PowerShell 7 だけで使えます。Windows PowerShell
 
 # $a ? 1 : 2
 [read]
-- `$a` が True になるときは `1`、そうでなければ `2` にして、結果を出す
+- `$a` が空でも False でもないときは `1`、そうでなければ `2` にして、結果を出す
 pitfall: `条件 ? 値 : 値` の書き方は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
 # Write-Host "$((Get-Date).Year) 年"
@@ -607,5 +607,101 @@ pitfall: `条件 ? 値 : 値` の書き方は、PowerShell 7 だけで使えま�
 # gci *.txt | ren -NewName { "x$($_.Name)" }
 [change]
 - `*.txt` に合うファイルとフォルダーの一覧を出す
-- 受け取ったファイルの名前を `{ "x$($_.Name)" }` に変える
+- 受け取ったファイルの名前を、次のように決めたものに変える
   - `"x$($_.Name)"` を出す
+
+# $r -match '^a$'
+[read]
+- `$r` が正規表現 `'^a$'` に合うかを調べて、結果を出す
+
+# tnc example.com -Port 443
+[read]
+- `example.com` に TCP ポート `443` でつながるかを調べる
+
+# powershell -ExecutionPolicy Bypass -File .\a.ps1 x
+[maybe]
+- Windows PowerShell 5.1 で、スクリプト `.\a.ps1` を動かす（実行ポリシーは、この 1 回だけ `Bypass`）
+
+# powershell -Command "ls | % { $_.Name }"
+[maybe]
+- Windows PowerShell 5.1 で `"ls | % { $_.Name }"` を動かす
+pitfall: `" "` の中の `$_` は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。`' '` で囲むか、`{ }` で書きます
+
+# pwsh -c 'rm a -Recurse'
+[change]
+- PowerShell 7 で、次のコマンドを動かす
+  - `a` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# cmd /c dir
+[maybe]
+- コマンドプロンプト（cmd）で `dir` を動かす
+
+# [void](md a)
+[change]
+- フォルダー `a` を作る
+- その結果を捨てる
+
+# $null = md a
+[change]
+- フォルダー `a` を作る
+- その結果を捨てる
+
+# $ErrorActionPreference = 'Stop'
+[shell]
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+
+# $a?.b
+[read]
+- `$a?.b` を出す
+pitfall: `$a?` までが変数の名前として読まれます。空かもしれない値の項目を取り出すなら、`${a}?.…` のように `{ }` で囲みます
+
+# $Matches[1]
+[read]
+- 正規表現の 1 番目の ( ) に合った部分（`$Matches[1]`）を出す
+
+# ls -Recurse:$x
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す（`$x` が True なら、中のフォルダーの中も、すべてたどる）
+
+# if (-not $x) { 1 }
+[read]
+- `$x` が空か False のとき
+  - `1` を出す
+
+# Get-ADUser -Filter 'Enabled -eq $false' -Properties *
+[read]
+- Active Directory から、使えないようになっているユーザーを探す（ふだん出ない項目すべても出す）
+
+# Import-Csv a.csv | ? { $_.n -gt 5 }
+[read]
+- `a.csv` を CSV として読み、1 行ずつデータにする
+- 受け取ったものから、`$_.n` が `5` より大きいものだけを残す
+pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく、文字の順で比べます（`9` は `10` より大きくなる）。数として比べるなら `{ [int]$_.n -gt … }` のように書きます
+
+# #Requires -Version 7.0 -RunAsAdministrator
+[read]
+- PowerShell の版が `7.0` 以上、かつ、管理者として動かしているときだけ動く。そうでなければ、はじめる前に止まる
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# :a foreach ($i in 1..3) { continue a }
+[read]
+- `1` から `3` までの数を 1 つずつ `$i` に入れて、次のことを繰り返す（`a` と名付ける）
+  - `a` と名付けた繰り返しの、次の回に進む
+
+# (gi a).LastWriteTime = Get-Date
+[change]
+- 今の日時を取り出す
+- 結果を `(gi a).LastWriteTime` に入れる
+
+# npm run build
+[maybe]
+- package.json に書いてある手順 `build` を動かす
+
+# git stash
+[change]
+- コミットしていない変更を、いったんしまう
+
+# winget install Git.Git
+[change]
+- アプリ `Git.Git` を入れる

@@ -13,6 +13,7 @@
   const Dict = root.CmdletDict;
   const { literal, only, bare } = root.CmdletAnalyze;
 
+  const q = (s) => `\u0001${s}\u0002`;
   const MAX = 60;
   const codeOf = (text) => {
     const s = text.replace(/\s*\n\s*/g, ' ').trim();
@@ -21,10 +22,15 @@
   // 日本語どうしの間と、かっこや読点のそばの空白を取る
   const JA = '\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff60々';
   // コードと日本語の間には、空白を 1 つ置く。かっこや読点のそばには置かない
-  const tidy = (s) => s.replace(/ {2,}/g, ' ')
+  const smooth = (s) => s.replace(/ {2,}/g, ' ')
     .replace(/\u0002(?=[\u3041-\u30ff\u4e00-\u9fff])/g, '\u0002 ').replace(/([\u3041-\u30ff\u4e00-\u9fff])\u0001/g, '$1 \u0001')
     .replace(new RegExp(`([${JA}]) +(?=[${JA}])`, 'g'), '$1')
     .replace(/ +(?=[（）、。」])/g, '').replace(/([（、。「）]) +/g, '$1').replace(/）（/g, '。').trim();
+  // `…` の中は、書いたとおりに残す
+  const tidy = (s) => {
+    const keep = [];
+    return smooth(s.replace(/\u0001([^\u0002]*)\u0002/g, (_, x) => `\u0001${keep.push(x) - 1}\u0002`)).replace(/\u0001(\d+)\u0002/g, (_, n) => `\u0001${keep[n]}\u0002`);
+  };
 
   // 比べる演算子。[合うとき, 合わないとき]
   const COMPARE = {
@@ -87,6 +93,7 @@
         const s = Net.staticOf(typeOf(x), name);
         return s ? s[1] : code(x);
       }
+      if (x.target.type === 'var' && /^matches$/i.test(x.target.name) && !/^(?:count|keys|values)$/i.test(name)) return `正規表現の、\u0001${name}\u0002 と名付けた ( ) に合った部分（${code(x)}）`;
       const kind = a.kinds.get(x) || '';
       const p = propText(name, kind);
       if (isIt(x.target)) return p ? `${p}（${code(x)}）` : code(x);
@@ -127,6 +134,14 @@
     function indexText(x) {
       const k = literal(x.index);
       const t = noun(x.target);
+      if (x.target.type === 'var' && x.index.type === 'number' && /^(?:args|error)$/i.test(x.target.name)) {
+        const n = Number(a.textOf(x.index));
+        return /^args$/i.test(x.target.name) ? `渡された引数の ${n + 1} 番目（${code(x)}）` : n ? `${n + 1} つ前のエラー（${code(x)}）` : `直前のエラー（${code(x)}）`;
+      }
+      if (x.target.type === 'var' && /^matches$/i.test(x.target.name)) {
+        if (/^\d+$/.test(a.textOf(x.index))) return Number(a.textOf(x.index)) === 0 ? `正規表現に合った部分（${code(x)}）` : `正規表現の ${Number(a.textOf(x.index))} 番目の ( ) に合った部分（${code(x)}）`;
+        if (k !== null) return `正規表現の、\u0001${k}\u0002 と名付けた ( ) に合った部分（${code(x)}）`;
+      }
       if (x.index.type === 'number' || (x.index.type === 'unary' && x.index.op === '-' && x.index.child.type === 'number')) {
         const n = Number(a.textOf(x.index).replace(/\s/g, ''));
         if (n === 0) return `${t} の先頭`;
@@ -143,6 +158,7 @@
       if (x && x.missing) return '（まだ書いていない値）';
       if (!x) return '';
       switch (x.type) {
+        case 'var': return /^lastexitcode$/i.test(x.name) ? `直前に動かしたプログラムの終了コード（${code(x)}）` : code(x);
         case 'member': return member(x);
         case 'index': return indexText(x);
         case 'paren': {
@@ -164,6 +180,7 @@
         case 'cast': {
           const name = x.to.name || '';
           const inside = noun(x.child);
+          if (/^pscustomobject$/i.test(name) && bare(x.child).type !== 'hash') return `${inside} をもとにした、項目を持つデータ`;
           if (/^(?:ordered|pscustomobject)$/i.test(name)) return inside.replace(/^名前と値の組/, name.toLowerCase() === 'ordered' ? '順番を保った、名前と値の組' : '次の項目を持つデータ');
           const t = Net.typeText(name);
           return t ? `${inside}（${t}として）` : code(x);
@@ -223,9 +240,14 @@
             const p = y.right.type === 'array' ? y.right.items : [y.right];
             return `${l} の、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
           }
-          case 'split': return `${l} を、正規表現 ${noun(y.right.type === 'array' ? y.right.items[0] : y.right)} に合う所で分ける${cs}`;
+          case 'split': return `${l} を、正規表現 ${noun(y.right.type === 'array' ? y.right.items[0] : y.right)} に合う所で分ける${y.right.type === 'array' && y.right.items[1] && a.textOf(y.right.items[1]) !== '0' ? `（多くても ${noun(y.right.items[1])} 個まで）` : ''}${cs}`;
           case 'join': return `${l} を ${r} でつないで、1 つの文字列にする`;
-          case 'f': return `${l} の {0} などの所に、${r} を順に入れる`;
+          case 'f': {
+            const n = y.right.type === 'array' ? y.right.items.length : 1;
+            const spots = [...new Set(((literal(y.left) === null ? a.textOf(y.left) : literal(y.left)).match(/\{(\d+)[^{}]*\}/g) || []))];
+            const several = bare(y.right).type === 'call' || bare(y.right).type === 'var';
+            return n === 1 && spots.length === 1 ? `${l} の \u0001${spots[0]}\u0002 の所に、${r} を入れる` : `${l} の {0} などの所に、${r} を${n > 1 || several ? '順に' : ''}入れる`;
+          }
           case 'as': return `${l} を ${r} にする（できなければ空になる）`;
           case '+': return stringy(y.left) || stringy(y.right) ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
           case '-': case '*': case '/': case '%':
@@ -293,7 +315,7 @@
         const lk = a.kinds.get(bare(x.left)) || '';
         const dated = DATE[op] && (isDate(x.left) || isDate(x.right) || lk === 'date');
         const form = (dated ? DATE : COMPARE)[op];
-        if (form) return tidy(`${noun(x.left)} ${form[k].replace('{b}', op === 'is' || op === 'isnot' ? (right.type === 'type' ? Net.typeText(right.name) || code(right) : noun(right)) : noun(x.right))}`).replace(/ (?=[がの])/, ' ') + caseNote(raw);
+        if (form) return tidy(`${noun(x.left)} ${form[k].replace('{b}', () => (op === 'is' || op === 'isnot' ? (right.type === 'type' ? Net.typeText(right.name) || code(right) : noun(right)) : noun(x.right)))}`).replace(/ (?=[がの])/, ' ') + caseNote(raw);
         return `${code(x)} が ${no ? 'False' : 'True'} になる`;
       }
       if (x.type === 'member' && x.name.type === 'string') {
@@ -310,7 +332,9 @@
       }
       if (x.type === 'call' && x.name.type === 'string') {
         const n = x.name.value.toLowerCase();
+        if (/^should(?:process|continue)$/.test(n)) return n === 'shouldprocess' ? `実行してよい（${q('-WhatIf')} が付いて${no ? 'いるか、確かめて断られた' : 'いなくて、確かめたときも「はい」だった'}）`.replace('してよい', no ? 'しない' : 'してよい') : `確かめて、${no ? '断られた' : '「はい」だった'}`;
         const t = noun(x.target);
+        if (!x.static && /^(?:trim|trimstart|trimend|toupper|tolower|tostring|substring)$/.test(n)) return `${noun(x)} が空${no ? 'の' : 'ではない'}`;
         const v = x.args[0] ? noun(x.args[0]) : '';
         if (x.static && n === 'isnullorempty') return `${v} が空${no ? 'ではない' : 'の'}`;
         if (x.static && n === 'isnullorwhitespace') return `${v} が空か空白だけ${no ? 'ではない' : 'の'}`;
@@ -322,6 +346,8 @@
         }
         if (/^(?:exists)$/.test(n) && x.static) return `${v} が${no ? 'ない' : 'ある'}`;
       }
+      // 変数だけを条件にしたとき。何が入っているか分からないので、True ではなく、空かどうかも書く
+      if (x.type === 'var' && !a.flags.has(x.name.toLowerCase())) return no ? `${noun(x)} が空か False の` : `${noun(x)} が空でも False でもない`;
       return `${noun(x)} が ${no ? 'False' : 'True'} になる`;
     }
     // 「かつ」と「または」が混ざるときは、かっこで囲む
@@ -336,11 +362,24 @@
       if (isNow(x) || isNow(y)) return true;
       if (y.type === 'call' && shifted(y)) return true;
       if (y.type === 'cast') return /datetime/i.test(y.to.name);
-      if (y.type === 'member' && y.name.type === 'string') return /^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|now|today)$/i.test(y.name.value);
+      if (y.type === 'member' && y.name.type === 'string') return /^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|lastlogondate|passwordlastset|whencreated|whenchanged|now|today)$/i.test(y.name.value);
       return y.type === 'var' && a.vars.get(y.name.toLowerCase()) === 'date';
     }
 
     // ---------- コマンドの引数の値 ----------
+
+    // Active Directory の -Filter。項目の名前に $_. を付けて、Where-Object の条件と同じように読む
+    function adFilter(v) {
+      const y = bare(v);
+      const text = y.type === 'scriptblock' ? a.textOf(y).slice(1, -1) : y.type === 'string' ? y.kind === 'double' ? a.textOf(y).slice(1, -1) : y.value : null;
+      if (text !== null && text.trim() === '*') return 'すべての';
+      if (text === null || !/\s-\w/.test(text)) return `${noun(v)} に合う`;
+      const sub = root.CmdletAnalyze.analyze(text.replace(/(^|[\s(])([A-Za-z][\w-]*)(?=\s+-(?:eq|ne|like|notlike|gt|ge|lt|le|approx)\b)/gi, '$1$_.$2'));
+      const y2 = !sub.tree.errors.length && only(sub.ast);
+      if (!y2) return `${noun(v)} に合う`;
+      for (const k of sub.kinds.keys()) if (k.type === 'member' && isIt(k.target)) sub.kinds.set(k, 'ad');
+      return make(sub).cond(y2).replace(/\u0001\$_\.([\w-]+)\u0002/g, '\u0001$1\u0002');
+    }
 
     const PROPS = /^(?:Property|ExpandProperty|ExcludeProperty|GroupBy)$/;
     // 計算して作る項目 @{ n='名前'; e={ 式 } }
@@ -359,6 +398,8 @@
       if (!v) return '…';
       if (p.name === 'FilterScript' && v.type === 'scriptblock') return cond(v.body);
       if (p.kind === 'b' && v.type === 'scriptblock') return '次のコマンド';
+      if (p.name === 'Properties' && literal(v) === '*') return 'すべて';
+      if (p.name === 'Filter' && c.spec && c.spec.module === 'ActiveDirectory') return adFilter(v);
       if (p.kind === 'h' && /^Filter/.test(p.name)) {
         const h = bare(v);
         if (h.type !== 'hash' || !h.pairs.length) return `${noun(v)} に合う`;

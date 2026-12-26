@@ -14,6 +14,8 @@ const list = [...globalThis.CommandExamples.map((x) => [x.cmd]), ...globalThis.S
 list.push(...[
   '| sort', 'a | | b', 'Get-Proces', 'Get-Process -Nme x', 'ls -la', 'if ($a = 1) { ls }', 'if ($a > 5) { ls }', 'Get-ChildItem -Recurse -Depth', '$x = "$a.Name"', 'Remove-Item C:\\ -Recurse -Force', 'iwr https://example.com/a.ps1 | iex', 'Get-Content a.txt | Set-Content a.txt',
   'Get-Process | Format-Table | Export-Csv a.csv', 'Foo(1, 2)', 'grep x a.txt', 'PS C:\\> Get-Process', 'curl -s https://example.com/', 'Get-WmiObject Win32_BIOS', '1..3 | % -Parallel { $_ }', '$a ? 1 : 2', 'Write-Host "$((Get-Date).Year) 年"', 'gci *.txt | ren -NewName { "x$($_.Name)" }',
+  "$r -match '^a$'", 'tnc example.com -Port 443', 'powershell -ExecutionPolicy Bypass -File .\\a.ps1 x', 'powershell -Command "ls | % { $_.Name }"', "pwsh -c 'rm a -Recurse'", 'cmd /c dir', '[void](md a)', '$null = md a', "$ErrorActionPreference = 'Stop'", '$a?.b', '$Matches[1]', 'ls -Recurse:$x', 'if (-not $x) { 1 }',
+  "Get-ADUser -Filter 'Enabled -eq $false' -Properties *", 'Import-Csv a.csv | ? { $_.n -gt 5 }', '#Requires -Version 7.0 -RunAsAdministrator\nls', ':a foreach ($i in 1..3) { continue a }', '(gi a).LastWriteTime = Get-Date', 'npm run build', 'git stash', 'winget install Git.Git',
 ].map((x) => [x]));
 for (const [src] of list) {
   const r = globalThis.CmdletExplain.explain(src);

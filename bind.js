@@ -21,9 +21,6 @@
     return { name, type: type || '', kind: (type || '').replace('[]', ''), list: /\[\]$/.test(type || ''), sw: type === 'S', sets, aliases: aliases ? aliases.split(' ') : [], values: values ? values.split(' ') : [], only: only || '', common: false };
   }
 
-  // 順番で決まる引数のうち、公開されている表に順番が載っていないもの（公式の説明から）
-  const POS = { 'Find-Module': 'Name', 'Get-InstalledModule': 'Name', 'Update-Module': 'Name', 'Get-PSRepository': 'Name', 'Set-PSRepository': 'Name SourceLocation', 'Find-Package': 'Name', 'Get-Package': 'Name', 'Get-AppxPackage': 'Name Publisher', 'Get-BitLockerVolume': 'MountPoint', 'Get-WindowsFeature': 'Name', 'Uninstall-WindowsFeature': 'Name', 'Import-Certificate': 'FilePath', 'Import-PfxCertificate': 'FilePath CertStoreLocation', 'Resolve-DnsName': 'Name Type' };
-
   const specs = new Map();
   const byLower = new Map(Object.keys(DATA).map((k) => [k.toLowerCase(), k]));
   // コマンドの表。なければ null
@@ -33,7 +30,6 @@
     if (!specs.has(key)) {
       const [module, flags, count, text] = DATA[key];
       const params = text ? text.split(',').map((x) => param(...x.split('|'))) : [];
-      (POS[key] || '').split(' ').forEach((n, k) => { const p = params.find((x) => x.name === n); if (p) for (const s of p.sets.values()) s.pos = k; });
       const loose = !/^M\./.test(module) && !params.some((p) => [...p.sets.values()].some((s) => s.pos >= 0));
       if (flags.includes('s')) for (const [n, a] of [['WhatIf', 'wi'], ['Confirm', 'cf']]) params.push({ ...param(n, 'S', '', a), common: true });
       for (const [n, t, a, only] of COMMON) params.push({ ...param(n, t, '', a, t === 'ActionPreference' ? ACTIONS.join(' ') : '', only), common: true });

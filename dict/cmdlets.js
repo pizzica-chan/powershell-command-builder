@@ -95,10 +95,10 @@
   `);
 
   add('data', `
-    Get-Date | r | [Date:{Date}][!Date:今の日時]を[Format: {Format} の形の文字で][UFormat: {UFormat} の形の文字で]取り出す[AsUTC:（世界標準時で）] | 今の日時を取り出す
+    Get-Date | r | [Date:{Date}][!Date:今の日時]を[Format: {Format} の形の文字で][UFormat: {UFormat} の形の文字で][Date&!Format&!UFormat:日時として][Date&!Format&!UFormat:読む][!Date|Format|UFormat:取り出す][AsUTC:（世界標準時で）] | 今の日時を取り出す
     Set-Date | c | パソコンの時計を {Date|Adjust~受け取った日時} に合わせる | パソコンの時計を合わせる
     New-TimeSpan | r | [Start|End:{Start:今} から {End:今} までの長さ][!Start&!End&Days:{Days} 日][!Start&!End&Hours:{Hours} 時間][!Start&!End&Minutes:{Minutes} 分][!Start&!End&Seconds:{Seconds} 秒][!Start&!End:の長さの時間]を[Start|End:求める][!Start&!End:作る] | 時間の長さを作る。2 つの日時の差も求められる
-    Get-Random | r | [Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の数を][InputObject:{InputObject} から][~:受け取ったものから][!Minimum&!Maximum&!InputObject&!~:0 以上の数を][Count:、{Count} 個]ランダムに選ぶ | ランダムに選ぶ
+    Get-Random | r | [Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の数を][InputObject:{InputObject} から][~:受け取ったものから][!Minimum&!Maximum&!InputObject&!~:0 以上の数を][Count:、{Count} 個][!Shuffle:ランダムに選ぶ][Shuffle:、ランダムな順にすべて取り出す] | ランダムに選ぶ
     Get-SecureRandom | r | [InputObject:{InputObject} から、][~:受け取ったものから、][Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の、]推測されにくい乱数を作る[Count:（{Count} 個）] | 推測されにくい乱数を作る
     New-Guid | r | 重ならない ID（GUID）を新しく作る
     Out-String | r | {InputObject~受け取ったもの}を、画面に出すときの形の文字列にする[Stream:（1 行ずつ）] | 画面に出すときの形の文字列にする
@@ -184,7 +184,7 @@
     New-EventLog | c | イベントログ {LogName} に、書き込む元 {Source} を登録する（Windows PowerShell 5.1 だけ） | イベントログの書き込み元を登録する
     Clear-EventLog | c | イベントログ {LogName} の記録をすべて消す（Windows PowerShell 5.1 だけ） | イベントログの記録をすべて消す
     Get-HotFix | r | 入っている Windows の更新プログラム[Id: {Id} ]の一覧を出す | 入っている Windows の更新プログラムの一覧を出す
-    Get-TimeZone | r | [ListAvailable:選べるタイムゾーンの一覧][!ListAvailable:今のタイムゾーン]を出す | タイムゾーンを調べる
+    Get-TimeZone | r | [ListAvailable:選べるタイムゾーンの一覧][Name:{Name} に合うタイムゾーン][Id:ID が {Id} のタイムゾーン][!ListAvailable&!Name&!Id:今のタイムゾーン]を出す | タイムゾーンを調べる
     Set-TimeZone | c | タイムゾーンを {Id|Name~受け取ったもの} に変える | タイムゾーンを変える
     Get-Culture | r | 今の地域の設定（日付や数の書き方）を出す
     Get-UICulture | r | 今の表示言語を出す
@@ -241,11 +241,11 @@
     Clear-DnsClientCache | c | DNS キャッシュを消す
     Get-DnsClientCache | r | DNS キャッシュを出す
     Get-DnsClientServerAddress | r | 使っている DNS サーバーの一覧を出す
-    Set-DnsClientServerAddress | c | [InterfaceAlias:{InterfaceAlias} の][InterfaceIndex:番号 {InterfaceIndex} の]DNS サーバーを[ServerAddresses: {ServerAddresses} に変える][ResetServerAddresses:自動に戻す] | DNS サーバーを変える
-    Get-NetIPAddress | r | 割り当ててある IP アドレス[InterfaceAlias:（{InterfaceAlias}）][AddressFamily:（{AddressFamily}）]の一覧を出す | IP アドレスの一覧を出す
-    New-NetIPAddress | c | [InterfaceAlias:{InterfaceAlias} に ][InterfaceIndex:番号 {InterfaceIndex} に ]IP アドレス {IPAddress} を付ける | IP アドレスを付ける
+    Set-DnsClientServerAddress | c | [InterfaceAlias:{InterfaceAlias} の ][InterfaceIndex:番号 {InterfaceIndex} の ]DNS サーバーを[ServerAddresses: {ServerAddresses} に変える][ResetServerAddresses:自動に戻す] | DNS サーバーを変える
+    Get-NetIPAddress | r | 割り当ててある IP アドレス[InterfaceAlias:（{InterfaceAlias}）][AddressFamily:（{AddressFamily}）][IPAddress:（{IPAddress}）]の一覧を出す | IP アドレスの一覧を出す
+    New-NetIPAddress | c | [InterfaceAlias:{InterfaceAlias} に ][InterfaceIndex:番号 {InterfaceIndex} に ]IP アドレス {IPAddress} を付ける[PrefixLength:（ネットワークの部分は {PrefixLength} ビット）][DefaultGateway:（外への出口は {DefaultGateway}）] | IP アドレスを付ける
     Remove-NetIPAddress | c | IP アドレス[IPAddress: {IPAddress} ]を外す | IP アドレスを外す
-    Set-NetIPInterface | c | [InterfaceAlias:{InterfaceAlias} の][InterfaceIndex:番号 {InterfaceIndex} の]IP の設定を変える[Dhcp:（DHCP は {Dhcp}）] | IP の設定（DHCP など）を変える
+    Set-NetIPInterface | c | [InterfaceAlias:{InterfaceAlias} の ][InterfaceIndex:番号 {InterfaceIndex} の ]IP の設定を変える[Dhcp:（DHCP は {Dhcp}）] | IP の設定（DHCP など）を変える
     Get-NetIPConfiguration | r | IP アドレス、ゲートウェイ、DNS サーバーをまとめて出す[Detailed:（詳しく）] | IP の設定をまとめて出す
     Get-NetAdapter | r | ネットワークアダプター[Name: {Name} ]の一覧を出す | ネットワークアダプターの一覧を出す
     Enable-NetAdapter | c | ネットワークアダプター {Name~（受け取ったもの）} を有効にする | ネットワークアダプターを有効にする
@@ -316,9 +316,9 @@
     Get-AuthenticodeSignature | r | {FilePath|LiteralPath~受け取ったファイル} の署名を調べる | ファイルの署名を調べる
     Set-AuthenticodeSignature | c | {FilePath|LiteralPath~受け取ったファイル} に署名を付ける | ファイルに署名を付ける
     New-SelfSignedCertificate | c | テスト用の証明書[DnsName:（{DnsName}）]を作る | テスト用の証明書を作る
-    Import-Certificate | c | 証明書 {FilePath} を取り込む | 証明書を取り込む
+    Import-Certificate | c | 証明書 {FilePath} を取り込む[CertStoreLocation:（入れる所は {CertStoreLocation}）] | 証明書を取り込む
     Export-Certificate | c | 証明書 {Cert~（受け取ったもの）} を {FilePath} に書き出す | 証明書を書き出す
-    Import-PfxCertificate | c | 秘密鍵の入った証明書 {FilePath} を取り込む | 秘密鍵の入った証明書を取り込む
+    Import-PfxCertificate | c | 秘密鍵の入った証明書 {FilePath} を取り込む[CertStoreLocation:（入れる所は {CertStoreLocation}）] | 秘密鍵の入った証明書を取り込む
     Export-PfxCertificate | c | 証明書を、秘密鍵ごと {FilePath} に書き出す | 証明書を、秘密鍵ごと書き出す
     Set-LocalGroup | c | グループ {Name|SID|InputObject~（受け取ったもの）} の説明を[Description: {Description} に]変える | グループの説明を変える
     Rename-LocalGroup | c | グループ {Name|SID|InputObject~（受け取ったもの）} の名前を {NewName} に変える | グループの名前を変える
@@ -336,7 +336,7 @@
   add('disk', `
     Get-Volume | r | ドライブ[DriveLetter: {DriveLetter} ]の大きさと空きを出す | ドライブの大きさと空きを出す
     Get-Disk | r | ディスク[Number: {Number} ]の一覧を出す | ディスクの一覧を出す
-    Get-Partition | r | パーティション[DiskNumber:（ディスク {DiskNumber}）][DriveLetter:（ドライブ {DriveLetter}）]の一覧を出す | パーティションの一覧を出す
+    Get-Partition | r | パーティション[PartitionNumber: {PartitionNumber} ][DiskNumber:（ディスク {DiskNumber}）][DriveLetter:（ドライブ {DriveLetter}）]の一覧を出す | パーティションの一覧を出す
     Get-PhysicalDisk | r | 物理ディスクの種類（SSD か HDD か）と状態を出す
     New-Partition | c | ディスク[DiskNumber: {DiskNumber} ]にパーティションを作る | パーティションを作る
     Remove-Partition | c | パーティション[DriveLetter:（ドライブ {DriveLetter}）][PartitionNumber: {PartitionNumber} ]を、中身ごと消す | パーティションを、中身ごと消す
@@ -349,7 +349,7 @@
     Optimize-Volume | c | ドライブ[DriveLetter: {DriveLetter} ]を最適化する | ドライブを最適化する
     Mount-DiskImage | c | {ImagePath} をドライブとして使えるようにする | ISO などをドライブとして使えるようにする
     Dismount-DiskImage | c | {ImagePath} をドライブから外す | ISO などをドライブから外す
-    Get-BitLockerVolume | r | BitLocker（ドライブの暗号化）の状態を出す
+    Get-BitLockerVolume | r | [MountPoint:ドライブ {MountPoint} の ]BitLocker（ドライブの暗号化）の状態を出す | BitLocker（ドライブの暗号化）の状態を出す
     Clear-RecycleBin | c | [DriveLetter:ドライブ {DriveLetter} の]ごみ箱を空にする[Force:（確かめずに）] | ごみ箱を空にする
     Set-Partition | c | [DriveLetter:ドライブ {DriveLetter} の][DiskNumber:ディスク {DiskNumber} の]パーティション[PartitionNumber: {PartitionNumber} ]の設定を変える[NewDriveLetter:（ドライブ文字を {NewDriveLetter} にする）] | パーティションの設定（ドライブ文字など）を変える
     Set-Volume | c | [DriveLetter:ドライブ {DriveLetter} の][!DriveLetter:ボリュームの][NewFileSystemLabel:名前を {NewFileSystemLabel} に][!NewFileSystemLabel:設定を]変える | ドライブの名前などを変える
@@ -407,7 +407,7 @@
     Invoke-Command | i | [ComputerName:{ComputerName} で][Session:接続 {Session} の先で][HostName:{HostName} で][VMName:仮想マシン {VMName} で][ScriptBlock|FilePath:{ScriptBlock|FilePath} を動かす][AsJob:（バックグラウンドで）] | 別のパソコンでコマンドを動かす
     Enter-PSSession | m | [ComputerName:{ComputerName} ][HostName:{HostName} ][Session:接続 {Session} の先]に入って、続きのコマンドをそこで打てるようにする | 別のパソコンに入って操作する
     Exit-PSSession | s | 入っていた別のパソコンから戻る
-    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ][ConnectionUri:{ConnectionUri} ]と、続けて使える接続[Name: {Name} ]を作る | 別のパソコンとの接続を作る
+    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ][ConnectionUri:{ConnectionUri} ][ComputerName|HostName|ConnectionUri:と、][!ComputerName&!HostName&!ConnectionUri:このパソコンに、]続けて使える接続[Name: {Name} ]を作る | 別のパソコンとの接続を作る
     Get-PSSession | r | [ComputerName:{ComputerName} との][!ComputerName:別のパソコンとの]接続[Name: {Name} ][Id: {Id} ]の一覧を出す | 別のパソコンとの接続の一覧を出す
     Remove-PSSession | s | 別のパソコンとの接続 {Session|Name|Id|ComputerName~（受け取ったもの）} を切る | 別のパソコンとの接続を切る
     Disconnect-PSSession | s | 接続 {Session|Name|Id~（受け取ったもの）} を、動いているものを残したまま離れる | 接続から、動いているものを残したまま離れる
@@ -560,5 +560,31 @@
     Undo-Transaction | s | トランザクションの中の変更を取り消す（Windows PowerShell 5.1 だけ）
     Get-Transaction | r | 今のトランザクションの状態を出す（Windows PowerShell 5.1 だけ）
     Use-Transaction | m | {TransactedScript} を、今のトランザクションの中で動かす（Windows PowerShell 5.1 だけ） | スクリプトを、今のトランザクションの中で動かす
+  `);
+
+  // Active Directory（会社などで、ユーザーとパソコンをまとめて管理するもの）
+  add('ad', `
+    Get-ADUser | r | Active Directory から、[Identity:ユーザー {Identity} の情報を出す][Filter:{Filter}ユーザーを探す][LDAPFilter:{LDAPFilter} に合うユーザーを探す][~&!Identity:受け取ったユーザーの情報を出す][Properties:（ふだん出ない項目 {Properties} も出す）][SearchBase:（探すのは {SearchBase} の下）] | Active Directory のユーザーを探す
+    New-ADUser | c | Active Directory に、ユーザー {Name} を作る[Path:（場所は {Path}）][Enabled:（はじめから使えるかは {Enabled}）] | Active Directory にユーザーを作る
+    Set-ADUser | c | Active Directory のユーザー {Identity|Instance~（受け取ったもの）} の情報を変える | Active Directory のユーザーの情報を変える
+    Remove-ADUser | c | Active Directory から、ユーザー {Identity~（受け取ったもの）} を消す | Active Directory のユーザーを消す
+    Get-ADGroup | r | Active Directory から、[Identity:グループ {Identity} の情報を出す][Filter:{Filter}グループを探す][LDAPFilter:{LDAPFilter} に合うグループを探す][~&!Identity:受け取ったグループの情報を出す][Properties:（ふだん出ない項目 {Properties} も出す）] | Active Directory のグループを探す
+    Get-ADGroupMember | r | Active Directory のグループ {Identity~（受け取ったもの）} に入っているものの一覧を出す[Recursive:（グループの中のグループもたどる）] | Active Directory のグループに入っているものの一覧を出す
+    Get-ADPrincipalGroupMembership | r | {Identity~受け取ったもの} が入っている、Active Directory のグループの一覧を出す | ユーザーなどが入っているグループの一覧を出す
+    Add-ADGroupMember | c | Active Directory のグループ {Identity~（受け取ったもの）} に {Members} を入れる | Active Directory のグループにユーザーなどを入れる
+    Remove-ADGroupMember | c | Active Directory のグループ {Identity~（受け取ったもの）} から {Members} を外す | Active Directory のグループからユーザーなどを外す
+    New-ADGroup | c | Active Directory に、グループ {Name} を作る[GroupScope:（使える範囲は {GroupScope}）] | Active Directory にグループを作る
+    Remove-ADGroup | c | Active Directory から、グループ {Identity~（受け取ったもの）} を消す | Active Directory のグループを消す
+    Get-ADComputer | r | Active Directory から、[Identity:パソコン {Identity} の情報を出す][Filter:{Filter}パソコンを探す][LDAPFilter:{LDAPFilter} に合うパソコンを探す][~&!Identity:受け取ったパソコンの情報を出す][Properties:（ふだん出ない項目 {Properties} も出す）][SearchBase:（探すのは {SearchBase} の下）] | Active Directory のパソコンを探す
+    Remove-ADComputer | c | Active Directory から、パソコン {Identity~（受け取ったもの）} を消す | Active Directory のパソコンを消す
+    Get-ADOrganizationalUnit | r | Active Directory から、[Identity:OU（まとまり） {Identity} の情報を出す][Filter:{Filter} OU（まとまり）を探す][LDAPFilter:{LDAPFilter} に合う OU（まとまり）を探す][~&!Identity:受け取った OU（まとまり）の情報を出す] | Active Directory の OU（ユーザーなどを入れるまとまり）を探す
+    Get-ADObject | r | Active Directory から、[Identity:{Identity} の情報を出す][Filter:{Filter}ものを探す][LDAPFilter:{LDAPFilter} に合うものを探す][~&!Identity:受け取ったものの情報を出す][IncludeDeletedObjects:（消したものも）] | Active Directory の中のものを、種類を問わず探す
+    Move-ADObject | c | Active Directory の {Identity~受け取ったもの} を {TargetPath} の下に移す | Active Directory の中のものを、別の場所に移す
+    Get-ADDomain | r | [Identity:ドメイン {Identity} ][!Identity:今のドメイン（Active Directory の範囲）]の情報を出す | ドメイン（Active Directory の範囲）の情報を出す
+    Search-ADAccount | r | Active Directory から、[AccountDisabled:使えないようにしてある][LockedOut:ロックされた][AccountExpired:期限の切れた][AccountExpiring:もうすぐ期限の切れる][AccountInactive:しばらく使っていない][PasswordExpired:パスワードの期限が切れた][PasswordNeverExpires:パスワードに期限のない][UsersOnly:ユーザー][ComputersOnly:パソコン][!UsersOnly&!ComputersOnly:アカウント]を探す | 使っていないなど、手入れの要るアカウントを探す
+    Enable-ADAccount | c | Active Directory のアカウント {Identity~（受け取ったもの）} を使えるようにする | Active Directory のアカウントを使えるようにする
+    Disable-ADAccount | c | Active Directory のアカウント {Identity~（受け取ったもの）} を使えないようにする | Active Directory のアカウントを使えないようにする
+    Unlock-ADAccount | c | Active Directory のアカウント {Identity~（受け取ったもの）} のロックを外す | Active Directory のアカウントのロックを外す
+    Set-ADAccountPassword | c | Active Directory のアカウント {Identity~（受け取ったもの）} のパスワードを変える[Reset:（前のパスワードなしで）] | Active Directory のアカウントのパスワードを変える
   `);
 }(typeof window === 'undefined' ? globalThis : window));

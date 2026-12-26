@@ -1835,6 +1835,116 @@
   `);
 
   // 値の候補の説明（ErrorAction など）
+
+  // ---------- Active Directory ----------
+  params(`
+    AuthType | サインインの方法を {v} にする
+    Get-ADUser,Set-ADUser,Remove-ADUser.Identity | 対象のユーザーを {v} にする（ログオン名など）
+    Get-ADGroup,Get-ADGroupMember,Add-ADGroupMember,Remove-ADGroupMember,Remove-ADGroup.Identity | 対象のグループを {v} にする
+    Get-ADComputer,Remove-ADComputer.Identity | 対象のパソコンを {v} にする
+    Get-ADDomain.Identity | 対象のドメインを {v} にする
+    Identity | 対象を {v} にする
+    ResultPageSize | サーバーから 1 度に受け取る数を {v} にする
+    ResultSetSize | 出す数を {v} までにする
+    SearchBase | 探し始める所を {v} にする（Active Directory の中の場所）
+    SearchScope | 探す深さを {v} にする（Base はその所だけ、OneLevel はすぐ下だけ、Subtree は下のすべて）
+    Get-ADUser,Get-ADGroup,Get-ADComputer,Get-ADOrganizationalUnit,Get-ADObject.Properties | ふだんは出ない項目 {v} も出す（* なら、すべて）
+    Get-ADUser,Get-ADGroup,Get-ADComputer,Get-ADOrganizationalUnit,Get-ADObject.Filter | {v} に合うものだけにする（* なら、すべて）
+    LDAPFilter | LDAP の書き方で書いた条件 {v} に合うものだけにする
+    HomePage | ホームページを {v} にする
+    New-ADUser,New-ADGroup.Instance | {v} と同じ設定で作る
+    Set-ADUser.Instance | 書き換えたユーザー {v} の中身を、そのまま反映する
+    SamAccountName | ログオン名を {v} にする
+    AccountExpirationDate | アカウントの期限を {v} にする
+    AccountNotDelegated | ほかのサーバーに、このユーザーの代わりをさせないかを {v} にする
+    AllowReversiblePasswordEncryption | パスワードを、もとに戻せる形で保存するかを {v} にする
+    AuthenticationPolicy | サインインの決まりを {v} にする
+    AuthenticationPolicySilo | サインインの決まりをまとめたものを {v} にする
+    CannotChangePassword | 本人がパスワードを変えられないようにするかを {v} にする
+    New-ADUser,Set-ADUser.Certificates | 証明書を {v} にする
+    ChangePasswordAtLogon | 次のサインインでパスワードを変えさせるかを {v} にする
+    City | 市区町村を {v} にする
+    New-ADUser,Set-ADUser.Company | 会社名を {v} にする
+    CompoundIdentitySupported | パソコンの情報も合わせた認証を使えるかを {v} にする
+    Country | 国を {v} にする（2 文字のコード）
+    Department | 部署を {v} にする
+    Division | 部門を {v} にする
+    EmailAddress | メールアドレスを {v} にする
+    EmployeeID | 社員 ID を {v} にする
+    EmployeeNumber | 社員番号を {v} にする
+    Fax | FAX 番号を {v} にする
+    GivenName | 名（ファーストネーム）を {v} にする
+    HomeDirectory | ホームフォルダーを {v} にする
+    HomeDrive | ホームフォルダーにつなぐドライブを {v} にする
+    HomePhone | 自宅の電話番号を {v} にする
+    Initials | イニシャルを {v} にする
+    KerberosEncryptionType | 認証（Kerberos）で使える暗号の種類を {v} にする
+    LogonWorkstations | サインインできるパソコンを {v} だけにする
+    Manager | 上司を {v} にする
+    MobilePhone | 携帯電話の番号を {v} にする
+    Office | 勤務先の場所を {v} にする
+    OfficePhone | 会社の電話番号を {v} にする
+    New-ADUser,Set-ADUser.Organization | 組織名を {v} にする
+    OtherAttributes | 専用の引数がない項目も、{v} のとおりに入れる
+    OtherName | ミドルネームなどを {v} にする
+    PasswordNotRequired | パスワードなしを許すかを {v} にする
+    POBox | 私書箱を {v} にする
+    PostalCode | 郵便番号を {v} にする
+    PrincipalsAllowedToDelegateToAccount | このアカウントに対して、ほかのユーザーの代わりができるものを {v} にする
+    ProfilePath | ユーザーの設定（プロファイル）の場所を {v} にする
+    New-ADUser,Set-ADUser.ScriptPath | サインインしたときに動かすスクリプトを {v} にする
+    ServicePrincipalNames | サービスを見分ける名前（SPN）を {v} にする
+    SmartcardLogonRequired | スマートカードでのサインインを必須にするかを {v} にする
+    New-ADUser,Set-ADUser.State | 都道府県を {v} にする
+    StreetAddress | 番地などの住所を {v} にする
+    Surname | 姓を {v} にする
+    New-ADUser,Set-ADUser.Title | 役職を {v} にする
+    New-ADUser,Set-ADUser.Description | 説明を {v} にする
+    New-ADUser,Set-ADUser.Enabled | アカウントを使えるようにするかを {v} にする
+    New-ADUser,Set-ADUser.PasswordNeverExpires | パスワードの期限をなくすかを {v} にする
+    New-ADUser.Name | 名前を {v} にする
+    New-ADGroup.Name | 名前を {v} にする
+    New-ADUser,New-ADGroup.Path | 作る場所を {v} にする（Active Directory の中の場所）
+    New-ADUser.Type | 作るものの種類を {v} にする
+    New-ADGroup.Description | 説明を {v} にする
+    TrustedForDelegation | ほかのユーザーの代わりに、ほかのサーバーへ入れるようにするかを {v} にする
+    UserPrincipalName | サインインに使う、メールアドレスのような名前（UPN）を {v} にする
+    Add-ADGroupMember.Members | {v} をグループに入れる
+    Remove-ADGroupMember.Members | {v} をグループから外す
+    DisablePermissiveModify | もう入っているものを入れたときなどに、エラーにする
+    AccountPassword | はじめのパスワードを {v} にする
+    Set-ADUser.Clear | 項目 {v} の中身を消す
+    Set-ADUser.Add | {v} の値を、項目に足す
+    Set-ADUser.Remove | {v} の値を、項目から取り除く
+    Set-ADUser.Replace | 項目の値を {v} に置き換える
+    ShowMemberTimeToLive | グループに入っている期限も出す
+    Get-ADGroupMember.Recursive | グループの中に入っているグループもたどって、ユーザーなどを出す
+    ResourceContextPartition | 調べるグループのある範囲を {v} にする
+    ResourceContextServer | 調べるグループのあるドメインを {v} にする
+    MemberTimeToLive | {v} が過ぎたら、グループから自動で外す
+    GroupCategory | グループの種類を {v} にする（Security は権限を付けられる、Distribution はメールの宛先だけ）
+    GroupScope | グループを使える範囲を {v} にする
+    ManagedBy | 管理する人を {v} にする
+    IncludeDeletedObjects | 消したものも出す
+    Move-ADObject.TargetPath | 移す先を {v} にする
+    TargetServer | 移す先のサーバーを {v} にする
+    Get-ADDomain.Current | {v} のドメインにする（LocalComputer はこのパソコン、LoggedOnUser は今のユーザー）
+    AccountDisabled | 使えないようにしてあるものを探す
+    LockedOut | ロックされたものを探す
+    AccountExpired | 期限の切れたものを探す
+    AccountExpiring | もうすぐ期限の切れるものを探す
+    AccountInactive | しばらくサインインしていないものを探す
+    PasswordExpired | パスワードの期限が切れたものを探す
+    Search-ADAccount.PasswordNeverExpires | パスワードに期限のないものを探す
+    ComputersOnly | パソコンだけを探す
+    UsersOnly | ユーザーだけを探す
+    Search-ADAccount.DateTime | {v} を境に探す
+    Search-ADAccount.TimeSpan | {v} の長さで探す（使っていない期間や、期限までの残り）
+    Set-ADAccountPassword.NewPassword | 新しいパスワードを {v} にする
+    OldPassword | 今のパスワードとして {v} を渡す
+    Set-ADAccountPassword.Reset | 今のパスワードなしで、新しいものに変える（管理者用）
+  `);
+
   root.CmdletDict.CHOICES = {
     ActionPreference: { SilentlyContinue: 'メッセージを出さずに続ける', Stop: 'そこで止める（try / catch で受け取れる）', Continue: 'メッセージを出して続ける（ふつうの動き）', Inquire: '続けるかを聞く', Ignore: 'なかったことにして続ける（記録にも残さない）', Suspend: 'いったん止める（ワークフローだけ）', Break: 'デバッガーで止める' },
     ExecutionPolicy: { RemoteSigned: 'インターネットから入手したものは、署名が要る', Unrestricted: 'すべて動かせる。入手したものは確かめる', Restricted: 'スクリプトを動かせない', AllSigned: 'すべてに署名が要る', Bypass: '何も確かめずに動かす', Undefined: '決めていない状態に戻す', Default: '既定に戻す' },

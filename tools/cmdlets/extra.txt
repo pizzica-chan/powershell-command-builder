@@ -1,0 +1,79 @@
+# PowerShell-Docs にも PSScriptAnalyzer の一覧にもないものを、公式の説明（Microsoft Learn）の「構文」の欄の形で書く。
+#   コマンドの行     Get-X [-Name] <型> [-Other <型>] [-Switch]   [-Name] は順番で書ける、[[-Name] <型>] は順番で書けて省ける、型の後の ~ はパイプで受け取れる
+#   = で始まる行     もうあるコマンドの引数の、どの組でも同じ順番（0 から）を足す。! は必ず要る、~ はパイプで受け取れる
+
+= Test-NetConnection ComputerName 0~
+= Get-BitLockerVolume MountPoint 0~
+= Find-Module Name 0
+= Find-Script Name 0
+= Get-InstalledModule Name 0
+= Update-Module Name 0
+= Update-Script Name 0
+= Get-PSRepository Name 0
+= Unregister-PSRepository Name 0!
+= Set-PSRepository Name 0!
+= Set-PSRepository SourceLocation 1
+= Find-Package Name 0
+= Get-Package Name 0
+= Get-PackageSource Name 0
+= Register-PackageSource Name 0
+= Register-PackageSource Location 1
+= Get-AppxPackage Name 0
+= Get-AppxPackage Publisher 1
+= Get-WindowsFeature Name 0
+= Uninstall-WindowsFeature Name 0!~
+= Import-Certificate FilePath 0!
+= Import-PfxCertificate FilePath 0!
+= Import-PfxCertificate CertStoreLocation 1
+= Resolve-DnsName Name 0!~
+= Resolve-DnsName Type 1
+= Enable-BitLocker MountPoint 0!~
+= Disable-BitLocker MountPoint 0!~
+#   @ で始まる行     続くコマンドのモジュール。? で始まる行は、型と、その値の候補
+
+@ ActiveDirectory
+? ADAuthType Negotiate Basic
+? ADSearchScope Base OneLevel Subtree
+? ADGroupScope DomainLocal Global Universal
+? ADGroupCategory Distribution Security
+? ADCurrentDomainType LocalComputer LoggedOnUser
+Get-ADUser -Filter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADUser [-Identity] <ADUser~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Properties <String[]>] [-Server <String>]
+Get-ADUser -LDAPFilter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADGroup -Filter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ShowMemberTimeToLive] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADGroup [-Identity] <ADGroup~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Properties <String[]>] [-ShowMemberTimeToLive] [-Server <String>]
+Get-ADGroup -LDAPFilter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ShowMemberTimeToLive] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADComputer -Filter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADComputer [-Identity] <ADComputer~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Properties <String[]>] [-Server <String>]
+Get-ADComputer -LDAPFilter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADOrganizationalUnit -Filter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADOrganizationalUnit [-Identity] <ADOrganizationalUnit~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Properties <String[]>] [-Server <String>]
+Get-ADOrganizationalUnit -LDAPFilter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADObject -Filter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-IncludeDeletedObjects] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADObject [-Identity] <ADObject~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Properties <String[]>] [-IncludeDeletedObjects] [-Server <String>]
+Get-ADObject -LDAPFilter <String> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Properties <String[]>] [-IncludeDeletedObjects] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>]
+Get-ADGroupMember [-Identity] <ADGroup~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-Recursive] [-Server <String>]
+Get-ADPrincipalGroupMembership [-Identity] <ADPrincipal~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Partition <String>] [-ResourceContextPartition <String>] [-ResourceContextServer <String>] [-Server <String>]
+Get-ADDomain [-Current <ADCurrentDomainType>] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Server <String>]
+Get-ADDomain [-Identity] <ADDomain~> [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Server <String>]
+Set-ADUser [-Identity] <ADUser~> [-WhatIf] [-AccountExpirationDate <DateTime>] [-AccountNotDelegated <Boolean>] [-Add <Hashtable>] [-AllowReversiblePasswordEncryption <Boolean>] [-AuthenticationPolicy <ADAuthenticationPolicy>] [-AuthenticationPolicySilo <ADAuthenticationPolicySilo>] [-AuthType <ADAuthType>] [-CannotChangePassword <Boolean>] [-Certificates <Hashtable>] [-ChangePasswordAtLogon <Boolean>] [-City <String>] [-Clear <String[]>] [-Company <String>] [-CompoundIdentitySupported <Boolean>] [-Country <String>] [-Credential <PSCredential>] [-Department <String>] [-Description <String>] [-DisplayName <String>] [-Division <String>] [-EmailAddress <String>] [-EmployeeID <String>] [-EmployeeNumber <String>] [-Enabled <Boolean>] [-Fax <String>] [-GivenName <String>] [-HomeDirectory <String>] [-HomeDrive <String>] [-HomePage <String>] [-HomePhone <String>] [-Initials <String>] [-KerberosEncryptionType <ADKerberosEncryptionType>] [-LogonWorkstations <String>] [-Manager <ADUser>] [-MobilePhone <String>] [-Office <String>] [-OfficePhone <String>] [-Organization <String>] [-OtherName <String>] [-Partition <String>] [-PassThru] [-PasswordNeverExpires <Boolean>] [-PasswordNotRequired <Boolean>] [-POBox <String>] [-PostalCode <String>] [-PrincipalsAllowedToDelegateToAccount <ADPrincipal[]>] [-ProfilePath <String>] [-Remove <Hashtable>] [-Replace <Hashtable>] [-SamAccountName <String>] [-ScriptPath <String>] [-Server <String>] [-ServicePrincipalNames <Hashtable>] [-SmartcardLogonRequired <Boolean>] [-State <String>] [-StreetAddress <String>] [-Surname <String>] [-Title <String>] [-TrustedForDelegation <Boolean>] [-UserPrincipalName <String>]
+Set-ADUser -Instance <ADUser~> [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-PassThru] [-SamAccountName <String>] [-Server <String>]
+New-ADUser [-AccountExpirationDate <DateTime>] [-AccountNotDelegated <Boolean>] [-AccountPassword <SecureString>] [-AllowReversiblePasswordEncryption <Boolean>] [-AuthenticationPolicy <ADAuthenticationPolicy>] [-AuthenticationPolicySilo <ADAuthenticationPolicySilo>] [-AuthType <ADAuthType>] [-CannotChangePassword <Boolean>] [-Certificates <X509Certificate[]>] [-ChangePasswordAtLogon <Boolean>] [-City <String>] [-Company <String>] [-CompoundIdentitySupported <Boolean>] [-Country <String>] [-Credential <PSCredential>] [-Department <String>] [-Description <String>] [-DisplayName <String>] [-Division <String>] [-EmailAddress <String>] [-EmployeeID <String>] [-EmployeeNumber <String>] [-Enabled <Boolean>] [-Fax <String>] [-GivenName <String>] [-HomeDirectory <String>] [-HomeDrive <String>] [-HomePage <String>] [-HomePhone <String>] [-Initials <String>] [-Instance <ADUser>] [-KerberosEncryptionType <ADKerberosEncryptionType>] [-LogonWorkstations <String>] [-Manager <ADUser>] [-MobilePhone <String>] [-Name] <String> [-Office <String>] [-OfficePhone <String>] [-Organization <String>] [-OtherAttributes <Hashtable>] [-OtherName <String>] [-PassThru] [-PasswordNeverExpires <Boolean>] [-PasswordNotRequired <Boolean>] [-Path <String>] [-POBox <String>] [-PostalCode <String>] [-PrincipalsAllowedToDelegateToAccount <ADPrincipal[]>] [-ProfilePath <String>] [-SamAccountName <String>] [-ScriptPath <String>] [-Server <String>] [-ServicePrincipalNames <String[]>] [-SmartcardLogonRequired <Boolean>] [-State <String>] [-StreetAddress <String>] [-Surname <String>] [-Title <String>] [-TrustedForDelegation <Boolean>] [-Type <String>] [-UserPrincipalName <String>] [-WhatIf]
+Remove-ADUser [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADUser~> [-Partition <String>] [-Server <String>]
+Remove-ADGroup [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADGroup~> [-Partition <String>] [-Server <String>]
+Remove-ADComputer [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADComputer~> [-Partition <String>] [-Server <String>]
+Unlock-ADAccount [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADAccount~> [-Partition <String>] [-PassThru] [-Server <String>]
+Enable-ADAccount [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADAccount~> [-Partition <String>] [-PassThru] [-Server <String>]
+Disable-ADAccount [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADAccount~> [-Partition <String>] [-PassThru] [-Server <String>]
+Set-ADAccountPassword [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADAccount~> [-NewPassword <SecureString>] [-OldPassword <SecureString>] [-Partition <String>] [-PassThru] [-Reset] [-Server <String>]
+New-ADGroup [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Description <String>] [-DisplayName <String>] [-GroupCategory <ADGroupCategory>] [-Name] <String> [-GroupScope] <ADGroupScope> [-HomePage <String>] [-Instance <ADGroup>] [-ManagedBy <ADPrincipal>] [-OtherAttributes <Hashtable>] [-PassThru] [-Path <String>] [-SamAccountName <String>] [-Server <String>]
+Add-ADGroupMember [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADGroup~> [-Members] <ADPrincipal[]> [-MemberTimeToLive <TimeSpan>] [-Partition <String>] [-PassThru] [-Server <String>] [-DisablePermissiveModify]
+Remove-ADGroupMember [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADGroup~> [-Members] <ADPrincipal[]> [-Partition <String>] [-PassThru] [-Server <String>] [-DisablePermissiveModify]
+Move-ADObject [-WhatIf] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-Identity] <ADObject~> [-TargetPath] <String> [-Partition <String>] [-PassThru] [-Server <String>] [-TargetServer <String>]
+Search-ADAccount -AccountDisabled [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -AccountExpired [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -AccountExpiring [-DateTime <DateTime>] [-TimeSpan <TimeSpan>] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -AccountInactive [-DateTime <DateTime>] [-TimeSpan <TimeSpan>] [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -LockedOut [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -PasswordExpired [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
+Search-ADAccount -PasswordNeverExpires [-AuthType <ADAuthType>] [-Credential <PSCredential>] [-ComputersOnly] [-ResultPageSize <Int32>] [-ResultSetSize <Int32>] [-SearchBase <String>] [-SearchScope <ADSearchScope>] [-Server <String>] [-UsersOnly]
