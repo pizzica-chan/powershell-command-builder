@@ -36,6 +36,12 @@
     > ^print\\b | r | 通信の経路の一覧を出す
     > \\b(?:add|delete|change)\\b | c | 通信の経路を変える
     netsh | m | ネットワークの設定を調べるか、変える
+    > advfirewall\\s+set\\s+\\S+\\s+state\\s+off | c | Windows のファイアウォールを止める
+    > advfirewall\\s+set\\s+\\S+\\s+state\\s+on | c | Windows のファイアウォールを使うようにする
+    > advfirewall\\s+firewall\\s+add | c | ファイアウォールに規則を足す
+    > advfirewall\\s+firewall\\s+delete | c | ファイアウォールの規則を消す
+    > wlan\\s+show\\s+profiles? | r | 保存してある Wi-Fi の接続先を出す
+    > winsock\\s+reset | c | 通信の土台の設定（Winsock）を初めの状態に戻す
     > \\bshow\\b | r | ネットワークの設定を出す
     > \\b(?:set|add|delete|reset|connect|disconnect)\\b | c | ネットワークの設定を変える
     sudo | m | 続くコマンドを、管理者として動かす（Windows 11 24H2 以降で、設定で有効にしたときだけ使える）
@@ -382,6 +388,29 @@
     iisreset | c | Web サーバー（IIS）を再起動する
     rundll32 | m | DLL の中の機能を動かす
     wmic | m | Windows の管理情報を調べるか、変える（非推奨の古いツール）
+    Describe | r | テストのまとまりを書く（Pester）
+    > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | テストのまとまり {1} を書く（Pester）
+    Context | r | テストの中の、条件ごとのまとまりを書く（Pester）
+    > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | 条件ごとのまとまり {1} を書く（Pester）
+    It | r | テストを 1 つ書く（Pester）
+    > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | テスト {1} を書く（Pester）
+    Should | r | 受け取った値が、書いた条件に合うかを確かめる（Pester）
+    > ^-Not\\s+-(?:Be|BeExactly)\\s+(.+)$ | r | 受け取った値が {1} と違うかを確かめる（Pester）
+    > ^-(?:Be|BeExactly)\\s+(.+)$ | r | 受け取った値が {1} と同じかを確かめる（Pester）
+    > ^-BeTrue$ | r | 受け取った値が True かを確かめる（Pester）
+    > ^-BeFalse$ | r | 受け取った値が False かを確かめる（Pester）
+    > ^-Not\\s+-BeNullOrEmpty$ | r | 受け取った値が空ではないかを確かめる（Pester）
+    > ^-BeNullOrEmpty$ | r | 受け取った値が空かを確かめる（Pester）
+    > ^-(?:Match|MatchExactly)\\s+(.+)$ | r | 受け取った値が正規表現 {1} に合うかを確かめる（Pester）
+    > ^-Not\\s+-Throw | r | 渡した { } を動かして、エラーが起きないかを確かめる（Pester）
+    > ^-Throw | r | 渡した { } を動かして、エラーが起きるかを確かめる（Pester）
+    > ^-Exist$ | r | 受け取った場所にファイルなどがあるかを確かめる（Pester）
+    BeforeAll | r | テストのまとまりのはじめに、1 度だけすることを書く（Pester）
+    AfterAll | r | テストのまとまりの終わりに、1 度だけすることを書く（Pester）
+    BeforeEach | r | テスト 1 つごとに、はじめにすることを書く（Pester）
+    AfterEach | r | テスト 1 つごとに、終わりにすることを書く（Pester）
+    Mock | r | テストのあいだだけ、コマンドの代わりに { } の中を動かす（Pester）
+    > ^(?:-CommandName\\s+)?([\\w-]+) | r | テストのあいだだけ、コマンド {1} の代わりに { } の中を動かす（Pester）
     vim | m | vim で開いて書き換える
     nvim | m | Neovim で開いて書き換える
     msg | c | 使っている人の画面にメッセージを出す

@@ -146,6 +146,12 @@ for (const l of fs.readFileSync(path.join(__dirname, 'extra.txt'), 'utf8').split
   const [mark, ...rest] = l.split(' ');
   if (mark === '@') { mod = rest[0]; continue; }
   if (mark === '?') { choices[rest[0]] = rest.slice(1); continue; }
+  if (mark === '%') {
+    const q = (all.get(rest[0]) || { params: {} }).params[rest[1]];
+    if (!q) continue; // その版にない引数
+    q.values = rest.slice(2);
+    continue;
+  }
   if (mark === '=') {
     const [, pos, must, pipe] = /^(\d+)(!?)(~?)$/.exec(rest[2]);
     const q = (all.get(rest[0]) || { params: {} }).params[rest[1]];

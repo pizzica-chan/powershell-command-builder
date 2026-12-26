@@ -104,7 +104,7 @@
       return `${code(t)} の${p}（\u0001${name}\u0002）`;
     }
 
-    const list = (items, f = noun) => (items.length <= 4 ? items.map(f).join('、') : `${items.slice(0, 3).map(f).join('、')} など ${items.length} 個`);
+    const list = (items, f = noun) => (f === noun && items.length > 2 && items.every((i) => bare(i).type === 'hash') ? `名前と値の組 ${items.length} 個` : items.length <= 4 ? items.map(f).join('、') : `${items.slice(0, 3).map(f).join('、')} など ${items.length} 個`);
 
     // (Get-Date) や [datetime]::Now
     function isNow(x) {
@@ -150,6 +150,8 @@
         return `${t} の、後ろから ${-n} 番目`;
       }
       if (k !== null) return `${t} の ${code(x.index)} の値`;
+      const ends = x.index.type === 'binary' && x.index.op === '..' ? [x.index.left, x.index.right].map((e) => a.textOf(e).trim()) : [];
+      if (ends.length && ends.every((e) => /^-\d+$/.test(e))) return `${t} の、後ろから ${ends[0].slice(1)} 番目から ${ends[1].slice(1)} 番目まで`;
       if (x.index.type === 'binary' && x.index.op === '..') return `${t} の ${code(x.index)} 番目（0 から数える）`;
       return `${t} の ${code(x.index)} の所`;
     }
@@ -238,7 +240,9 @@
         switch (op) {
           case 'replace': {
             const p = y.right.type === 'array' ? y.right.items : [y.right];
-            return `${l} の、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
+            const first = bare(y.left);
+            const chained = first.type === 'binary' && base(first.op) === 'replace' && verb(first).replace(/(置き換え|取り除い?)[くる](（[^（）]*）)?$/, (_, w, n) => `${w === '取り除' ? '取り除い' : w}て${n || ''}`);
+            return `${chained ? `${chained}、さらに` : `${l} の`}、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
           }
           case 'split': return `${l} を、正規表現 ${noun(y.right.type === 'array' ? y.right.items[0] : y.right)} に合う所で分ける${y.right.type === 'array' && y.right.items[1] && a.textOf(y.right.items[1]) !== '0' ? `（多くても ${noun(y.right.items[1])} 個まで）` : ''}${cs}`;
           case 'join': return `${l} を ${r} でつないで、1 つの文字列にする`;
@@ -293,6 +297,11 @@
           }
           if (c && c.name === 'Get-Command' && c.bind && c.bind.get('Name')) return `コマンド ${noun(c.bind.get('Name').value)} が${no ? '見つからない' : '見つかる'}`;
         }
+        const last = p && p.type === 'pipeline' && p.elems[p.elems.length - 1];
+        const lc = last && last.type === 'command' && a.byNode.get(last);
+        // True か False を返すコマンド。ほかは、結果があるかどうかで決まる
+        const asks = !lc || /^(?:Test|Confirm|Compare)-/i.test(lc.name) || (lc.bind && ['Quiet', 'Contains', 'Match'].some((n) => lc.bind.get(n))) || lc.name === 'Read-Host';
+        if (!asks) return `${code(x)} の結果が${no ? '空か False の' : '空でも False でもない'}`;
         return `${code(x)} の結果が ${no ? 'False' : 'True'} になる`;
       }
       if (x.type === 'paren') { const y = only(x.inner); return cond(y || x.inner, no); }
@@ -322,6 +331,9 @@
         const b = BOOL[String(x.name.value).toLowerCase()];
         if (b) return isIt(x.target) ? b[k] : `${noun(x.target)} が${b[k]}`;
         if (/^(?:count|length)$/i.test(x.name.value)) return `${noun(x)} が 0 ${no ? 'の' : 'ではない'}`;
+        // True か False ではない項目は、空かどうかで決まる
+        const p = propText(x.name.value, a.kinds.get(x) || '');
+        if (p && !/か$/.test(p)) return `${noun(x)} が空${no ? 'の' : 'ではない'}`;
       }
       if (x.type === 'var') {
         const low = x.name.toLowerCase();
@@ -332,6 +344,7 @@
       }
       if (x.type === 'call' && x.name.type === 'string') {
         const n = x.name.value.toLowerCase();
+        if (n === 'isinrole' && /administrator/i.test(a.textOf(x.args[0]))) return `管理者として動いて${no ? 'いない' : 'いる'}`;
         if (/^should(?:process|continue)$/.test(n)) return n === 'shouldprocess' ? `実行してよい（${q('-WhatIf')} が付いて${no ? 'いるか、確かめて断られた' : 'いなくて、確かめたときも「はい」だった'}）`.replace('してよい', no ? 'しない' : 'してよい') : `確かめて、${no ? '断られた' : '「はい」だった'}`;
         const t = noun(x.target);
         if (!x.static && /^(?:trim|trimstart|trimend|toupper|tolower|tostring|substring)$/.test(n)) return `${noun(x)} が空${no ? 'の' : 'ではない'}`;
@@ -403,19 +416,23 @@
       if (p.kind === 'h' && /^Filter/.test(p.name)) {
         const h = bare(v);
         if (h.type !== 'hash' || !h.pairs.length) return `${noun(v)} に合う`;
-        const one = (x) => `${code(x.key)} が ${noun(x.value)}`;
+        const one = (x) => { const y = bare(only(x.value) || x.value) || {}; return `${code(x.key)} が ${y.type === 'array' && y.items.length <= 4 ? y.items.map(noun).join(' か ') : x.value ? noun(x.value) : '（まだ書いていない値）'}`; };
         return h.pairs.length <= 4 ? `${h.pairs.map(one).join('、')} の` : `${h.pairs.slice(0, 3).map(one).join('、')} など、${h.pairs.length} 個の条件に合う`;
       }
       if (PROPS.test(p.name)) {
         const items = bare(v).type === 'array' ? bare(v).items : [v];
-        const f = (i) => {
+        // Sort-Object で、順を書いた項目があれば、ほかの項目の順も書く
+        const mixed = c.name === 'Sort-Object' && items.some((i) => i.type === 'hash' && calc(i).order);
+        const order = c.bind && c.bind.get('Descending') ? '大きい' : '小さい';
+        const f = (i) => (mixed && !(i.type === 'hash' && calc(i).order) ? `${one(i)} の${order}順` : one(i));
+        const one = (i) => {
           const t = literal(i);
           if (i.type === 'hash') {
             const h = calc(i);
             const y = h.expr && (h.expr.type === 'scriptblock' ? only(h.expr.body) : literal(h.expr) === null && h.expr);
             const what = h.name ? `計算して作る項目 \u0001${h.name}\u0002` : h.expr && literal(h.expr) !== null ? propName(literal(h.expr), c.getKind) : y ? noun(y) : '計算した値';
             // Sort-Object では、項目ごとに順を変えられる
-            return `${what}${c.name === 'Sort-Object' && h.order ? `（これは${h.order}順）` : ''}`;
+            return `${what}${c.name === 'Sort-Object' && h.order ? ` の${h.order}順` : ''}`;
           }
           if (i.type === 'scriptblock') { const y = only(i.body); return y ? noun(y) : '計算した値'; }
           return t !== null && !/[*?]/.test(t) ? propName(t, c.getKind) : t === '*' ? 'すべての項目' : noun(i);
@@ -423,6 +440,10 @@
         return list(items, f);
       }
       if (b.hidden) return codeOf(v.value);
+      // 残りの値をすべて受け取る引数（Write-Host a b）に、空白で区切って並べた値
+      const more = p.kind === 'b' ? [] : c.bind.bound.filter((x) => x.param === p && x !== b);
+      if (more.length && c.bind.bound.find((x) => x.param === p) === b) return list([v, ...more.map((x) => x.value)], noun);
+      if (/^(?:Path|LiteralPath|FilePath)$/.test(p.name) && /^\.{1,2}[\\/]?$/.test(literal(v) || '')) return /^\.\./.test(literal(v)) ? '1 つ上のフォルダー' : '今いるフォルダー';
       if (v.type === 'param' || bare(v).type === 'member') return isNow(v) ? noun(v) : code(v);
       return noun(v);
     }

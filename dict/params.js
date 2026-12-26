@@ -1948,6 +1948,7 @@
   root.CmdletDict.CHOICES = {
     ActionPreference: { SilentlyContinue: 'メッセージを出さずに続ける', Stop: 'そこで止める（try / catch で受け取れる）', Continue: 'メッセージを出して続ける（ふつうの動き）', Inquire: '続けるかを聞く', Ignore: 'なかったことにして続ける（記録にも残さない）', Suspend: 'いったん止める（ワークフローだけ）', Break: 'デバッガーで止める' },
     ExecutionPolicy: { RemoteSigned: 'インターネットから入手したものは、署名が要る', Unrestricted: 'すべて動かせる。入手したものは確かめる', Restricted: 'スクリプトを動かせない', AllSigned: 'すべてに署名が要る', Bypass: '何も確かめずに動かす', Undefined: '決めていない状態に戻す', Default: '既定に戻す' },
+    e: { UTF8: 'UTF-8（Windows PowerShell 5.1 では、印（BOM）が付く）', utf8BOM: 'UTF-8 で、印（BOM）を付ける。Excel で開く CSV に向く（PowerShell 7 だけ）', utf8NoBOM: 'UTF-8 で、印（BOM）を付けない（PowerShell 7 だけ）', Default: 'Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8', ansi: 'Windows の昔からの文字コード（日本語では Shift_JIS。PowerShell 7.4 から）', ASCII: '半角の英数字と記号だけ（日本語は ? になる）', Unicode: 'UTF-16', BigEndianUnicode: 'UTF-16（ビッグエンディアン）', UTF32: 'UTF-32', BigEndianUTF32: 'UTF-32（ビッグエンディアン）', OEM: 'コマンドプロンプトの文字コード（日本語では Shift_JIS）', UTF7: 'UTF-7（古い形）', Byte: 'バイトのまま（Windows PowerShell 5.1 だけ）' },
     ItemType: { Directory: 'フォルダー', File: 'ファイル', SymbolicLink: 'シンボリックリンク', Junction: 'ジャンクション（フォルダーへのリンク）', HardLink: 'ハードリンク' },
     PathType: { Leaf: 'ファイル', Container: 'フォルダー', Any: 'どちらでも' },
     StartupType: { Automatic: '自動で始まる', AutomaticDelayedStart: '自動で始まる（少し遅れて）', Manual: '必要なときに始まる', Disabled: '始められない' },

@@ -382,6 +382,11 @@
     environment::setenvironmentvariable | c | 環境変数 {1} を {2} にする[3:（範囲は {3}）]
     environment::getfolderpath | r | 特別なフォルダー {1} の場所を調べる
     environment::newline | r | 改行
+    runtime.interopservices.marshal::securestringtobstr | s | 暗号化した文字列 {1} を、読める形でメモリに置く
+    runtime.interopservices.marshal::ptrtostringauto | r | メモリに置いた文字列 {1} を取り出す
+    runtime.interopservices.marshal::ptrtostringbstr | r | メモリに置いた文字列 {1} を取り出す
+    runtime.interopservices.marshal::zerofreebstr | s | メモリに置いた文字列 {1} を消す
+    runtime.interopservices.marshal::releasecomobject | s | {1} を使い終わったことにする
     environment::machinename | r | パソコンの名前
     environment::username | r | ユーザーの名前
     environment::osversion | r | OS の版
@@ -467,6 +472,7 @@
     uri::escapedatastring | r | {1} を、URL で使える文字にする
     uri::unescapedatastring | r | URL の文字 {1} を、もとの文字に戻す
     gc::collect | r | 使われていないメモリを解放する
+    gc::waitforpendingfinalizers | r | 使われていないものの後片付けが終わるのを待つ
     activator::createinstance | r | {1} を新しく作る
     diagnostics.stopwatch::startnew | r | 時間の計測を始める
     diagnostics.process::getcurrentprocess | r | 今のプロセスの情報を取り出す
@@ -555,13 +561,23 @@
     Stop | s | {0} を止める
     Start | m | {0} を始める
     Restart | s | {0} を始め直す
+    Uninstall | c | {0} をパソコンから消す（アンインストール）
+    CreateShortcut | r | ショートカット {1} を用意する
+    CreateCommand | r | {0} に送る命令を用意する
+    WaitForStatus | r | {0} が {1} になるまで待つ[2:（長くても {2}）]
+    AddAccessRule | s | {0} に、アクセス権の決まり {1} を足す
+    SetAccessRule | s | {0} のアクセス権の決まりを {1} に変える
+    RemoveAccessRule | s | {0} から、アクセス権の決まり {1} を外す
+    SetAccessRuleProtection | s | {0} が、親のフォルダーのアクセス権を受け継ぐかを変える
     WaitForExit | r | {0} が終わるのを待つ
+    CloseMainWindow | c | {0} の画面を閉じるように伝える
     Kill | c | {0} を止める
     Delete | c | {0} を消す
     MoveTo | c | {0} を {1} に移す
     CopyTo | c | {0} を {1} にコピーする
     Save | c | {0} を[1: {1} に]保存する
     Refresh | r | {0} の情報を新しくする
+    ShowDialog | r | {0} の画面を出して、閉じられるまで待つ
     ReadLine | r | {0} から 1 行読む
     ReadToEnd | r | {0} を最後まで読む
     Append | s | {0} の終わりに {1} を足す

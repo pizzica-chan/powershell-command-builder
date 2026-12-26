@@ -156,15 +156,15 @@
           } else if (low === 'foreach-object' && c.bind.get('MemberName') && c.bind.get('MemberName').value) {
             const name = literal(c.bind.get('MemberName').value);
             const m = name !== null && Net.METHODS.get(name.toLowerCase());
-            t = name === null ? render(c.info.say, c) : (m || /^(?:Get|To|Set|Add|Remove|Close|Dispose|Kill|Delete)[A-Z]/.test(name)) && !P.propText(name, c.getKind) ? `受け取ったもの 1 つずつに、${q(name)} をする` : `受け取ったもの 1 つずつから、${P.propName(name, c.getKind)} を取り出す`;
+            t = name === null ? render(c.info.say, c) : (m || /^(?:Get|To|Set|Add|Remove|Close|Dispose|Kill|Delete)[A-Z]/.test(name)) && !P.propText(name, c.getKind) ? (m && /^\{0\} を/.test(m[1]) && !/\{[1-9]/.test(m[1]) ? m[1].replace(/^\{0\} を ?/, '受け取ったものを、1 つずつ') : `受け取ったもの 1 つずつに、${q(name)} をする`) : `受け取ったもの 1 つずつから、${P.propName(name, c.getKind)} を取り出す`;
           } else t = render(c.info.say, c);
-          t = t.replace(/(?:を|から)、すべての項目(?:だけ)?を?/, 'の、すべての項目を');
+          t = t.replace(/から、すべての項目、(.+)だけを取り出す/, 'の、すべての項目と、$1を取り出す').replace(/(?:を|から)、すべての項目(?:だけ)?を?/, 'の、すべての項目を');
           // 日時で並べるときは、大きい小さいではなく、新しい古いと書く
-          if (low === 'sort-object') t = t.replace(/(、[^、]*日時[^、]*の)(大きい|小さい)順/, (_, head, w) => `${head}${w === '大きい' ? '新しい' : '古い'}順`);
+          if (low === 'sort-object') t = t.replace(/の(大きい|小さい)順の(?:大きい|小さい)順/, 'の$1順').replace(/(、[^、]*日時[^、]*の)(大きい|小さい)順/, (_, head, w) => `${head}${w === '大きい' ? '新しい' : '古い'}順`);
           // *.txt のように名前の形を書いたときは、「の中にある」ではない
           if (low === 'get-childitem') {
             const b = c.bind.get('Path') || c.bind.get('LiteralPath');
-            const v = b && literal(b.value);
+            const v = b && a.text(b.value);
             const d = v && /^(\w+):[\\/]?$/.exec(v);
             const D = { env: '環境変数', variable: '変数', alias: '別名', function: '関数' };
             if (d && D[d[1].toLowerCase()]) t = `${D[d[1].toLowerCase()]}の一覧を出す`;
@@ -176,10 +176,21 @@
           // Env:PATH などは、ファイルではなく変数など
           if (low === 'get-item') {
             const b = c.bind.get('Path') || c.bind.get('LiteralPath');
-            const m = /^(env|variable|alias|function):[\\/]?(.+)$/i.exec((b && literal(b.value)) || '');
+            const m = /^(env|variable|alias|function):[\\/]?(.+)$/i.exec((b && a.text(b.value)) || '');
             if (m) t = `${{ env: '環境変数', variable: '変数', alias: '別名', function: '関数' }[m[1].toLowerCase()]} ${q(m[2])} を取り出す`;
           }
+          if (low === 'new-item' || low === 'remove-item') {
+            const b = c.bind.get('Path') || c.bind.get('LiteralPath');
+            if (/^(?:HK\w+:|Registry::)/i.test((b && a.text(b.value)) || '')) t = low === 'new-item' ? `レジストリのキー ${t.replace('途中のフォルダーも作る。同じ名前のファイルは、作り直す', '途中のキーも作る。もうあれば、中の値を消して作り直す')}` : `レジストリのキー ${t.replace('中のものも', '中のキーも').replace(/。?隠しファイルと読み取り専用のファイルも/, '').replace('（）', '')}`;
+          }
           t = t.replace('、個数を求める', 'と、個数を求める').replace(/(?=（Windows PowerShell 5\.1 だけ[^（）]*）$)|$/, () => extras(c));
+          if (low === 'start-process') {
+            const f = c.bind.get('FilePath') && a.text(c.bind.get('FilePath').value);
+            if (f && !c.bind.get('ArgumentList') && !c.bind.get('Verb')) {
+              if (/^https?:/i.test(f)) t = t.replace('を別に動かす', 'をブラウザで開く');
+              else if (/\.(?:txt|csv|log|html?|pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|zip|xml|json|md)$|[\\/]$|^\.{1,2}$/i.test(f)) t = t.replace('を別に動かす', 'を、決まっているアプリで開く');
+            }
+          }
           // 名前を { } で決めるとき
           if (low === 'rename-item' && c.bind.get('NewName') && c.bind.get('NewName').value && c.bind.get('NewName').value.type === 'scriptblock') t = t.replace(/ を \u0001[^\u0002]*\u0002 に変える/, ' を、次のように決めたものに変える').replace(/名前を \u0001[^\u0002]*\u0002 に変える/, '名前を、次のように決めたものに変える');
           const w = c.bind.get('WhatIf');
@@ -236,6 +247,8 @@
       // 文字列で渡したコマンドは、別に読んだもの。入力欄の範囲は、その文字列の全体にする
       const place = (x) => ({ ...x, start: other.at.start, end: other.at.end, cmd: undefined, own: undefined, kids: x.kids.map(place) });
       if (other && other.inner) s.kids.push(...other.inner.steps.map(place));
+      // 辞書にないコマンドや関数に { } を渡しているときも、中身を出す
+      if (c.kind !== 'cmdlet' && !other) for (const y of e.args) { const v = y.type === 'param' ? y.value : y; if (v && v.type === 'scriptblock') s.kids.push(...stepsOf(blockBody(v.body))); }
       if (c.kind === 'cmdlet') {
         const low = c.name.toLowerCase();
         const NAMES = { Begin: 'はじめに 1 度だけ', End: '最後に 1 度だけ' };
@@ -322,7 +335,7 @@
     };
     function assignStep(x) {
       const [name, type] = leftName(x.left);
-      const as = type ? `（${type}として）` : '';
+      const as = type ? `（${type}${/[A-Za-z0-9]$/.test(type) ? ' ' : ''}として）` : '';
       if (!x.right) return [step(x, `${name} に値を入れる${as}`)];
       if (x.right.type === 'assign') { const kids = assignStep(x.right); return [...kids, step(x, `同じ値を${name} に入れる${as}`)]; }
       const y = x.right.type === 'pipeline' ? only(x.right) : null;
@@ -359,6 +372,8 @@
         return [step(x, tidy(put(noun(y))), { kids })];
       }
       const list = pipeline(x.right);
+      // 値を用意するだけのコマンドなら、1 行にまとめる
+      if (x.op === '=' && list.length === 1 && !list[0].kids.length && list[0].cmd && /^(?:New-Object|New-Guid|New-TimeSpan|Join-Path|Split-Path|Resolve-Path|Convert-Path|Get-Date|Get-Location|Get-Random|Read-Host|ConvertTo-SecureString)$/.test(list[0].cmd.name)) return [{ ...list[0], text: tidy(`${te(list[0].text)}、${name} に入れる${as}`), start: x.start, end: x.end }];
       const what = x.op === '=' ? `結果を${name} に入れる${as}` : `結果を${name} に足す`;
       // コマンド 1 つなら、1 行にまとめる
       return [...list, step({ start: x.start, end: x.opEnd }, what, { kind: 'keep' })];
@@ -398,7 +413,7 @@
         }
         case 'foreach': {
           const cmds = inner(x.list);
-          const what = cmds.length ? 'その結果' : noun(only(x.list) || x.list);
+          const what = cmds.length ? 'その結果' : noun(only(x.list) || x.list) || '…';
           const loop = step(x, tidy(`${what}を 1 つずつ ${code(x.name)} に入れて、次のことを繰り返す`), { kind: 'loop', kids: body(x.body) });
           if (!cmds.length) loop.text = tidy(`${what} を 1 つずつ ${code(x.name)} に入れて、次のことを繰り返す`);
           return [...cmds.map((s) => ({ ...s, link: '' })), loop];
@@ -749,15 +764,20 @@
         else say2(`${q(c.name)} というコマンドは見つかりません${ascii ? '。自分で入れたプログラムなら動きますが、説明は出せません' : ''}`, c.nameNode, { incomplete: ascii, missing: true });
       }
       if (c.kind !== 'cmdlet') continue;
+      const cmd = cmdHint(c);
+      if (cmd) { say2(`${q(cmd[0])} は ${cmd[3] || 'cmd'} の書き方です。PowerShell で${cmd[1]}`, cmd[2], { fix: 'cmd' }); continue; }
       for (const u of c.bind.unknown) {
         const last = u.node.end === src.length;
         const name = u.node.name;
         if (name === '?') continue;
-        if (u.reason === 'name') {
+        // 取得先（プロバイダー）によって、引数が増える
+        if (c.spec.module === 'PackageManagement') continue;
+        const unix = u.reason !== 'extra' && (c.alias || c.builtIn) && unixHint(c, name);
+        if (unix) say2(`${q(`${c.word} -${name}`)} は Linux の書き方です。PowerShell では ${q(unix)} です`, u.node, { incomplete: last && u.reason === 'many' });
+        else if (u.reason === 'name') {
           const near = u.near.length ? `。${u.near.map((n) => q(`-${n}`)).join(' か ')} ではありませんか` : '';
           if (c.spec.params.length === c.spec.params.filter((p) => p.common).length && !c.info) continue;
-          const hint = c.alias && unixHint(c, name);
-          say2(`${q(c.name)} に ${q(`-${name}`)} という引数はありません${hint || near}`, u.node, { incomplete: last, near: u.near });
+          say2(`${q(c.name)} に ${q(`-${name}`)} という引数はありません${near}`, u.node, { incomplete: last, near: u.near });
         } else if (u.reason === 'many') say2(`${q(`-${name}`)} だけでは、どの引数か決まりません（${u.near.slice(0, 5).map((n) => q(`-${n}`)).join('、')}${u.near.length > 5 ? ' など' : ''}）`, u.node, { incomplete: last });
         else if (u.reason === 'twice') say2(`${q(`-${u.near[0]}`)} を 2 回書いています`, u.node);
         else if (u.reason === 'value') say2(`${q(`-${u.near[0]}`)} のあとに、値が要ります`, u.node, { incomplete: last || /^\s*$/.test(src.slice(u.node.end)) });
@@ -768,22 +788,54 @@
       for (const b of c.bind.bound) {
         if (!b.param || !b.value || b.hidden) continue;
         const t = literal(b.value);
-        if (t !== null && b.param.values.length && !b.param.common && b.value.type === 'string' && !b.param.values.some((v) => v.toLowerCase() === t.toLowerCase()) && !/^\d+$/.test(t) && !/[,*]/.test(t)) {
+        if (t !== null && b.param.values.length && !b.param.common && !(b.param.kind === 'e' && c.spec.seven && root.CmdletBind.ENCODING_NAME.test(t)) && b.value.type === 'string' && !b.param.values.some((v) => v.toLowerCase() === t.toLowerCase()) && !/^\d+$/.test(t) && !/[,*]/.test(t)) {
           const hits = b.param.values.filter((v) => v.toLowerCase().startsWith(t.toLowerCase()));
-          if (hits.length !== 1) say2(`${q(`-${b.param.name}`)} に ${q(t)} は使えません。使えるのは ${b.param.values.slice(0, 8).map(q).join('、')}${b.param.values.length > 8 ? ' など' : ''}です`, b.value, { incomplete: b.value.end === src.length });
+          if (hits.length !== 1) say2(`${q(`-${b.param.name}`)} に ${q(t)} は使えません。使えるのは ${b.param.values.slice(0, 8).map(q).join('、')}${b.param.values.length > 8 ? ' など' : ' '}です`, b.value, { incomplete: b.value.end === src.length });
         }
         if (t !== null && b.bad && b.param.kind === 'n') say2(`${q(`-${b.param.name}`)} には、数を書きます`, b.value);
       }
+    }
+    // dir /s や kill -9 のような、cmd や Linux でのオプション
+    function cmdHint(c) {
+      if (!c.alias) return null;
+      const w = String(c.word).toLowerCase();
+      const sig = w === 'kill' && c.node.args[0] && /^-(?:1|2|9|15|SIG\w+|HUP|INT|KILL|TERM)$/i.exec(a.textOf(c.node.args[0]));
+      if (sig) return [`kill ${sig[0]}`, `は ${q('Stop-Process -Id 番号')} です`, c.node.args[0], 'Linux'];
+      const H = {
+        dir: { s: 'Get-ChildItem -Recurse', b: 'Get-ChildItem -Name', a: 'Get-ChildItem -Force', ad: 'Get-ChildItem -Directory', 'a:d': 'Get-ChildItem -Directory', od: 'Get-ChildItem | Sort-Object LastWriteTime', 'o:d': 'Get-ChildItem | Sort-Object LastWriteTime', w: 'Get-ChildItem | Format-Wide' },
+        del: { s: 'Remove-Item -Recurse', f: 'Remove-Item -Force', q: 'Remove-Item' }, rd: { s: 'Remove-Item -Recurse', q: 'Remove-Item -Recurse' },
+        copy: { y: 'Copy-Item', v: 'Copy-Item' }, move: { y: 'Move-Item' }, cd: { d: 'Set-Location' }, start: { wait: 'Start-Process -Wait', b: 'Start-Process -NoNewWindow', min: 'Start-Process -WindowStyle Minimized', max: 'Start-Process -WindowStyle Maximized' },
+      };
+      H.erase = H.del;
+      H.rmdir = H.rd;
+      H.chdir = H.cd;
+      if (w === 'set') {
+        const [x, y] = c.node.args;
+        const t = x && x.type === 'string' && x.kind === 'bare' ? x.value : '';
+        const m = /^([A-Za-z_]\w*)=(.*)$/.exec(t);
+        if (m) return [`set ${t}`, `環境変数に値を入れるなら ${q(`$env:${m[1]} = '${m[2]}'`)} です`, c.node];
+        if (/^\/p$/i.test(t) && y) return ['set /p', `キーボードからの入力を変数に入れるなら ${q('$名前 = Read-Host')} です`, x];
+        if (/^\/a$/i.test(t) && y) return ['set /a', `計算した結果を変数に入れるなら ${q('$名前 = 式')} です`, x];
+        return null;
+      }
+      if (!H[w]) return null;
+      const opts = c.node.args.filter((x) => x.type === 'string' && x.kind === 'bare' && /^\/[a-z]/i.test(x.value) && H[w][x.value.slice(1).toLowerCase()]);
+      if (!opts.length) return null;
+      const all = [...new Set(opts.map((x) => H[w][x.value.slice(1).toLowerCase()]))];
+      // いくつも付けたときは、足す引数をまとめる
+      const [head] = all[0].split(' ');
+      const plain = all.every((t) => !t.includes('|'));
+      const text = plain ? [head, ...new Set(all.flatMap((t) => t.split(' ').slice(1)))].join(' ') : all[0];
+      return [`${c.word} ${opts.map((x) => x.value).join(' ')}`, `は ${q(text)} です`, opts[0]];
     }
     // ls -la のような、Linux でのオプション
     function unixHint(c, name) {
       const H = {
         ls: { la: 'Get-ChildItem -Force', al: 'Get-ChildItem -Force', l: 'Get-ChildItem', a: 'Get-ChildItem -Force', lh: 'Get-ChildItem', ltr: 'Get-ChildItem | Sort-Object LastWriteTime', lt: 'Get-ChildItem | Sort-Object LastWriteTime -Descending', lah: 'Get-ChildItem -Force', R: 'Get-ChildItem -Recurse' },
-        rm: { rf: 'Remove-Item -Recurse -Force', fr: 'Remove-Item -Recurse -Force' }, cp: { rf: 'Copy-Item -Recurse -Force', a: 'Copy-Item -Recurse' }, ps: { ef: 'Get-Process', aux: 'Get-Process' }, mkdir: { p: 'New-Item -ItemType Directory' }, cat: { n: 'Get-Content' }, kill: { 9: 'Stop-Process -Force' }, sort: { r: 'Sort-Object -Descending', n: 'Sort-Object' }, dir: { s: 'Get-ChildItem -Recurse' },
+        rm: { rf: 'Remove-Item -Recurse -Force', fr: 'Remove-Item -Recurse -Force' }, cp: { rf: 'Copy-Item -Recurse -Force', a: 'Copy-Item -Recurse' }, ps: { ef: 'Get-Process', aux: 'Get-Process' }, mkdir: { p: 'mkdir' }, cat: { n: 'Get-Content' }, kill: { 9: 'Stop-Process -Force' }, sort: { r: 'Sort-Object -Descending', n: 'Sort-Object' }, dir: { s: 'Get-ChildItem -Recurse' },
         curl: { X: 'Invoke-WebRequest -Method', H: 'Invoke-WebRequest -Headers', o: 'Invoke-WebRequest -OutFile', L: 'Invoke-WebRequest', s: 'Invoke-WebRequest', sSL: 'Invoke-WebRequest', fsSL: 'Invoke-WebRequest', d: 'Invoke-WebRequest -Body' },
       }[String(c.word).toLowerCase()];
-      const to = H && H[name];
-      return to ? `。Linux の書き方です。PowerShell では ${q(to)} です` : '';
+      return (H && H[name]) || '';
     }
 
     if (prompts.length) {

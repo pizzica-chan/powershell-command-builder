@@ -21,6 +21,11 @@
     return { name, type: type || '', kind: (type || '').replace('[]', ''), list: /\[\]$/.test(type || ''), sw: type === 'S', sets, aliases: aliases ? aliases.split(' ') : [], values: values ? values.split(' ') : [], only: only || '', common: false };
   }
 
+  const ENCODINGS7 = ['utf8BOM', 'utf8NoBOM', 'ansi', 'BigEndianUTF32'];
+  const ENCODINGS = ['UTF8', ...ENCODINGS7.slice(0, 2), 'Default', ENCODINGS7[2], 'ASCII', 'Unicode', 'BigEndianUnicode', 'UTF32', 'BigEndianUTF32', 'OEM', 'UTF7'];
+  // 7 では、文字コードの名前（shift_jis など）も書ける
+  const ENCODING_NAME = /^(?:shift_?jis|sjis|x-sjis|euc-jp|iso-[\w-]+|windows-\d+|us-ascii|utf-\w+|gb\w+|big5|ks_\w+)$/i;
+
   const specs = new Map();
   const byLower = new Map(Object.keys(DATA).map((k) => [k.toLowerCase(), k]));
   // コマンドの表。なければ null
@@ -31,6 +36,8 @@
       const [module, flags, count, text] = DATA[key];
       const params = text ? text.split(',').map((x) => param(...x.split('|'))) : [];
       const loose = !/^M\./.test(module) && !params.some((p) => [...p.sets.values()].some((s) => s.pos >= 0));
+      // もとの一覧にあるのは 5.1 の文字コードだけなので、7 で増えたものも足す
+      if (flags.includes('7')) for (const p of params) if (p.kind === 'e' && (p.values.length || p.only === '7')) p.values = [...new Set([...ENCODINGS, ...p.values])].filter((v) => p.only !== '7' || !/^(?:String|Unknown|Byte)$/.test(v));
       if (flags.includes('s')) for (const [n, a] of [['WhatIf', 'wi'], ['Confirm', 'cf']]) params.push({ ...param(n, 'S', '', a), common: true });
       for (const [n, t, a, only] of COMMON) params.push({ ...param(n, t, '', a, t === 'ActionPreference' ? ACTIONS.join(' ') : '', only), common: true });
       specs.set(key, { name: key, module: module.replace(/^M\./, 'Microsoft.PowerShell.'), five: flags.includes('5'), seven: flags.includes('7'), win: flags.includes('w'), should: flags.includes('s'), sets: LETTERS.slice(0, count).split(''), params, loose });
@@ -152,5 +159,5 @@
   }
   const nearest = (spec, name) => closest(name, spec.params.map((p) => p.name));
 
-  root.CmdletBind = { specOf, bind, find, aliases, closest, names: () => Object.keys(DATA) };
+  root.CmdletBind = { specOf, bind, find, aliases, closest, names: () => Object.keys(DATA), ENCODINGS7, ENCODING_NAME };
 }(typeof window === 'undefined' ? globalThis : window));

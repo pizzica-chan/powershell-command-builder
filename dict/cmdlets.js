@@ -115,7 +115,7 @@
 
   add('out', `
     Write-Output | r | {InputObject~受け取ったもの} を次に渡す（渡す先がなければ、画面に出る） | 値を次に渡す。渡す先がなければ画面に出る
-    Write-Host | r | [Object:{Object} を画面に出す][!Object&!NoNewline:改行だけを画面に出す][!Object&NoNewline:何も出さない][ForegroundColor:（文字の色は {ForegroundColor}）][Object&NoNewline:（改行しない）] | 画面に文字を出す
+    Write-Host | r | [Object:{Object} を画面に出す][~&!Object:受け取ったものを画面に出す][!~&!Object&!NoNewline:改行だけを画面に出す][!~&!Object&NoNewline:何も出さない][ForegroundColor:（文字の色は {ForegroundColor}）][Object&NoNewline:（改行しない）] | 画面に文字を出す
     Write-Error | r | エラーとして {Message|Exception|ErrorRecord~受け取った文字} を出す | エラーを出す
     Write-Warning | r | 警告として {Message~受け取った文字} を出す | 警告を出す
     Write-Verbose | r | 詳しい経過として {Message~受け取った文字} を出す[!Verbose:（-Verbose を付けて動かしたときだけ見える）] | 詳しい経過を出す（ふだんは見えない）
@@ -242,7 +242,7 @@
     Get-DnsClientCache | r | DNS キャッシュを出す
     Get-DnsClientServerAddress | r | 使っている DNS サーバーの一覧を出す
     Set-DnsClientServerAddress | c | [InterfaceAlias:{InterfaceAlias} の ][InterfaceIndex:番号 {InterfaceIndex} の ]DNS サーバーを[ServerAddresses: {ServerAddresses} に変える][ResetServerAddresses:自動に戻す] | DNS サーバーを変える
-    Get-NetIPAddress | r | 割り当ててある IP アドレス[InterfaceAlias:（{InterfaceAlias}）][AddressFamily:（{AddressFamily}）][IPAddress:（{IPAddress}）]の一覧を出す | IP アドレスの一覧を出す
+    Get-NetIPAddress | r | [~:受け取ったものに]割り当ててある IP アドレス[InterfaceAlias:（{InterfaceAlias}）][AddressFamily:（{AddressFamily}）][IPAddress:（{IPAddress}）]の一覧を出す | IP アドレスの一覧を出す
     New-NetIPAddress | c | [InterfaceAlias:{InterfaceAlias} に ][InterfaceIndex:番号 {InterfaceIndex} に ]IP アドレス {IPAddress} を付ける[PrefixLength:（ネットワークの部分は {PrefixLength} ビット）][DefaultGateway:（外への出口は {DefaultGateway}）] | IP アドレスを付ける
     Remove-NetIPAddress | c | IP アドレス[IPAddress: {IPAddress} ]を外す | IP アドレスを外す
     Set-NetIPInterface | c | [InterfaceAlias:{InterfaceAlias} の ][InterfaceIndex:番号 {InterfaceIndex} の ]IP の設定を変える[Dhcp:（DHCP は {Dhcp}）] | IP の設定（DHCP など）を変える

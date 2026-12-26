@@ -2,7 +2,7 @@
 'use strict';
 const { load } = require('./load.js');
 load();
-const { CmdletExplain: E, CommandBuilder: B, CmdletDict: D } = globalThis;
+const { CmdletExplain: E, CommandBuilder: B, CmdletDict: D, CmdletAnalyze } = globalThis;
 
 // 引数の種類ごとの、試す値
 const SAMPLES = { n: '10', '': 'abc', b: '$_.Length -gt 1', h: '@{ a = 1 }', d: '2026-01-31', t: '00:10:00', B: '$true', u: 'https://example.com/', c: '$cred', o: 'abc', z: '$sec', e: 'UTF8' };
@@ -33,6 +33,20 @@ for (const { name: base } of D.INFO.values()) {
     const back = B.removeParam(text, got.c2, got.b).text;
     if (back !== base) problems.push(`${text} から外すと ${back} になる`);
     if (value !== null && p.kind === '' && !p.values.length && !p.common) for (const v of HARD) check(B.setParam(text, got.c2, got.b, v).text, v);
+  }
+}
+// 一緒に使えない引数は、代わりに外れるか
+for (const { name: base } of D.INFO.values()) {
+  const own = E.explain(base).commands[0].spec.params.filter((p) => !p.common && !p.sets.has('*'));
+  for (const p of own.slice(0, 12)) for (const q of own.slice(0, 12)) {
+    if (p === q) continue;
+    n++;
+    const val = (x) => (x.sw ? null : x.values[0] || SAMPLES[x.kind] || '$x');
+    const first = B.addParam(base, E.explain(base).commands[0], p, val(p)).text;
+    const c = CmdletAnalyze.analyze(first).commands[0];
+    const r = B.dropRivals(first, c, q);
+    const { text } = B.addParam(r.text, r.c, q, val(q));
+    if (CmdletAnalyze.analyze(text).commands[0].bind.clash) problems.push(`${first} に -${q.name} を足すと ${text} : 一緒に使えない`);
   }
 }
 if (process.argv[2]) require('node:fs').writeFileSync(process.argv[2], JSON.stringify(built.map((src) => ({ src }))));

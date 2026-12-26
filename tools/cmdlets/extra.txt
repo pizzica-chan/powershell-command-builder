@@ -29,7 +29,22 @@
 = Resolve-DnsName Type 1
 = Enable-BitLocker MountPoint 0!~
 = Disable-BitLocker MountPoint 0!~
+#   % で始まる行     引数の値の候補を足す（PowerShell 7 の本物で確かめたもの）
 #   @ で始まる行     続くコマンドのモジュール。? で始まる行は、型と、その値の候補
+
+% Install-Module Scope CurrentUser AllUsers
+% Update-Module Scope CurrentUser AllUsers
+% Install-Script Scope CurrentUser AllUsers
+% Update-Script Scope CurrentUser AllUsers
+% Install-Package Scope CurrentUser AllUsers
+% Install-PackageProvider Scope CurrentUser AllUsers
+% Set-PSRepository InstallationPolicy Trusted Untrusted
+% Register-PSRepository InstallationPolicy Trusted Untrusted
+% Find-Module Includes DscResource Cmdlet Function RoleCapability
+% Find-Script Includes Function Workflow
+% New-ModuleManifest CompatiblePSEditions Desktop Core
+% Update-ModuleManifest CompatiblePSEditions Desktop Core
+% Update-ModuleManifest ProcessorArchitecture None MSIL X86 IA64 Amd64 Arm
 
 @ ActiveDirectory
 ? ADAuthType Negotiate Basic

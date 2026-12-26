@@ -16,7 +16,7 @@
     const add = (level, x, text, more) => out.push({ level, text, start: x.start, end: x.end, ...more });
     const val = (c, ...names) => { for (const n of names) { const b = c.bind && c.bind.get(n); if (b) return b.value; } return null; };
     const has = (c, n) => { const b = c.bind && c.bind.get(n); return Boolean(b && !(b.value && /^\$false$/i.test(a.textOf(b.value)))); };
-    const text = (v) => (v ? literal(v) : null);
+    const text = (v) => a.text(v);
     const isVar = (v, re) => v && v.type === 'var' && re.test(v.name);
 
     for (const c of a.commands) {
@@ -27,6 +27,25 @@
       if (!dry) cmdlet(c, n);
       style(c, n);
     }
+
+    // cmd の %名前% は、PowerShell では値に変わらない。レジストリに書く値や、cmd に渡す文字列では正しい
+    for (const c of a.commands) {
+      if (/^(?:new|set)-itemproperty$|^(?:cmd|reg|setx|schtasks|wsl)(?:\.exe)?$/i.test(c.name)) continue;
+      for (const y of [c.nameNode, ...c.node.args]) {
+        const t = y && y.type === 'string' && a.textOf(y);
+        const m = t && /%(path|temp|tmp|userprofile|appdata|localappdata|programfiles|programdata|windir|systemroot|systemdrive|computername|username|userdomain|homepath|homedrive|public|allusersprofile)%/i.exec(t);
+        if (m) add('pitfall', y, `${q(m[0])} は cmd の書き方で、PowerShell では値に変わりません。${q(`$env:${m[1]}`)} と書きます`);
+        else if (y !== c.nameNode && c.kind === 'cmdlet' && y.kind === 'bare' && /^--[A-Za-z]/.test(t) && c.bind.spec.params.some((p) => p.name.toLowerCase().startsWith(t.slice(2).toLowerCase()))) add('pitfall', y, `PowerShell の引数は、${q('-')} を 1 つだけ付けます。${q(t)} は引数にならず、ただの文字として渡ります`);
+      }
+      // 空白のある場所を囲まずに書くと、空白の前までがコマンドになる
+      const first = c.node.args[0];
+      if (/^[A-Za-z]:\\(?:.*\\)?Program$/i.test(c.name) && first && /^Files/i.test(a.textOf(first))) add('pitfall', c.node, `空白のある場所は、引用符で囲み、前に ${q('&')} を付けます。このままでは、${q(c.name)} を動かそうとします`);
+    }
+    walk(a.ast, (x) => {
+      if (x.type !== 'pipeline' || x.elems.length !== 1 || x.elems[0].type !== 'cmdexpr') return;
+      const e = x.elems[0].expr;
+      if (e && e.type === 'string' && /^(?:[A-Za-z]:|\.{0,2})[\\/].*\.(?:exe|bat|cmd|ps1|com|msi)$/i.test(e.value || '')) add('pitfall', e, `引用符で囲んだだけでは、文字列が出るだけで動きません。動かすなら、前に ${q('&')} を付けます`);
+    });
 
     function cmdlet(c, n) {
       const x = c.node;
@@ -97,6 +116,7 @@
       if (other && other.lost) add('pitfall', x, `${q('" "')} の中の ${q(other.lost[0])} は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。${q("' '")} で囲むか、${q('{ }')} で書きます`);
       if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
       if (n === 'format.com' || n === 'diskpart') add('danger', x, 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
+      if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', x, 'ファイアウォールが切れて、外からの通信を防げなくなります');
       if (n === 'reg' && /^delete\b/i.test(args)) add('danger', x, 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
       if (n === 'shutdown' && /[/-][srp]\b/i.test(args)) add('caution', x, '保存していない作業は消えます');
       if (n === 'taskkill') add('caution', x, 'そのアプリで保存していない作業は消えます');
@@ -115,6 +135,10 @@
       const next = c.pipe.elems[c.at + 1];
       const nc = next && a.byNode.get(next);
       if (/^format-(?:table|list|wide|custom)$/.test(n) && nc && !/^(?:Out-(?:File|String|Host|Printer|Default|Null)|Tee-Object)$/.test(nc.name)) add('pitfall', x, `${q(c.name)} の結果は、表示用のデータに変わっているので、${q(nc.name || 'あとのコマンド')} では正しく使えません。項目を選ぶだけなら ${q('Select-Object')} を使います`);
+      if (/^write-(?:host|output)$/.test(n)) {
+        const plus = c.node.args.find((y) => y.type === 'string' && y.kind === 'bare' && y.value === '+');
+        if (plus) add('pitfall', plus, `この ${q('+')} は足し算やつなぎにはならず、${q('+')} という文字のまま出ます。つないで出すなら、全体を ${q('( )')} で囲みます`);
+      }
       if (n === 'write-host' && nc && c.last === false) add('pitfall', x, `${q('Write-Host')} は画面に出すだけで、次には何も渡しません。渡すなら ${q('Write-Output')} を使います`);
       if (n === 'get-childitem' && (c.bind.get('Include') || c.bind.get('Exclude')) && c.bind.get('Include') && !has(c, 'Recurse') && !/\*/.test(text(val(c, 'Path')) || '')) add('pitfall', x, `${q('-Include')} は、${q('-Recurse')} を付けるか、場所の終わりに ${q('\\*')} を書かないと、何も見つけません。${q('-Filter')} なら、そのままで絞り込めます`);
       if (n === 'where-object') {
@@ -139,6 +163,15 @@
       }
       if (c.alias && c.alias.only === '5' && /^(?:trcm|npssc|ipsn|epsn)$/i.test(c.word)) add('pitfall', c.nameNode, `${q(c.word)} という別名は、Windows PowerShell 5.1 だけにあります。PowerShell 7 では ${q(c.name)} と書きます`);
       if (c.alias && c.alias.only === '5' && /^(?:curl|wget|sc|sort)$/i.test(c.word)) add('pitfall', c.nameNode, c.word.toLowerCase() === 'sc' ? `Windows PowerShell 5.1 では ${q('Set-Content')} の別名、PowerShell 7 ではサービスを調べる ${q('sc.exe')} になります` : `Windows PowerShell 5.1 では ${q(c.name)} の別名ですが、PowerShell 7 では本物の ${q(`${c.word}.exe`)} が動きます。引数の書き方が違うので、どちらかを名前で書くと確かです`);
+      if (/^get-(?:wmiobject|ciminstance)$/.test(n) && /^win32_product$/i.test(text(val(c, 'ClassName', 'Class')) || '')) add('caution', x, `${q('Win32_Product')} は、調べるだけで、入っているアプリの確認と修復が始まることがあり、時間もかかります。アプリの一覧を見るだけなら、レジストリの ${q('Uninstall')} のキーか ${q('Get-Package')} を使います`);
+      // 文字コードの名前の、5.1 と 7 での違い
+      const coded = c.bind.bound.find((b) => b.param && b.param.kind === 'e' && b.value && literal(b.value) !== null);
+      if (coded && c.spec.five && c.spec.seven) {
+        const v = literal(coded.value);
+        if (root.CmdletBind.ENCODINGS7.slice(0, 3).some((e) => e.toLowerCase() === v.toLowerCase()) || root.CmdletBind.ENCODING_NAME.test(v)) add('pitfall', coded.arg || x, `文字コードの ${q(v)} は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります${/^utf8bom$/i.test(v) ? `。5.1 では ${q('UTF8')} と書くと、同じ BOM 付きの UTF-8 になります` : ''}`);
+        if (/^default$/i.test(v)) add('pitfall', coded.arg || x, `文字コードの ${q('Default')} は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります`);
+        if (/^byte$/i.test(v)) add('pitfall', coded.arg || x, `文字コードの ${q('Byte')} は、Windows PowerShell 5.1 だけで使えます。PowerShell 7 では ${q('-AsByteStream')} と書きます`);
+      }
       // 5.1 での文字コード
       if (/^(?:set-content|add-content|out-file|export-csv|get-content|import-csv)$/.test(n) && !c.bind.get('Encoding') && !/^(?:env|variable|alias|function):/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) {
         const enc = { 'out-file': 'UTF-16', 'set-content': 'Shift_JIS', 'add-content': 'Shift_JIS', 'export-csv': 'ASCII（日本語は「?」になる）', 'get-content': 'Shift_JIS', 'import-csv': 'UTF-8' }[n];
@@ -153,7 +186,7 @@
       for (const b of c.bind.bound) if (b.param && b.param.only === '5' && b.node && c.spec.seven && a.core(c) && !a.both(b.param, c)) add('pitfall', b.arg, `${q(`-${b.param.name}`)} は Windows PowerShell 5.1 だけで使えます。PowerShell 7 ではエラーになります`);
       if (c.bind.need.length && !c.piped && !c.help) {
         const need = c.bind.need.filter((p) => p.name !== 'InputObject' && (n !== 'new-item' || p.name === 'Path')).map((p) => q(`-${p.name}`));
-        if (need.length) add('pitfall', x, `${need.join('、')} を書いていないので、動かすと入力を求められます`, { need: true });
+        if (need.length && !c.bind.unknown.length) add('pitfall', x, `${need.join('、')} を書いていないので、動かすと入力を求められます`, { need: true });
       }
     }
 
@@ -198,6 +231,17 @@
       });
       return hit;
     }
+    // 値を変えられない変数
+    walk(a.ast, (x) => {
+      const names = x.type === 'assign' ? (x.left.type === 'array' ? x.left.items : [x.left]) : x.type === 'foreach' || x.type === 'parameter' ? [x.name] : [];
+      for (let v of names) {
+        while (v && v.type === 'cast') v = v.child;
+        if (!v || v.type !== 'var' || v.scope) continue;
+        if (/^(?:home|pid|host|pshome|shellid|executioncontext|true|false|psversiontable|psculture|psuiculture)$/i.test(v.name)) add('danger', v, `${q(`$${v.name}`)} は PowerShell がはじめから使っている変数で、中身を変えられません。ここでエラーになります。別の名前にします`);
+        else if (/^(?:psedition|iswindows|islinux|ismacos|iscoreclr|enabledexperimentalfeatures)$/i.test(v.name)) add('pitfall', v, `${q(`$${v.name}`)} は、PowerShell 7 でははじめからある変数で、中身を変えられず、エラーになります。別の名前にします`);
+        else if (/^(?:input|args|matches|event|sender|this|_|psitem|error)$/i.test(v.name) && x.type !== 'parameter') add('pitfall', v, `${q(`$${v.name}`)} は PowerShell が自動で値を入れる変数なので、入れた値が途中で変わったり、使えなかったりします。別の名前にすると確かです`);
+      }
+    });
     // if ($x = 1)
     walk(a.ast, (x) => {
       if (x.type !== 'if') return;

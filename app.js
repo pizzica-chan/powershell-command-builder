@@ -394,6 +394,7 @@
     const text = short(Dict.paramText(c.name, p.name)) || '詳しい説明は、まだありません';
     const only = p.only === '7' && now.a.core(c) && !now.a.both(p, c) ? '（PowerShell 7 だけ）' : p.only === '5' && now.a.core(c) && !now.a.both(p, c) ? '（Windows PowerShell 5.1 だけ）' : '';
     const must = c.bind.need.includes(p) && !c.piped;
+    const other = b0 ? [] : B.rivals(c, p);
     const box = h('div', { class: `option${b0 ? ' on' : ''}` },
       h('label', { class: 'option-head' },
         h('input', {
@@ -402,22 +403,30 @@
             // 値を打ったあと、欄を描き直す前に押されることがあるので、今の入力から調べ直す
             const was = bindNow(p);
             if (!e.target.checked) { waiting.delete(key); custom.delete(key); if (was) commit(B.removeParam(inputEl.value, current, was), { select: current.start }); else renderBuild(); return; }
-            if (p.sw) { commit(B.addParam(inputEl.value, current, p, null), { select: c.start }); return; }
+            if (p.sw) { commit(addNew(p, null), { select: c.start }); return; }
             waiting.add(key);
             renderBuild();
             focusKey(`${key} value`);
           },
         }),
-        h('span', {}, h('span', { class: 'option-name', text: `-${p.name}` }), h('span', { class: 'option-desc', html: rich(`${text}${only}`) }), must ? h('span', { class: 'tag', text: '必須' }) : null)));
+        h('span', {}, h('span', { class: 'option-name', text: `-${p.name}` }), h('span', { class: 'option-desc', html: rich(`${text}${only}`) }), must ? h('span', { class: 'tag', text: '必須' }) : null, !b0 && other.length ? h('span', { class: 'tag', text: `選ぶと ${other.map((x) => `-${x.param.name}`).join('、')} は外れる` }) : null)));
     if (open && !p.sw) box.append(h('div', { class: 'field-row' }, valueInput(c, p, b0, key)), ...propChips(c, p, b0));
     return box;
+  }
+  // 一緒に使えない引数があれば、代わりに外してから足す
+  function addNew(p, v) {
+    const out = B.rivals(current, p);
+    if (!out.length) return B.addParam(inputEl.value, current, p, v);
+    const r = B.dropRivals(inputEl.value, current, p);
+    toast(`-${p.name} と一緒に使えない ${[...new Set(out.map((b) => `-${b.param.name}`))].join('、')} を外しました`, () => travel(-1));
+    return B.addParam(r.text, r.c, p, v);
   }
   const bindNow = (p) => { const b = current.bind.get(p.name); return b && !b.hidden ? b : null; };
   function apply(p, v, typing) {
     const at = current.start;
     const b = bindNow(p);
     if (v.trim() === '') { if (b) { waiting.add(`param ${p.name}`); commit(B.removeParam(inputEl.value, current, b), { typing, select: at }); } return; }
-    commit(b && b.value ? B.setParam(inputEl.value, current, b, v) : b ? { text: `${inputEl.value.slice(0, b.node.end)} ${B.write(p, v)}${inputEl.value.slice(b.node.end)}`, at: b.node.end + 1 + B.write(p, v).length } : B.addParam(inputEl.value, current, p, v), { typing, select: at });
+    commit(b && b.value ? B.setParam(inputEl.value, current, b, v) : b ? { text: `${inputEl.value.slice(0, b.node.end)} ${B.write(p, v)}${inputEl.value.slice(b.node.end)}`, at: b.node.end + 1 + B.write(p, v).length } : addNew(p, v), { typing, select: at });
   }
   function valueInput(c, p, b, key) {
     const shown = b && b.value ? B.shown(p, b.value, inputEl.value) : '';
@@ -590,7 +599,7 @@
     const src = inputEl.value;
     const mode = picker ? picker.mode : 'new';
     let r;
-    if (mode === 'replace') r = B.setName(src, current, name);
+    if (mode === 'replace') r = B.changeCommand(src, current, name);
     else if (mode === 'new' || !current) { const t = src.trimEnd(); r = { text: t ? `${t}\n${name}` : name }; } else r = B.append(src, current, mode, name);
     if (r.at === undefined) r.at = r.text.length;
     picker = null;

@@ -23,7 +23,8 @@
     if (p.kind === 'b') return /^\{/.test(t) || /^\$\w+$/.test(t) ? t : `{ ${t} }`;
     // 式は、1 つの値として読まれなければ ( ) で囲む
     if (isExpr(t)) return oneValue(t) ? t : oneValue(`(${t})`) ? `(${t})` : t;
-    if (p.kind === 'h' || p.kind === 'n' || p.kind === 'B') return p.kind === 'B' && /^(?:true|false)$/i.test(t) ? `$${t.toLowerCase()}` : /\s/.test(t) ? `(${t})` : t;
+    if (p.kind === 'B' && /^(?:true|false)$/i.test(t)) return `$${t.toLowerCase()}`;
+    if (p.kind === 'n' && /^-?(?:\d+\.?\d*|\.\d+|0x[\da-f]+)(?:kb|mb|gb|tb|pb)?$/i.test(t)) return t;
     // a, b のように並べた値
     if (p.list && /,/.test(t)) return t.split(',').map((x) => x.trim()).filter(Boolean).map((x) => (PLAIN.test(x) || isExpr(x) ? x : single(x))).join(', ');
     return PLAIN.test(v) ? v : single(v);
@@ -50,6 +51,45 @@
   function addParam(src, c, p, value) {
     const at = tail(c);
     return put(src, at, at, ` -${p.name}${value === null ? '' : ` ${write(p, value)}`}`);
+  }
+  // p を足すと一緒に使えなくなる、もう書いてある引数。いちばん少なく外せるものを選ぶ
+  function rivals(c, p) {
+    if (!c.spec || c.bind.clash || p.sets.has('*') || c.bind.bound.some((b) => b.param === p)) return [];
+    const out = [...p.sets.keys()].map((s) => c.bind.bound.filter((b) => b.param && !b.param.common && !b.hidden && !b.param.sets.has('*') && !b.param.sets.has(s)));
+    return out.reduce((x, y) => (y.length < x.length ? y : x));
+  }
+  // rivals を外したコマンドの文字列。同じコマンドを、外すたびに読み直す
+  function dropRivals(src, c, p) {
+    const k = root.CmdletAnalyze.analyze(src).commands.findIndex((x) => x.node.start === c.node.start);
+    let text = src;
+    let now = c;
+    for (let guard = 0; guard < 20; guard++) {
+      const [b] = rivals(now, p);
+      if (!b) break;
+      ({ text } = removeParam(text, now, b));
+      now = root.CmdletAnalyze.analyze(text).commands[k];
+      if (!now || !now.bind) break;
+    }
+    return { text, c: now };
+  }
+  // 別のコマンドに取り替える。同じ名前の引数は残し、新しいコマンドにない引数は外す
+  function changeCommand(src, c, name) {
+    const spec = root.CmdletBind.specOf(name);
+    const args = c.node.args;
+    if (!spec || !args.length) return setName(src, c, name);
+    const kept = [];
+    if (c.bind) for (const b of c.bind.bound) {
+      if (!b.param || b.hidden) continue;
+      const p = spec.params.find((x) => x.name === b.param.name && x.sw === b.param.sw && x.kind === b.param.kind);
+      if (!p || (!p.sw && !b.value)) continue;
+      const alone = b.value && src.slice(b.value.start, b.value.end);
+      kept.push(b.node ? src.slice(b.node.start, Math.max(b.node.end, b.value ? b.value.end : 0)) : `-${p.name} ${alone}`);
+    }
+    // 新しいコマンドで一緒に使えない引数があれば、後ろのものから外す
+    const make = () => [name, ...kept].join(' ');
+    while (kept.length) { const t = root.CmdletAnalyze.analyze(make()).commands[0]; if (t.bind && !t.bind.clash && !t.bind.unknown.length) break; kept.pop(); }
+    const text = make();
+    return { text: src.slice(0, c.nameNode.start) + text + src.slice(tail(c)), at: c.nameNode.start + text.length };
   }
   function setParam(src, c, b, value) { return put(src, b.value.start, b.value.end, write(b.param, value)); }
   // 引数を外す。名前を省いた値を外すと、後ろの値の意味がずれるので、後ろの値には名前を付ける
@@ -94,5 +134,5 @@
     return put(src, c.node.end, c.node.end, text);
   }
 
-  root.CommandBuilder = { write, shown, setName, addParam, setParam, removeParam, append, removeCommand, setRedir, tail };
+  root.CommandBuilder = { write, shown, setName, changeCommand, rivals, dropRivals, addParam, setParam, removeParam, append, removeCommand, setRedir, tail };
 }(typeof window === 'undefined' ? globalThis : window));

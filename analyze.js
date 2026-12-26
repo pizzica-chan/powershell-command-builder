@@ -240,7 +240,28 @@
     // コマンドの中で直に使っている { } の中か
     // True か False だけが入る変数（[switch] と [bool] を付けたものと、$true、$false、Test-Path などの結果を入れたもの）
     const flags = new Set([...src.matchAll(/\[(?:switch|bool|boolean)\]\s*\$(\w+)|\$(\w+)\s*=\s*(?:\$(?:true|false)\b|Test-Path\b|[^\n;]*(?:-Quiet|\.(?:TcpTestSucceeded|Success|Exists|HasExited))\s*(?=[;\n}]|$))/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
-    return { src, tree, flags, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
+    // 1 度だけ、決まった文字列を入れている変数。値が分かれば、書いたのと同じように判断できる
+    const known = new Map();
+    const often = new Set();
+    root.PsParse.walk(tree.ast, (x) => {
+      const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
+      if (x.type === 'assign') {
+        let left = x.left;
+        while (left && left.type === 'cast') left = left.child;
+        for (const l of left && left.type === 'array' ? left.items : [left]) {
+          if (!l || l.type !== 'var') continue;
+          const low = l.name.toLowerCase();
+          const y = x.op === '=' && left === l && x.right && x.right.type === 'pipeline' ? only(x.right) : null;
+          if (known.has(low) || !y || literal(y) === null) drop(low); else known.set(low, literal(y));
+        }
+      } else if (x.type === 'parameter' && x.name) drop(x.name.name);
+      else if (x.type === 'foreach' && x.name) drop(x.name.name);
+      else if (x.type === 'unary' && /^(?:\+\+|--)$/.test(x.op) && x.child && x.child.type === 'var') drop(x.child.name);
+    });
+    for (const n of often) known.delete(n);
+    // 書いてある文字列か、決まった文字列を入れた変数の中身。分からなければ null
+    const text = (v) => { const y = v && bare(v); return !v ? null : literal(v) !== null ? literal(v) : y && y.type === 'var' && !y.scope && known.has(y.name.toLowerCase()) ? known.get(y.name.toLowerCase()) : null; };
+    return { src, tree, flags, text, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
   }
 
   root.CmdletAnalyze = { analyze, literal, only, bare, isPath };

@@ -17,7 +17,7 @@
   const SHELL_VERBS = /^(?:Import|New)-(?:Module|Variable|Alias|PSSession\w*|Object)$|^(?:Enter|Exit)-/i;
 
   function make(a, P) {
-    const say = (c) => a.say(c);
+    const say = (c) => P.tidy(a.say(c));
     const isOn = (b) => b && (!b.value || !(b.value.type === 'var' && /^false$/i.test(b.value.name)));
 
     // PowerShell の中だけの場所（環境変数、変数、別名、関数）か

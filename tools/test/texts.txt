@@ -459,8 +459,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
   - `$Size` が `1GB` 以上のとき
     - `'{0:N1} GB' -f ($Size / 1GB)` の結果を返して、ここを抜ける
   - `'{0:N1} MB' -f ($Size / 1MB)` の結果を返して、ここを抜ける
-- `'調べるフォルダー'` と出して、キーボードからの入力を待つ
-- 結果を変数 `$target` に入れる
+- `'調べるフォルダー'` と出して、キーボードからの入力を待って、変数 `$target` に入れる
 - `$target` がないとき
   - `"$target が見つかりません"` というエラーを起こして、止める
 - `$target` の中にあるファイルの一覧を出す（中のフォルダーの中も、すべてたどる）
@@ -512,7 +511,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
 # ls -la
 [read]
 - 今いる場所の中にあるファイルとフォルダーの一覧を出す
-誤り: `Get-ChildItem` に `-la` という引数はありません。Linux の書き方です。PowerShell では `Get-ChildItem -Force` です
+誤り: `ls -la` は Linux の書き方です。PowerShell では `Get-ChildItem -Force` です
 
 # if ($a = 1) { ls }
 [shell]
@@ -691,8 +690,7 @@ pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく�
 
 # (gi a).LastWriteTime = Get-Date
 [change]
-- 今の日時を取り出す
-- 結果を `(gi a).LastWriteTime` に入れる
+- 今の日時を取り出して、`(gi a).LastWriteTime` に入れる
 
 # npm run build
 [maybe]
@@ -705,3 +703,104 @@ pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく�
 # winget install Git.Git
 [change]
 - アプリ `Git.Git` を入れる
+
+# Get-Content a.txt -Encoding utf8NoBOM
+[read]
+- `a.txt` の中身を読む
+pitfall: 文字コードの `utf8NoBOM` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Set-Content a.txt 'x' -Encoding Default
+[change]
+- `a.txt` に `'x'` を書き込む（もとの中身は消える）
+pitfall: 文字コードの `Default` は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります
+
+# $home = 'C:\a'
+[shell]
+- 変数 `$home` に `'C:\a'` を入れる
+danger: `$home` は PowerShell がはじめから使っている変数で、中身を変えられません。ここでエラーになります。別の名前にします
+
+# foreach ($pid in 1..3) { $pid }
+[read]
+- `1` から `3` までの数を 1 つずつ `$pid` に入れて、次のことを繰り返す
+  - `$pid` を出す
+danger: `$pid` は PowerShell がはじめから使っている変数で、中身を変えられません。ここでエラーになります。別の名前にします
+
+# Get-Process | Sort-Object @{e='CPU';Descending=$true}, Name
+[read]
+- 動いているプロセスの一覧を出す
+- 受け取ったものを、使った CPU の時間（`CPU`）の大きい順、名前（`Name`）の小さい順に並べ替える
+
+# Write-Host "a" + "b"
+[read]
+- `"a"`、`+`、`"b"` を画面に出す
+pitfall: この `+` は足し算やつなぎにはならず、`+` という文字のまま出ます。つないで出すなら、全体を `( )` で囲みます
+
+# Join-Path a b c d
+[read]
+- `a` と `b` と `c`、`d` をつないで、1 つの場所にする
+pitfall: `-AdditionalChildPath` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# dir /s /b
+[read]
+- `/s` の中にある `/b` に合うファイルとフォルダーの一覧を出す
+誤り: `dir /s /b` は cmd の書き方です。PowerShell では `Get-ChildItem -Recurse -Name` です
+
+# kill -9 12
+[change]
+- プロセス `-9` を止める
+誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
+caution: そのアプリで保存していない作業は消えます
+
+# set A=1
+[shell]
+- 変数 `A=1` がなければ、空で作る
+誤り: `set A=1` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:A = '1'` です
+
+# echo %PATH%
+[read]
+- `%PATH%` を次に渡す（渡す先がなければ、画面に出る）
+pitfall: `%PATH%` は cmd の書き方で、PowerShell では値に変わりません。`$env:PATH` と書きます
+
+# "C:\Program Files\a.exe"
+[read]
+- `"C:\Program Files\a.exe"` を出す
+pitfall: 引用符で囲んだだけでは、文字列が出るだけで動きません。動かすなら、前に `&` を付けます
+
+# C:\Program Files\a.exe -x
+[maybe]
+- `C:\Program` を動かす
+pitfall: 空白のある場所は、引用符で囲み、前に `&` を付けます。このままでは、`C:\Program` を動かそうとします
+
+# Get-ChildItem --recurse
+[read]
+- `--recurse` の中にあるファイルとフォルダーの一覧を出す
+pitfall: PowerShell の引数は、`-` を 1 つだけ付けます。`--recurse` は引数にならず、ただの文字として渡ります
+
+# $t = $t -replace 'a','b' -replace 'c'
+[shell]
+- `$t` の、正規表現 `'a'` に合う所を `'b'` に置き換えて、さらに、正規表現 `'c'` に合う所をすべて取り除いて、変数 `$t` に入れる
+
+# Get-Process | ? { $_.MainWindowTitle }
+[read]
+- 動いているプロセスの一覧を出す
+- 受け取ったものから、画面の題名（`$_.MainWindowTitle`）が空ではないものだけを残す
+
+# Start-Process https://example.com
+[maybe]
+- `https://example.com` をブラウザで開く
+
+# 'a','b' | % ToUpper
+[read]
+- `'a'`、`'b'` を、1 つずつ次に渡す
+- 受け取ったものを、1 つずつ大文字にする
+
+# Get-WinEvent -FilterHashtable @{ LogName
+[read]
+- イベントログの記録のうち、`LogName` が（まだ書いていない値）のものを取り出す
+誤り: `@{` が閉じていません。`}` が必要です
+誤り: `LogName` のあとに `=` が必要です
+
+# netsh advfirewall set allprofiles state off
+[change]
+- Windows のファイアウォールを止める
+danger: ファイアウォールが切れて、外からの通信を防げなくなります
