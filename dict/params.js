@@ -325,7 +325,7 @@
     Set-Clipboard.Append | もとの中身に続けて入れる
 
     Where-Object.FilterScript | {v} ものだけを残す
-    Where-Object.Property | 項目 {v} で決める
+    Where-Object.Property | {v} で決める
     Where-Object.Value | 比べる値を {v} にする
     Where-Object.EQ | 同じもの
     Where-Object.NE | 違うもの
@@ -657,6 +657,805 @@
     Set-PSDebug.Step | 1 行ずつ、確かめながら進める
     Register-ObjectEvent.EventName | 待つ出来事を {v} にする
     Register-ObjectEvent.Action | 起きたときに {v} を動かす
+  `);
+
+  // ---------- 使う場面の少ないもの ----------
+  params(`
+    GPOSession | 開いてあるグループポリシーの接続 {v} の中で行う
+    Get-NetFirewallRule,New-NetFirewallRule,Set-NetFirewallRule,Enable-NetFirewallRule,Disable-NetFirewallRule,Remove-NetFirewallRule.Owner | 規則の持ち主を {v}（SID）にする
+    EdgeTraversalPolicy | NAT などの内側に、外から届いた通信を受け入れるかを {v} にする
+    LooseSourceMapping | 送り元が違っても、同じやり取りとして受け入れるかを {v} にする
+    LocalOnlyMapping | ローカルのアドレスを通る通信だけに当てはめるかを {v} にする
+    PrimaryStatus | 規則の状態が {v} のものにする
+    PolicyStoreSource | 規則の保存元の名前が {v} のものにする
+    PolicyStoreSourceType | 規則の保存元の種類が {v} のものにする
+    TracePolicyStore | 規則がどこから来たものかも調べる
+    AssociatedNetFirewallAddressFilter | IP アドレスの条件 {v} を持つ規則にする
+    AssociatedNetFirewallApplicationFilter | アプリの条件 {v} を持つ規則にする
+    AssociatedNetFirewallInterfaceFilter | ネットワークアダプターの条件 {v} を持つ規則にする
+    AssociatedNetFirewallInterfaceTypeFilter | ネットワークアダプターの種類の条件 {v} を持つ規則にする
+    AssociatedNetFirewallPortFilter | ポートの条件 {v} を持つ規則にする
+    AssociatedNetFirewallSecurityFilter | 認証や暗号化の条件 {v} を持つ規則にする
+    AssociatedNetFirewallServiceFilter | サービスの条件 {v} を持つ規則にする
+    AssociatedNetFirewallProfile | ネットワークの種類の設定 {v} に付いた規則にする
+    AssociatedNetFirewallRule | 規則 {v} に付いているものにする
+    AssociatedNetIPsecRule | IPsec の規則 {v} に付いているものにする
+    Get-NetFirewallProfile.AssociatedNetIPsecMainModeRule | IPsec のメインモードの規則 {v} に付いているものにする
+    DynamicTarget | Wi-Fi Direct での印刷など、{v} の通信だけに当てはめる
+    New-NetFirewallRule,Set-NetFirewallRule.Package | ストアアプリの SID が {v} の通信に当てはめる
+    New-NetFirewallRule,Set-NetFirewallRule.Platform | 規則を使う Windows の版を {v} にする
+    IcmpType | ICMP の種類を {v} にする
+    InterfaceType | ネットワークアダプターの種類（有線、無線など）を {v} にする
+    LocalUser | このパソコンの、{v} のユーザーの通信に当てはめる
+    RemoteUser | 相手側の、{v} のユーザーの通信に当てはめる
+    RemoteMachine | 相手のパソコンが {v} の通信に当てはめる
+    New-NetFirewallRule,Set-NetFirewallRule.Encryption | 暗号化を必須にするかを {v} にする
+    OverrideBlockRules | ほかの規則がブロックする通信も許可するかを {v} にする
+    Set-NetFirewallRule.NewDisplayName | 新しい表示名を {v} にする
+    Set-NetFirewallProfile.DefaultInboundAction | どの規則にも合わない、入ってくる通信を {v} にする
+    Set-NetFirewallProfile.DefaultOutboundAction | どの規則にも合わない、出ていく通信を {v} にする
+    Set-NetFirewallProfile.AllowInboundRules | 受信を許可する規則を使うかを {v} にする
+    Set-NetFirewallProfile.AllowLocalFirewallRules | グループポリシーのほかに、このパソコンの規則も使うかを {v} にする
+    Set-NetFirewallProfile.AllowLocalIPsecRules | グループポリシーのほかに、このパソコンの IPsec の規則も使うかを {v} にする
+    Set-NetFirewallProfile.AllowUserApps | ユーザーが追加したアプリの規則を使うかを {v} にする
+    Set-NetFirewallProfile.AllowUserPorts | ユーザーが追加したポートの規則を使うかを {v} にする
+    Set-NetFirewallProfile.AllowUnicastResponseToMulticast | 一斉に送った通信への返事を受け取るかを {v} にする
+    Set-NetFirewallProfile.NotifyOnListen | アプリの受信をブロックしたときに、画面で知らせるかを {v} にする
+    Set-NetFirewallProfile.EnableStealthModeForIPsec | IPsec で守った通信にも、ポートの存在を隠すしくみを使うかを {v} にする
+    Set-NetFirewallProfile.LogFileName | ログのファイルを {v} にする
+    Set-NetFirewallProfile.LogMaxSizeKilobytes | ログの大きさを {v} KB までにする
+    Set-NetFirewallProfile.LogAllowed | 許可した通信をログに書くかを {v} にする
+    Set-NetFirewallProfile.LogBlocked | ブロックした通信をログに書くかを {v} にする
+    Set-NetFirewallProfile.LogIgnored | 無視した通信をログに書くかを {v} にする
+    Set-NetFirewallProfile.DisabledInterfaceAliases | ファイアウォールを使わないネットワークアダプターを {v} にする
+
+    Enable-PSRemoting.SkipNetworkProfileCheck | ネットワークの種類がパブリックでも有効にする
+    Test-WSMan.ApplicationName | 接続先の URL の、サーバー名のあとの部分を {v} にする（書かなければ WSMAN）
+    New-Item.ConnectionURI | WSMan ドライブに作る接続の宛先を {v} にする
+    New-Item.OptionSet | WSMan ドライブに作る接続の設定の組を {v} にする
+    New-Item,Invoke-Command,Enter-PSSession,New-PSSession,Get-PSSession,Connect-PSSession.ApplicationName | 接続先の URL の、サーバー名のあとの部分を {v} にする（書かなければ WSMAN）
+    ConnectionUri | 接続先の URL を {v} にする
+    VMId | Hyper-V の仮想マシンを、ID の {v} で選ぶ
+    VMName | Hyper-V の仮想マシン {v} で行う
+    ContainerId | コンテナ {v} の中で行う
+    Subsystem | SSH のサブシステムの名前を {v} にする（書かなければ powershell）
+    SSHTransport | SSH でつなぐ
+    SSHConnection | SSH でつなぐ相手の一覧を {v} にする（HostName などのハッシュテーブル）
+    ConnectingTimeout | つながるまで {v} ミリ秒待つ
+    Invoke-Command.SessionName | 切り離したまま残す接続の名前を {v} にする
+    Invoke-Command.JobName | バックグラウンドのジョブの名前を {v} にする
+    Invoke-Command.NoNewScope | 中で作った変数が、外にも残るようにする
+    Invoke-Command.RemoteDebug | 相手のパソコンで、デバッグしながら動かす
+    Disconnect-PSSession.IdleTimeoutSec | 切り離した接続を、{v} 秒残す
+    Disconnect-PSSession,New-PSSessionOption.OutputBufferingMode | 切り離している間に出力がたまりきったときの動きを {v} にする（Block は止めて待つ、Drop は古いものから捨てる）
+    New-PSSessionOption.SkipCACheck | 証明書の発行元を確かめない
+    New-PSSessionOption.SkipCNCheck | 証明書の名前が相手と同じかを確かめない
+    New-PSSessionOption.SkipRevocationCheck | 証明書が取り消されていないかを確かめない
+    New-PSSessionOption.ApplicationArguments | 相手に渡す値を {v} にする（相手側では $PSSenderInfo で読む）
+    New-PSSessionOption.CancelTimeout | Ctrl+C で止めるときに、{v} ミリ秒待つ
+    New-PSSessionOption.IdleTimeout | 使わない接続を、{v} ミリ秒残す
+    New-PSSessionOption.OpenTimeout | つながるまで {v} ミリ秒待つ
+    New-PSSessionOption.OperationTimeout | 1 つの操作を {v} ミリ秒待つ
+    New-PSSessionOption.IncludePortInSPN | Kerberos の認証で使うサービスの名前に、ポート番号も入れる
+    New-PSSessionOption.MaxConnectionRetryCount | つながらないときに、{v} 回までやり直す
+    New-PSSessionOption.MaximumReceivedDataSizePerCommand | 1 つのコマンドで受け取る量を {v} バイトまでにする
+    New-PSSessionOption.MaximumReceivedObjectSize | 受け取るもの 1 つの大きさを {v} バイトまでにする
+    New-PSSessionOption.MaximumRedirection | 別の宛先へのリダイレクトを {v} 回までたどる
+    New-PSSessionOption.NoCompression | 通信を圧縮しない
+    New-PSSessionOption.NoEncryption | 通信を暗号化しない
+    New-PSSessionOption.NoMachineProfile | 相手側のユーザーのプロファイルを読み込まない（早くつながるが、そのユーザーの環境変数などは使えない）
+    New-PSSessionOption.ProxyAccessType | プロキシの決め方を {v} にする
+    New-PSSessionOption,Start-BitsTransfer.ProxyAuthentication | プロキシの認証の方法を {v} にする
+    New-PSSessionOption.UICulture | 相手側の表示の言語を {v} にする
+    New-PSSessionOption.UseUTF16 | 通信の文字コードを、UTF-8 ではなく UTF-16 にする
+    ResourceUri | 管理情報の種類を、URI の {v} で決める
+    QueryDialect | 問い合わせの文の書き方を {v} にする（ふつうは WQL）
+    Impersonation | 相手側で、自分の権限をどこまで使わせるかを {v} にする
+    WsmanAuthentication | WinRM でつなぐときの認証の方法を {v} にする
+    DcomAuthentication | DCOM でつなぐときの認証の強さを {v} にする
+    Get-WmiObject,Invoke-WmiMethod.Authority | 認証に使うドメインや方法を {v} にする
+    Get-WmiObject,Invoke-WmiMethod.EnableAllPrivileges | 自分の持つ権限を、すべて有効にして行う
+    Get-WmiObject,Invoke-WmiMethod.Locale | 使う言語を {v} にする
+    Get-WmiObject.DirectRead | 親の種類などを調べずに、直接読む
+    Amended | 説明の文など、言語ごとに違う情報も出す
+    Get-CimClass.MethodName | 操作 {v} を持つ種類にする
+    Get-CimClass.PropertyName | 項目 {v} を持つ種類にする
+    Get-CimClass.QualifierName | 修飾子 {v} を持つ種類にする
+    Get-CimInstance.Shallow | 指定した種類だけを取り出し、その下の種類は含めない
+    CimClass | 管理情報の種類（Get-CimClass の結果）を {v} にする
+    New-CimInstance.ClientOnly | 相手側には作らず、この PowerShell の中だけに作る
+    New-CimSession.SkipTestConnection | つながるかを先に確かめない
+    CimResourceUri | 相手のパソコンのモジュールの場所を、URI の {v} で決める
+    CimNamespace | 相手のパソコンでモジュールを探す名前空間を {v} にする
+    PSSession | 接続 {v} の先のモジュールを対象にする
+
+    Get-WindowsOptionalFeature,Enable-WindowsOptionalFeature,Disable-WindowsOptionalFeature,Get-WindowsFeature,Install-WindowsFeature,Uninstall-WindowsFeature.LogPath | ログのファイルを {v} にする
+    LogLevel | ログの詳しさを {v} にする
+    WindowsDirectory | イメージの中の Windows フォルダーを {v} にする
+    SystemDrive | 起動に使うファイルのあるドライブを {v} にする
+    ScratchDirectory | 作業用のフォルダーを {v} にする
+    Vhd | 仮想ハードディスクのファイル {v} の中の Windows を対象にする
+    Get-WindowsOptionalFeature,Enable-WindowsOptionalFeature,Disable-WindowsOptionalFeature.PackageName | 機能の入っているパッケージを {v} にする
+    Get-WindowsOptionalFeature.PackagePath | 機能の入っている .cab ファイルなどを {v} にする
+    Enable-WindowsOptionalFeature.LimitAccess | 必要なファイルを、Windows Update から取ってこない
+    Disable-WindowsOptionalFeature.Remove | 機能のファイルも消す（もう一度使うときは、取ってくる必要がある）
+    Uninstall-WindowsFeature.Remove | 機能のファイルも消す（もう一度使うときは、取ってくる必要がある）
+    Install-WindowsFeature.ConfigurationFilePath | 入れる機能を書いた XML ファイルを {v} にする
+
+    ValidLifetime | 使える期間が {v} のものにする
+    PreferredLifetime | 優先して使う期間が {v} のものにする
+    New-NetIPAddress,New-NetRoute.ValidLifetime | 使える期間を {v} にする
+    New-NetIPAddress,New-NetRoute.PreferredLifetime | 優先して使う期間を {v} にする
+    IncludeAllCompartments | 既定ではないネットワークの区画（コンパートメント）も対象にする
+    Get-NetIPConfiguration.AllCompartments | すべてのネットワークの区画（コンパートメント）を対象にする
+    CompartmentId | ネットワークの区画（コンパートメント）の番号を {v} にする
+    AssociatedIPInterface | IP の設定 {v} に付いているものにする
+    SkipAsSource | 送り元のアドレスとして使わないかを {v} にする
+    PrefixOrigin | ネットワーク部の決まり方が {v} のものにする（手動、DHCP など）
+    SuffixOrigin | ホスト部の決まり方が {v} のものにする（手動、DHCP など）
+    AddressState | アドレスの状態が {v} のものにする
+    Get-NetRoute,Remove-NetRoute.InterfaceMetric | ネットワークアダプターの優先度の値が {v} のものにする
+    Set-NetIPInterface.InterfaceMetric | ネットワークアダプターの優先度の値を {v} にする（小さいほうを先に使う）
+    RouteMetric | 経路の優先度の値が {v} のものにする
+    New-NetRoute.RouteMetric | 経路の優先度の値を {v} にする（小さいほうを先に使う）
+    Get-NetRoute,New-NetRoute,Remove-NetRoute.Publish | 経路をほかの機器に知らせるかを {v} にする
+    Get-NetNeighbor.LinkLayerAddress | MAC アドレスが {v} のものにする
+    Get-NetTCPConnection.AppliedSetting | TCP の設定の組が {v} のものにする
+    Get-NetTCPConnection.OffloadState | 処理をネットワークアダプターに任せているかが {v} のものにする
+    Get-NetTCPConnection,Get-NetUDPEndpoint.CreationTime | 始まった日時が {v} のものにする
+    Get-NetConnectionProfile.NetworkCategory | ネットワークの種類が {v} のものにする
+    Set-NetConnectionProfile.NetworkCategory | ネットワークの種類を {v} にする（Private は信頼できる、Public は外の場所）
+    IPv4Connectivity | IPv4 でつながる範囲が {v} のものにする
+    IPv6Connectivity | IPv6 でつながる範囲が {v} のものにする
+    Set-DnsClientServerAddress.Validate | 設定した DNS サーバーが使えるかを確かめる
+    Set-NetIPInterface.ReachableTime | 相手がいるとみなす時間が {v} ミリ秒のものにする
+    Set-NetIPInterface.NeighborDiscoverySupported | 近くの機器を探すしくみ（近隣探索）を使えるかが {v} のものにする
+    Set-NetIPInterface.Forwarding | 届いた通信を、ほかのアダプターに転送するかを {v} にする
+    Set-NetIPInterface.ClampMss | 転送する TCP のパケットの大きさを抑えるかを {v} にする
+    Set-NetIPInterface.Advertising | ルーターとして、まわりの機器に知らせるかを {v} にする
+    Set-NetIPInterface.NlMtuBytes | 1 回に送る大きさ（MTU）を {v} バイトまでにする
+    Set-NetIPInterface.NeighborUnreachabilityDetection | 近くの機器に届かなくなったことを調べるかを {v} にする
+    Set-NetIPInterface.BaseReachableTimeMs | 近くの機器がいるとみなす時間の、もとになる値を {v} ミリ秒にする
+    Set-NetIPInterface.RetransmitTimeMs | 近くの機器への問い合わせを、{v} ミリ秒ごとに送り直す
+    Set-NetIPInterface.DadTransmits | アドレスの重なりを調べる問い合わせを、{v} 回送る
+    Set-NetIPInterface.DadRetransmitTimeMs | アドレスの重なりを調べる問い合わせを、{v} ミリ秒ごとに送る
+    Set-NetIPInterface.RouterDiscovery | ルーターを自動で探すかを {v} にする
+    Set-NetIPInterface.ManagedAddressConfiguration | アドレスを DHCP などから受け取るかを {v} にする
+    Set-NetIPInterface.OtherStatefulConfiguration | アドレスのほかの設定を DHCP などから受け取るかを {v} にする
+    Set-NetIPInterface.WeakHostSend | ほかのアダプターのアドレスを、送り元にして送れるかを {v} にする
+    Set-NetIPInterface.WeakHostReceive | ほかのアダプターのアドレスあての通信も受け取るかを {v} にする
+    Set-NetIPInterface.IgnoreDefaultRoutes | 既定の経路を、自動では足さないかを {v} にする
+    Set-NetIPInterface.AdvertisedRouterLifetime | 知らせる既定の経路の期間を {v} にする
+    Set-NetIPInterface.AdvertiseDefaultRoute | 既定のルーターとして知らせるかを {v} にする
+    Set-NetIPInterface.CurrentHopLimit | 通れるルーターの数を {v} 台までにする
+    Set-NetIPInterface.ForceArpNdWolPattern | ARP などの通信でパソコンを起こすかを {v} にする
+    Set-NetIPInterface.DirectedMacWolPattern | 自分の MAC アドレスあての通信でパソコンを起こすかを {v} にする
+    Set-NetIPInterface.EcnMarking | 混み具合を知らせる印（ECN）の付け方を {v} にする
+    Set-NetIPInterface.AutomaticMetric | 優先度の値を、速さから自動で決めるかを {v} にする
+    Get-DnsClientCache.Entry | 名前が {v} のものにする
+    Get-DnsClientCache.Section | 返事の中の区分が {v} のものにする
+    Get-DnsClientCache.TimeToLive | 残り時間が {v} 秒のものにする
+    Get-DnsClientCache.DataLength | データの長さが {v} のものにする
+    Get-DnsClientCache.Data | データが {v} のものにする
+    Resolve-DnsName.CacheOnly | このパソコンの DNS キャッシュだけで調べる
+    Resolve-DnsName.DnssecOk | DNSSEC の署名の情報も求める
+    Resolve-DnsName.DnssecCd | DNSSEC の検証をしないように、サーバーに頼む
+    Resolve-DnsName.LlmnrNetbiosOnly | DNS を使わず、LLMNR と NetBIOS だけで調べる
+    Resolve-DnsName.LlmnrFallback | DNS で見つからなければ、LLMNR でも調べる
+    Resolve-DnsName.LlmnrOnly | LLMNR だけで調べる
+    Resolve-DnsName.NetbiosFallback | DNS で見つからなければ、NetBIOS でも調べる
+    Resolve-DnsName.NoIdn | 日本語などのドメイン名を、英数字の形に変えずに調べる
+    Resolve-DnsName.NoRecursion | 聞いたサーバーに、ほかのサーバーへ問い合わせさせない
+    Resolve-DnsName.QuickTimeout | 待つ時間を短くする
+    Resolve-DnsName.TcpOnly | UDP を使わず、TCP だけで聞く
+    Test-Connection.Ping | ping で調べる（ふつうは、書かなくてもこうなる）
+    Test-Connection.ResolveDestination | 相手の名前を DNS で調べて出す
+    Test-Connection.MaxHops | 通るルーターを {v} 台までにする
+    Test-Connection.BufferSize | 1 回に送る大きさを {v} バイトにする
+    Test-Connection.TimeToLive | 通れるルーターの数（TTL）を {v} にする
+    Test-Connection.DontFragment | 途中で分割しないように印を付けて送る
+    Test-Connection.MtuSize | 相手まで分割せずに送れる大きさ（MTU）を調べる
+    Test-NetConnection.Hops | 経路を {v} 台までたどる
+    Test-NetConnection.DiagnoseRouting | どの経路とアダプターを使うかを調べる
+    Test-NetConnection.ConstrainSourceAddress | 送り元の IP アドレスを {v} にして調べる
+    Test-NetConnection.ConstrainInterface | 番号が {v} のネットワークアダプターを使って調べる
+    Get-VpnConnection.AllUserConnection | すべてのユーザーで使う接続を出す
+
+    HttpVersion | HTTP の版を {v} にする
+    SslProtocol | 使える TLS の版を {v} にする
+    OperationTimeoutSeconds | 途中で {v} 秒データが来なければ、やめる
+    SkipHeaderValidation | ヘッダーの書き方が正しいかを確かめずに送る
+    AllowInsecureRedirect | HTTPS から HTTP へのリダイレクトも許す
+    PreserveAuthorizationOnRedirect | リダイレクト先にも、認証の情報（Authorization ヘッダー）を送る
+    PreserveHttpMethodOnRedirect | リダイレクト先にも、同じ種類の要求（POST など）を送る
+    UnixSocket | ネットワークの代わりに、Unix ソケット {v} につなぐ
+    ProxyUseDefaultCredentials | プロキシの認証に、今のユーザーを使う
+    TransferEncoding | 送る中身の区切り方や圧縮（Transfer-Encoding）を {v} にする
+    Invoke-WebRequest,Invoke-RestMethod.Certificate | クライアント証明書を {v} にする
+    Invoke-RestMethod.MaximumFollowRelLink | 続きのページを {v} 回までたどる
+    Start-BitsTransfer.HttpMethod | HTTP の要求の種類を {v} にする
+    Start-BitsTransfer.TransferPolicy | 従量制の回線などで送り受けしてよいかを {v} にする
+    Start-BitsTransfer.UseStoredCredential | 保存してある認証の情報を使う相手を {v} にする
+    Start-BitsTransfer.ProxyBypass | プロキシを使わない宛先を {v} にする
+    Start-BitsTransfer.ProxyList | 使うプロキシの一覧を {v} にする
+    Start-BitsTransfer.ProxyUsage | プロキシの決め方を {v} にする
+    Start-BitsTransfer.RetryInterval | 失敗したら、{v} 秒あけてやり直す
+    Start-BitsTransfer.RetryTimeout | {v} 秒続けて失敗したら、あきらめる
+    Start-BitsTransfer.Suspended | 止めた状態で作る（Resume-BitsTransfer で始める）
+    Start-BitsTransfer.TransferType | 向きを {v} にする（Download か Upload など）
+    Send-MailMessage.DeliveryNotificationOption | 届いたかの知らせを受け取る条件を {v} にする
+    Send-MailMessage.ReplyTo | 返信の宛先を {v} にする
+
+    ScopeName | クラスターの共有の名前の範囲を {v} にする
+    SmbInstance | SMB の種類を {v} にする（ふつうの共有は Default）
+    ContinuouslyAvailable | クラスターで切り替わっても使い続けられるようにするかを {v} にする
+    FolderEnumerationMode | 開けないファイルを一覧に出さないかを {v} にする（AccessBased は出さない）
+    CachingMode | オフラインで使うための保存の方法を {v} にする
+    LeasingMode | 開いたファイルを相手側にためておく方法を {v} にする
+    ConcurrentUserLimit | 同時に使える人数を {v} 人までにする（0 なら制限なし）
+    EncryptData | 通信を暗号化するかを {v} にする
+    New-SmbShare.SecurityDescriptor | アクセス権を、SDDL の {v} で決める
+    New-SmbShare.Temporary | Windows を再起動すると消える共有にする
+    CATimeout | 切り替わったときに、つなぎ直しを {v} 秒待つ
+    Get-SmbShare.Scoped | クラスターの範囲が付いているかが {v} のものにする
+    Get-SmbShare.Special | 管理用の特別な共有（C$ など）かが {v} のものにする
+    Get-SmbShare.ShareState | 共有の状態が {v} のものにする
+    Get-SmbShare.AvailabilityType | 使い続けられるしくみの種類が {v} のものにする
+    Get-SmbSession,Get-SmbOpenFile,Close-SmbOpenFile.SessionId | 接続の番号を {v} にする
+    ClientComputerName | つないでいるパソコンを {v} にする
+    ClientUserName | つないでいるユーザーを {v} にする
+    ClusterNodeName | クラスターの中のサーバーを {v} にする
+    Get-SmbOpenFile,Close-SmbOpenFile.FileId | 開いているファイルの番号を {v} にする
+    New-SmbMapping.SaveCredentials | ユーザー名とパスワードを保存する
+    New-SmbMapping.HomeFolder | 自分のホームフォルダーにつなぐ
+    New-SmbMapping.RequireIntegrity | 改ざんを防ぐ署名を必須にするかを {v} にする
+    New-SmbMapping.RequirePrivacy | 暗号化を必須にするかを {v} にする
+    New-SmbMapping.UseWriteThrough | 書き込みを、ためずにすぐ書き込むかを {v} にする
+    Remove-SmbMapping.UpdateProfile | 次のサインインでも、つながないようにする
+
+    Get-PnpDevice.FriendlyName | 名前が {v} の機器にする
+    FriendlyName | 表示用の名前を {v} にする
+    Get-Disk,Get-PhysicalDisk.SerialNumber | シリアル番号が {v} のものにする
+    Get-Partition,New-Partition,Remove-Partition,Resize-Partition.Offset | 始まりの位置（バイト）を {v} にする
+    DiskId | ディスクの内部の番号を {v} にする
+    Get-Volume,Get-Disk,Format-Volume.Partition | パーティション {v} のものにする
+    StorageSubSystem | 記憶域のシステムを {v} にする
+    StorageNode | クラスターの中のサーバーを {v} にする
+    Get-Disk,Get-PhysicalDisk,Initialize-Disk.VirtualDisk | 仮想ディスク {v} のものにする
+    Get-Partition.Volume | ボリューム {v} のものにする
+    StoragePool | 記憶域プール {v} のものにする
+    StorageJob | 記憶域の作業 {v} に関係するものにする
+    StorageType | ファイルの種類を {v} にする（ISO、VHD、VHDX）
+    Set-Disk.Guid | ディスクの GUID を {v} にする
+    Set-Disk.IsOffline | オフラインにするかを {v} にする
+    Set-Disk.IsReadOnly | 読み取り専用にするかを {v} にする
+    Set-Disk.Signature | MBR のディスクの署名を {v} にする
+    Get-Disk.iSCSISession | iSCSI のセッション {v} のものにする
+    Get-Disk.iSCSIConnection | iSCSI の接続 {v} のものにする
+    Get-Partition.Disk | ディスク {v} のものにする
+    Clear-Disk.RemoveOEM | メーカーの回復用のパーティションも消す
+    Clear-Disk.Sanitize | 元に戻せないように、機器の機能で完全に消す
+    Dismount-DiskImage.DevicePath | 外すイメージの、機器としての場所を {v} にする
+    Mount-DiskImage.Access | 開き方を {v} にする（ReadOnly は読むだけ、ReadWrite は書き込みもできる）
+    Mount-DiskImage.NoDriveLetter | ドライブの文字を付けない
+    New-Partition.DiskPath | ディスクの場所を {v} にする
+    New-Partition.Alignment | 始まりの位置を {v} バイトの倍数にそろえる
+    New-Partition.MbrType | MBR のディスクでの種類を {v} にする
+    New-Partition.GptType | GPT のディスクでの種類を、GUID の {v} にする
+    New-Partition.IsHidden | 隠しパーティションにする
+    New-Partition.IsActive | Windows を起動できるパーティションにする（MBR のディスク）
+    Format-Volume.AllocationUnitSize | 書き込みの単位（クラスター）を {v} バイトにする
+    Format-Volume.Compress | ファイルを圧縮して保存するようにする
+    Format-Volume.ShortFileNameSupport | 古い形の短い名前（8.3 形式）も付けるかを {v} にする
+    Format-Volume.SetIntegrityStreams | 壊れていないかを確かめる情報を付けるかを {v} にする（ReFS）
+    Format-Volume.UseLargeFRS | ファイルの管理情報の場所を大きく取る（とても大きなファイルや細切れのファイル向け）
+    Format-Volume.DisableHeatGathering | よく使う場所の記録を取らない
+    Format-Volume.IsDAX | 不揮発性メモリを直接読み書きする形にするかを {v} にする
+    Get-Volume.DiskImage | ディスクイメージ {v} のものにする
+    Get-Volume.StorageFileServer | 記憶域のファイルサーバー {v} のものにする
+    Get-Volume.FileShare | 共有 {v} のあるものにする
+    Get-PhysicalDisk.StorageEnclosure | 筐体（エンクロージャ） {v} の中のものにする
+    Get-PhysicalDisk.StorageScaleUnit | スケールユニット {v} の中のものにする
+    Get-PhysicalDisk.StorageChassis | シャーシ {v} の中のものにする
+    Get-PhysicalDisk.StorageRack | ラック {v} の中のものにする
+    Get-PhysicalDisk.StorageSite | 設置場所 {v} の中のものにする
+    Get-PhysicalDisk.VirtualRangeMin | 仮想ディスクの、{v} の位置から後ろを受け持つものにする
+    Get-PhysicalDisk.VirtualRangeMax | 仮想ディスクの、{v} の位置までを受け持つものにする
+    Get-PhysicalDisk.HasAllocations | 使われている所があるかが {v} のものにする
+    Get-PhysicalDisk.SelectedForUse | データの置き場所に選ばれているかが {v} のものにする
+    Get-PhysicalDisk.NoRedundancy | 予備のないデータが入っているものにする
+    Get-PhysicalDisk.HasMetadata | 記憶域プールの管理情報が入っているものにする
+    Get-PhysicalDisk.PhysicallyConnected | そのサーバーに直接つながっているものにする
+    Get-PhysicalDisk.Usage | 使いみちが {v} のものにする
+    Get-PhysicalDisk.Manufacturer | メーカーが {v} のものにする
+    Get-PhysicalDisk.Model | 型番が {v} のものにする
+    Get-PhysicalDisk.CanPool | 記憶域プールに入れられるかが {v} のものにする
+    Get-PhysicalDisk.HealthStatus | 正常かどうかの状態が {v} のものにする
+    Optimize-Volume.ReTrim | SSD に、使っていない場所を知らせる（トリム）
+    Optimize-Volume.Analyze | 調べるだけで、最適化はしない
+    Optimize-Volume.Defrag | ばらばらになったデータを並べ直す（デフラグ）
+    Optimize-Volume.SlabConsolidate | 仮想ディスクの割り当て単位（スラブ）をまとめる
+    Optimize-Volume.TierOptimize | よく使うデータを、速いディスクに移す
+    Optimize-Volume.NormalPriority | 優先度を下げずに、ふつうの速さで行う
+    Repair-Volume.OfflineScanAndFix | ドライブをいったん使えなくして、調べて直す
+    Repair-Volume.SpotFix | 前に調べて見つかった問題だけを、短い時間で直す
+    Get-BitLockerVolume.MountPoint | ドライブを {v} にする
+    Checkpoint-Computer.RestorePointType | 復元ポイントの種類を {v} にする
+    Get-ComputerRestorePoint.LastStatus | 最後の復元がうまくいったかを出す
+    Get-ComputerRestorePoint.RestorePoint | 復元ポイントの番号を {v} にする
+
+    New-ScheduledTaskPrincipal.UserId | 動かすユーザーを {v} にする
+    New-ScheduledTaskPrincipal.GroupId | 動かすグループを {v} にする
+    New-ScheduledTaskPrincipal.LogonType | サインインの方法を {v} にする（Interactive は、サインインしている間だけ動く）
+    New-ScheduledTaskPrincipal.ProcessTokenSidType | プロセスに付ける SID の種類を {v} にする
+    New-ScheduledTaskPrincipal.RequiredPrivilege | 必要な特権を {v} にする
+    New-ScheduledTaskTrigger.RandomDelay | 最大 {v} までの間で、始まりをランダムに遅らせる
+    New-ScheduledTaskTrigger.User | サインインを待つユーザーを {v} にする
+    New-ScheduledTaskSettingsSet.DisallowDemandStart | 手動では動かせないようにする
+    New-ScheduledTaskSettingsSet.DisallowHardTerminate | 強制終了できないようにする
+    New-ScheduledTaskSettingsSet.Compatibility | タスクスケジューラの版を {v} に合わせる
+    New-ScheduledTaskSettingsSet.DeleteExpiredTaskAfter | 期限が切れてから {v} たったら、タスクを消す
+    New-ScheduledTaskSettingsSet.AllowStartIfOnBatteries | バッテリーで動いているときも始める
+    New-ScheduledTaskSettingsSet.DontStopIfGoingOnBatteries | バッテリーに切り替わっても止めない
+    New-ScheduledTaskSettingsSet.Disable | 無効にした状態で作る
+    New-ScheduledTaskSettingsSet.Hidden | タスクスケジューラの画面では、隠しタスクにする
+    New-ScheduledTaskSettingsSet.RunOnlyIfIdle | パソコンを使っていないときだけ動かす
+    New-ScheduledTaskSettingsSet.IdleDuration | 使っていない時間が {v} 続いたら動かす
+    New-ScheduledTaskSettingsSet.IdleWaitTimeout | 使っていない状態になるまで、{v} 待つ
+    New-ScheduledTaskSettingsSet.DontStopOnIdleEnd | パソコンを使い始めても止めない
+    New-ScheduledTaskSettingsSet.RestartOnIdle | また使っていない状態になったら、動かし直す
+    New-ScheduledTaskSettingsSet.RunOnlyIfNetworkAvailable | ネットワークにつながっているときだけ動かす
+    New-ScheduledTaskSettingsSet.NetworkId | つながっているかを調べるネットワークの ID を {v} にする
+    New-ScheduledTaskSettingsSet.NetworkName | つながっているかを調べるネットワークの名前を {v} にする
+    New-ScheduledTaskSettingsSet.DisallowStartOnRemoteAppSession | リモートのアプリのセッションでは始めない
+    New-ScheduledTaskSettingsSet.StartWhenAvailable | 決めた時刻に動かせなかったら、あとで動かす
+    New-ScheduledTaskSettingsSet.WakeToRun | スリープ中なら、パソコンを起こして動かす
+    New-ScheduledTaskSettingsSet.ExecutionTimeLimit | {v} たっても終わらなければ止める（書かなければ 3 日）
+    New-ScheduledTaskSettingsSet.MultipleInstances | 前の回がまだ動いているときの動きを {v} にする（IgnoreNew は始めない、Queue は終わるのを待つ、Parallel は同時に動かす）
+    New-ScheduledTaskSettingsSet.RestartCount | 失敗したら、{v} 回までやり直す
+    New-ScheduledTaskSettingsSet.RestartInterval | 失敗したら、{v} あけてやり直す
+    New-ScheduledTaskSettingsSet.MaintenanceExclusive | 自動メンテナンスのときは、ほかのタスクと同時に動かさない
+    New-ScheduledTaskSettingsSet.MaintenancePeriod | 自動メンテナンスで、{v} ごとに 1 回動かす
+    New-ScheduledTaskSettingsSet.MaintenanceDeadline | {v} たっても自動メンテナンスで終わっていなければ、緊急のメンテナンスで動かす
+    New-ScheduledTaskSettingsSet.Priority | 優先度を {v} にする（0 がいちばん高く、10 がいちばん低い。書かなければ 7）
+    Register-ScheduledTask.Xml | タスクの内容を、XML の {v} で決める
+    Register-ScheduledJob.MaxResultCount | 結果を {v} 回分まで残す
+    Register-ScheduledJob.RunEvery | {v} ごとに動かす
+    Register-ScheduledJob.RunNow | 登録したら、すぐに 1 回動かす
+    Register-ScheduledJob.ScheduledJobOption | 細かい設定を {v} にする
+    RunAs32 | 32 ビットの PowerShell で動かす
+    Start-Job.DefinitionName | 登録してあるジョブの名前を {v} にする
+    Start-Job.DefinitionPath | 登録してあるジョブの場所を {v} にする
+    Start-Job.PSVersion | 動かす PowerShell の版を {v} にする
+    Start-ThreadJob.StreamingHost | 画面への出力の渡し先を {v} にする
+    Get-Job,Remove-Job.Command | 動かしているコマンドが {v} のジョブにする
+    Get-Job.IncludeChildJob | 中の子ジョブも出す
+    Get-Job.ChildJobState | 子ジョブの状態が {v} のものにする
+    Get-Job.HasMoreData | まだ受け取っていない結果があるかが {v} のものにする
+    Receive-Job.Location | {v} で動いたジョブの結果だけを受け取る
+    Receive-Job.NoRecurse | 子ジョブの結果は受け取らない
+    Receive-Job.WriteEvents | 待っている間に、ジョブの状態の変化も出す
+    Receive-Job.WriteJobInResults | 結果の前に、ジョブの情報も出す
+
+    Find-Module,Find-Package,Install-Package.Command | コマンド {v} が入っているものにする
+    Includes | 入っているものの種類が {v} のものにする
+    DscResource | DSC のリソース {v} が入っているものにする
+    RoleCapability | 役割の定義（ロール機能） {v} が入っているものにする
+    PackageManagementProvider | パッケージを管理するしくみを {v} にする
+    ForceBootstrap | 必要な管理のしくみがなければ、聞かずに入れる
+    NoPathUpdate | 入れた場所を PATH に足さない
+    PublishLocation | モジュールを公開する宛先を {v} にする
+    ScriptSourceLocation | スクリプトを取ってくる宛先を {v} にする
+    ScriptPublishLocation | スクリプトを公開する宛先を {v} にする
+    Set-PSRepository.SourceLocation | モジュールを取ってくる宛先を {v} にする
+    SkipDependencyCheck | 必要なほかのモジュールがあるかを確かめない
+    AdditionalArguments | インストーラーに渡す引数を {v} にする
+    IncludeWindowsInstaller | Windows インストーラー（.msi）で入れたものも対象にする
+    IncludeSystemComponent | 一覧に出ないシステム用のものも対象にする
+    InstallUpdate | 更新プログラムとして入れたものも対象にする
+    TemporaryPath | 作業用のフォルダーを {v} にする
+    AuthenticodeCheck | 署名を確かめてから入れる
+    Find-PSResource.CommandName | コマンド {v} が入っているものにする
+    Find-PSResource.DscResourceName | DSC のリソース {v} が入っているものにする
+    Install-PSResource.Reinstall | もう入っていても、入れ直す
+    Install-PSResource.RequiredResourceFile | 入れるものの一覧を書いたファイルを {v} にする
+    Install-PSResource.RequiredResource | 入れるものの一覧を {v}（ハッシュテーブルか JSON）にする
+    Publish-Module.NuGetApiKey | 公開先の API キーを {v} にする
+    Publish-Module.FormatVersion | モジュールの形式の版を {v} にする
+    Publish-Module,New-ModuleManifest.Tags | 検索のためのタグを {v} にする
+    ReleaseNotes | 変更の内容を {v} にする
+    LicenseUri | 使用許諾のページを {v} にする
+    IconUri | アイコンの画像の URL を {v} にする
+    ProjectUri | プロジェクトのページを {v} にする
+    Add-AppxPackage.DependencyPath | 必要なほかのパッケージの場所を {v} にする
+    Add-AppxPackage.RequiredContentGroupOnly | 動かすのに必要な中身だけを入れる
+    Add-AppxPackage.Register | フォルダーにあるアプリを、コピーせずに登録する
+    Add-AppxPackage.RegisterByFamilyName | パソコンに入っているアプリを、名前で登録する
+    Add-AppxPackage.AppInstallerFile | .appinstaller ファイルを使って入れる
+    Add-AppxPackage.Stage | 登録はせず、ファイルだけを置く
+    Add-AppxPackage.MainPackage | 中心になるパッケージを {v} にする
+    Add-AppxPackage.DependencyPackages | 必要なほかのパッケージを {v} にする
+    Add-AppxPackage.DisableDevelopmentMode | 開発用ではなく、ふつうのアプリとして登録し直す
+    Add-AppxPackage.ForceApplicationShutdown | そのアプリや、関係するアプリが動いていたら閉じる
+    Add-AppxPackage.ForceTargetApplicationShutdown | そのアプリが動いていたら閉じる
+    Add-AppxPackage.ForceUpdateFromAnyVersion | 古い版にも入れ替えられるようにする
+    Add-AppxPackage.InstallAllResources | 使わない言語などのファイルも、すべて入れる
+    Add-AppxPackage.Update | 入っているアプリに足す形で入れる
+    Add-AppxPackage.ExternalPackages | 外部にあるパッケージを {v} にする
+    Add-AppxPackage.OptionalPackages | 追加のパッケージの名前を {v} にする
+    Add-AppxPackage.RelatedPackages | 関係するパッケージの場所を {v} にする
+    Get-AppxPackage,Add-AppxPackage.Volume | アプリを置くドライブを {v} にする
+    Get-AppxPackage,Remove-AppxPackage.User | ユーザーを {v} にする
+    Get-AppxPackage.PackageTypeFilter | パッケージの種類が {v} のものにする
+    Get-AppxPackage.Publisher | 発行元が {v} のものにする
+    Remove-AppxPackage.Package | 消すアプリのパッケージの名前を {v} にする
+    Remove-AppxPackage.PreserveApplicationData | アプリのデータは残す
+
+    PSProvider | ドライブの種類（プロバイダー）を {v} にする
+    LiteralName | 名前を {v} にする（* なども、ただの文字として読む）
+    CodeSigningCert | コードに署名できる証明書だけにする（Cert ドライブ）
+    DocumentEncryptionCert | 文書を暗号化できる証明書だけにする（Cert ドライブ）
+    Eku | 使いみち（EKU）に {v} を含む証明書だけにする（Cert ドライブ）
+    ExpiringInDays | {v} 日以内に期限が切れる証明書だけにする（Cert ドライブ）
+    SSLServerAuthentication | Web サーバー用の証明書だけにする（Cert ドライブ）
+    Remove-Item.DeleteKey | 証明書の秘密鍵も消す（Cert ドライブ）
+    Get-Location.PSDrive | ドライブ {v} の中での、今の場所を出す
+    Get-Location.Stack | Push-Location で覚えた場所の一覧を出す
+    Resolve-Path.RelativeBasePath | 相対パスのもとになる場所を {v} にする
+    Get-FileHash.InputStream | 計算するもとを、ストリームの {v} にする
+    Get-Clipboard.TextFormatType | 文字の種類を {v} にする
+    Set-Clipboard.AsOSC52 | SSH の先から、つなぐ元のパソコンのクリップボードに入れる（OSC52 に対応した端末で使える）
+    Set-Clipboard.AsHtml | HTML として入れる
+    Switch-Process.WithCommand | 入れ替えて動かすコマンドを {v} にする
+    Start-Process.LoadUserProfile | -Credential のユーザーのプロファイルも読み込む
+    Start-Process.UseNewEnvironment | 今の PowerShell で変えた環境変数を渡さず、もとの環境変数で動かす
+    Wait-Process.Any | どれか 1 つが終わったら、待つのをやめる
+    Set-Service,New-Service.SecurityDescriptorSddl | サービスのアクセス権を、SDDL の {v} で決める
+    Set-Acl.ClearCentralAccessPolicy | 集約型アクセスポリシーを外す
+    Set-Acl.CentralAccessPolicy | 集約型アクセスポリシーを {v} にする
+    Get-Acl.AllCentralAccessPolicies | 使える集約型アクセスポリシーの情報も出す
+    Add-Computer.Server | つなぐドメインコントローラーを {v} にする
+    Add-Computer.UnjoinDomainCredential | 今のドメインから抜けるときのユーザーを {v} にする
+    Add-Computer.Unsecure | 安全でない接続でドメインに入れる
+    LocalCredential | 相手のパソコンにつなぐユーザーを {v} にする
+    Rename-Computer.DomainCredential | ドメインにつなぐユーザーを {v} にする
+    Set-LocalUser.UserMayChangePassword | 本人がパスワードを変えられるかを {v} にする
+    Get-EventLog.AsBaseObject | もとの形（System.Diagnostics.EventLogEntry）のまま返す
+    Get-EventLog.Index | 記録の番号を {v} にする
+    Write-EventLog.EventId | イベントの番号を {v} にする
+    Write-EventLog.Category | イベントの分類の番号を {v} にする
+    Write-EventLog.RawData | 一緒に記録するデータを {v}（バイトの並び）にする
+    New-EventLog.CategoryResourceFile | 分類の名前が入ったファイルを {v} にする
+    New-EventLog.MessageResourceFile | メッセージの文が入ったファイルを {v} にする
+    New-EventLog.ParameterResourceFile | メッセージに入れる文字が入ったファイルを {v} にする
+
+    Add-Printer.ConnectionName | 共有プリンターの場所を {v} にする
+    Add-Printer.Comment | コメントを {v} にする
+    Add-Printer.Location | 置き場所の説明を {v} にする
+    Add-Printer.Datatype | 印刷データの形式を {v} にする
+    Add-Printer.DriverName | ドライバーを {v} にする
+    Add-Printer.PortName | ポートを {v} にする
+    Add-Printer.StartTime | 使える時間の始まりを、0 時からの {v} 分後にする
+    Add-Printer.UntilTime | 使える時間の終わりを、0 時からの {v} 分後にする
+    Add-Printer.KeepPrintedJobs | 印刷したものを、消さずに残す
+    Add-Printer.SeparatorPageFile | 印刷の間にはさむ仕切りのページを {v} にする
+    Add-Printer.Shared | ネットワークで共有する
+    Add-Printer.ShareName | 共有する名前を {v} にする
+    Add-Printer.PermissionSDDL | アクセス権を、SDDL の {v} で決める
+    Add-Printer.PrintProcessor | 印刷データの処理のしかた（プリントプロセッサ）を {v} にする
+    Add-Printer.Published | Active Directory に載せる
+    Add-Printer.RenderingMode | 印刷データを作る側を {v} にする（SSR はサーバー、CSR は印刷する側）
+    Add-Printer.DisableBranchOfficeLogging | 支社から直接印刷するときの記録を取らない
+    Add-Printer.BranchOfficeOfflineLogSizeMB | 支社から直接印刷するときの記録を {v} MB までにする
+    Add-Printer.WorkflowPolicy | 印刷の前後にアプリを動かすかを {v} にする
+    Add-Printer.DeviceURL | プリンターの URL を {v} にする
+    Add-Printer.DeviceUUID | プリンターの UUID を {v} にする
+    PrinterObject | プリンターを {v}（Get-Printer の結果）にする
+
+    Get-AuthenticodeSignature,Set-AuthenticodeSignature.Content | ファイルの代わりに、中身のバイトの並び {v} を使う
+    SourcePathOrExtension | 中身の種類を決めるファイル名か拡張子を {v} にする
+    Set-AuthenticodeSignature.Certificate | 署名に使う証明書を {v} にする
+    Set-AuthenticodeSignature.IncludeChain | 署名に含める証明書の範囲を {v} にする
+    Set-AuthenticodeSignature.TimestampServer | 署名した時刻を証明するサーバーを {v} にする
+    HashAlgorithm | ハッシュの計算の方法を {v} にする
+    Export-PfxCertificate.NoProperties | 表示名などの追加の情報を入れない
+    Export-PfxCertificate.CryptoAlgorithmOption | 暗号化の方法を {v} にする
+    Export-PfxCertificate.ChainOption | 発行元の証明書も含めるかを {v} にする
+    Export-PfxCertificate.ProtectTo | パスワードなしで開けるユーザーやグループを {v} にする
+    Export-PfxCertificate.PFXData | 書き出すもとを {v}（Get-PfxData の結果）にする
+    Import-PfxCertificate.Exportable | あとで秘密鍵も書き出せるようにする
+    Import-PfxCertificate.ProtectPrivateKey | 秘密鍵の守り方を {v} にする
+    New-SelfSignedCertificate.NotBefore | 使い始める日時を {v} にする
+    New-SelfSignedCertificate.SerialNumber | シリアル番号を {v} にする
+    New-SelfSignedCertificate.SecurityDescriptor | 秘密鍵のアクセス権を {v} にする
+    New-SelfSignedCertificate.TextExtension | 拡張の項目を、文字列の {v} で足す
+    New-SelfSignedCertificate.Extension | 拡張の項目を {v} にする
+    New-SelfSignedCertificate.HardwareKeyUsage | ハードウェアでの鍵の使いみちを {v} にする
+    New-SelfSignedCertificate.KeyUsageProperty | 秘密鍵でできることを {v} にする
+    New-SelfSignedCertificate.KeyUsage | 証明書の使いみちを {v} にする
+    New-SelfSignedCertificate.KeyProtection | 秘密鍵を使うときの確認の強さを {v} にする
+    New-SelfSignedCertificate.KeyExportPolicy | 秘密鍵を書き出せるかを {v} にする
+    New-SelfSignedCertificate.KeyLength | 鍵の長さを {v} ビットにする
+    New-SelfSignedCertificate.KeyAlgorithm | 鍵の方式を {v} にする
+    New-SelfSignedCertificate.SmimeCapabilities | メールの暗号化（S/MIME）で使える方式の情報を入れる
+    New-SelfSignedCertificate.ExistingKey | 新しく作らず、もうある鍵を使う
+    New-SelfSignedCertificate.KeyLocation | 鍵を置く場所を {v} にする
+    New-SelfSignedCertificate.SignerReader | 署名する証明書の入った、スマートカードの読み取り機を {v} にする
+    New-SelfSignedCertificate.Reader | 鍵を置く、スマートカードの読み取り機を {v} にする
+    New-SelfSignedCertificate.SignerPin | 署名する証明書の PIN を {v} にする
+    New-SelfSignedCertificate.Pin | 鍵の PIN を {v} にする
+    New-SelfSignedCertificate.KeyDescription | 鍵の説明を {v} にする
+    New-SelfSignedCertificate.KeyFriendlyName | 鍵の表示名を {v} にする
+    New-SelfSignedCertificate.Container | 鍵の入れ物の名前を {v} にする
+    New-SelfSignedCertificate.Provider | 鍵を作るしくみ（プロバイダー）を {v} にする
+    New-SelfSignedCertificate.CurveExport | 楕円曲線の情報の書き方を {v} にする
+    New-SelfSignedCertificate.KeySpec | 古い方式での鍵の種類を {v} にする
+    New-SelfSignedCertificate.SuppressOid | 入れない拡張の項目を {v} にする
+    New-SelfSignedCertificate.AlternateSignatureAlgorithm | 署名を、PKCS#1 v2.1 の方式（RSASSA-PSS）にする
+    New-SelfSignedCertificate.TestRoot | テスト用のルート証明書で署名する
+    New-SelfSignedCertificate.Signer | 署名する証明書を {v} にする
+    New-SelfSignedCertificate.CloneCert | もとにする証明書を {v} にする
+
+    Get-Member.View | 出す範囲を {v} にする（Extended は後から足されたもの、Adapted は .NET のもの、Base はもとの型のもの）
+    Format-Table,Format-List,Format-Wide,Format-Custom.View | 出し方の決まり（ビュー）を {v} にする
+    ShowError | 表示の途中で起きたエラーを、エラーとして出す
+    DisplayError | 表示の途中でエラーになった項目に、#ERR と出す
+    Expand | 一覧を持つものの出し方を {v} にする（EnumOnly は中身だけ、CoreOnly は全体だけ、Both は両方）
+    Format-Custom.Depth | 中の項目を {v} 段まで出す
+    ConvertTo-Xml,Export-Clixml.Depth | 入れ子を {v} 段まで書く
+    Format-Hex.Offset | はじめの {v} バイトを飛ばす
+    Write-Information.Tags | 文に付けるタグを {v} にする
+    CaseInsensitive | 大文字と小文字を区別せずに、同じものを 1 つにする
+    Get-Unique.OnType | 種類ごとに 1 つだけ出す
+    SecondValue | 2 つ目の値を {v} にする（ScriptProperty では、値を入れるときの処理）
+    Add-Member.NotePropertyMembers | 足す項目を {v}（ハッシュテーブル）にする
+    Get-Date,Set-Date.DisplayHint | 画面に出す部分を {v} にする（Date は日付、Time は時刻、DateTime は両方）
+    Get-Date.Millisecond | ミリ秒を {v} にする
+    Set-Date.Date | 日時を {v} にする
+    Set-Date.Adjust | 今の日時から {v} ずらす
+    Measure-Command.Expression | {v} にかかる時間を計る
+    Trace-Command.Expression | {v} を動かして、記録を取る
+    Trace-Command.Command | コマンド {v} を動かして、記録を取る
+    Trace-Command.ListenerOption | 記録の 1 行ごとに、{v} の情報も付ける
+    Trace-Command.Debugger | 記録をデバッガーに送る
+    Trace-Command.PSHost | 記録を画面に出す
+    New-Guid.Empty | すべて 0 の GUID を作る
+    Join-String.FormatString | 1 つずつ {v} の形にしてからつなぐ（{0} に値が入る）
+    Get-Culture.NoUserOverrides | ユーザーが変えた書き方を使わず、もとの地域の設定を出す
+    Import-PowerShellDataFile.SkipLimitCheck | 大きさの制限を外す（中身を信頼できるファイルだけに使う）
+    Import-Clixml.IncludeTotalCount | はじめに、全部の個数も出す
+    Import-Clixml.Skip | はじめの {v} 個を飛ばす
+    Import-Clixml.First | はじめの {v} 個だけにする
+    ConvertFrom-Json.DateKind | 日時の読み方を {v} にする
+    ConvertTo-Json.EscapeHandling | 特別な文字の書き方を {v} にする（EscapeNonAscii は、日本語などを \\u の形にする）
+    ConvertFrom-Markdown.AsVT100EncodedString | 端末で色や太字が付く文字列にする
+    ConvertFrom-StringData.StringData | もとの文字列を {v} にする
+    ConvertFrom-SecureString.SecureString | もとの暗号化した文字列を {v} にする
+    ConvertTo-SecureString.String | もとの文字列を {v} にする
+    ConvertTo-Html.PreContent | 表の前に {v} を入れる
+    ConvertTo-Html.PostContent | 表の後ろに {v} を入れる
+    ConvertTo-Html.Meta | meta タグを {v} にする
+    ConvertTo-Html.Charset | ページの文字コードを {v} にする
+    ConvertTo-Html.Transitional | 文書の種類を XHTML Transitional にする
+    ConvertTo-Xml.As | 結果の形を {v} にする（String は文字列、Stream は文字列の配列、Document は XML）
+    Select-Xml.Content | 探すもとの XML の文字列を {v} にする
+    Select-Xml.Xml | 探すもとの XML を {v} にする
+    Test-Json.Json | 確かめる JSON の文字列を {v} にする
+    Test-Json.Schema | 形の決まり（JSON スキーマ）を {v} にする
+    Test-Json.SchemaFile | 形の決まり（JSON スキーマ）のファイルを {v} にする
+    Test-Json.FetchExternalReference | スキーマの中に書いた外部の URL も読みに行く
+    Compare-Object.SyncWindow | 前後 {v} 個までの範囲で、同じものを探す
+    ForEach-Object.UseNewRunspace | 1 つごとに、新しい実行環境を作る（-Parallel のとき）
+    Write-Error.Exception | もとになる例外を {v} にする
+    Write-Error.ErrorRecord | エラーの情報を {v} にする
+    Write-Error.TargetObject | エラーの起きた相手を {v} にする
+    Write-Error.RecommendedAction | すすめる直し方を {v} にする
+    Write-Error.CategoryActivity | エラーの起きた作業を {v} にする
+    Write-Error.CategoryReason | エラーの理由を {v} にする
+    Write-Error.CategoryTargetName | エラーの起きた相手の名前を {v} にする
+    Write-Error.CategoryTargetType | エラーの起きた相手の種類を {v} にする
+    Write-Progress.SourceId | 進み具合の出どころの番号を {v} にする
+    Out-Default.Transcript | 記録（トランスクリプト）だけに出す
+    Start-Transcript.IncludeInvocationHeader | コマンドを動かした時刻も記録する
+    Start-Transcript.UseMinimalHeader | はじめに書く情報を短くする
+    Where-Object.CEQ | 同じもの（大文字と小文字を区別する）
+    Where-Object.CNE | 違うもの（大文字と小文字を区別する）
+    Where-Object.CGT | より大きいもの（大文字と小文字を区別する）
+    Where-Object.CGE | 以上のもの（大文字と小文字を区別する）
+    Where-Object.CLT | より小さいもの（大文字と小文字を区別する）
+    Where-Object.CLE | 以下のもの（大文字と小文字を区別する）
+    Where-Object.CLike | * などを使った形に合うもの（大文字と小文字を区別する）
+    Where-Object.CNotLike | * などを使った形に合わないもの（大文字と小文字を区別する）
+    Where-Object.CMatch | 正規表現に合うもの（大文字と小文字を区別する）
+    Where-Object.CNotMatch | 正規表現に合わないもの（大文字と小文字を区別する）
+    Where-Object.CContains | その値を含むもの（大文字と小文字を区別する）
+    Where-Object.CNotContains | その値を含まないもの（大文字と小文字を区別する）
+    Where-Object.CIn | 一覧のどれかと同じもの（大文字と小文字を区別する）
+    Where-Object.CNotIn | 一覧のどれとも違うもの（大文字と小文字を区別する）
+
+    Get-Help.Category | 種類を {v} に絞る
+    Get-Help.Component | 関係する製品などを {v} に絞る
+    Get-Help.Functionality | できることを {v} に絞る
+    Get-Help.Role | 使う人の役割を {v} に絞る
+    Update-Help.SourcePath | ヘルプのファイルを取ってくる場所を {v} にする
+    Update-Help.UseDefaultCredentials | 今のユーザーとして認証する
+    FullyQualifiedModule | モジュールを、名前と版の組の {v} で決める
+    Get-Command.ExcludeModule | モジュール {v} のコマンドを除く
+    Get-Command.ShowCommandInfo | コマンドの情報を、ほかのプログラムで使いやすい形で出す
+    Get-Command.ListImported | 今読み込んであるコマンドだけを出す
+    Get-Command.ParameterType | {v} の型の引数を持つものにする
+    Get-Command.UseFuzzyMatching | 打ち間違いがあっても、似た名前を探す
+    Get-Command.FuzzyMinimumDistance | 似た名前を探すときに、違ってよい文字の数を {v} にする
+    Get-Command.UseAbbreviationExpansion | 大文字の部分をつないだ省略形（i-psdf など）で探す
+    Get-Module.PSEdition | {v} 版の PowerShell で使えるものにする（Desktop は 5.1、Core は 7）
+    Get-Module.Refresh | 覚えてある一覧を使わず、調べ直す
+    Import-Module.Assembly | 読み込むアセンブリを {v} にする
+    AsCustomObject | モジュールの代わりに、中の関数をメソッドに持つオブジェクトを返す
+    New-Module.ReturnResult | モジュールではなく、中を動かした結果を返す
+    Get-PSSnapin.Registered | 登録してあるが、読み込んでいないものを出す
+    Show-Command.ErrorPopup | エラーを、別の小さな画面に出す
+    Show-Command.Height | 画面の高さを {v} にする
+    Show-Command.NoCommonParameter | どのコマンドでも使える引数の欄を出さない
+    Clear-History.CommandLine | 履歴から {v} に合うものを消す
+    Visibility | モジュールの外から見えるかを {v} にする
+    Get-PSBreakpoint.Command | コマンド {v} に付けたものにする
+    Set-PSBreakpoint.Column | {v} 文字目で止める
+    Remove-PSBreakpoint.Breakpoint | 消すブレークポイントを {v} にする
+    Register-ObjectEvent.SupportEvent | この登録を、一覧に出さない
+    Register-ObjectEvent.Forward | 起きた出来事を、つないでいるもとのパソコンに送る
+    Register-ObjectEvent.MaxTriggerCount | {v} 回起きたら、待つのをやめる
+    Get-Event.EventIdentifier | 出来事の番号を {v} にする
+    Unregister-Event.SubscriptionId | 登録の番号を {v} にする
+    Get-PSReadLineKeyHandler.Bound | 割り当ててあるキーを出す
+    Get-PSReadLineKeyHandler.Unbound | 割り当てていない動きを出す
+    Set-PSReadLineKeyHandler.BriefDescription | 短い説明を {v} にする
+    Set-PSReadLineKeyHandler.ViMode | vi 風の操作の、{v} のモードで使う割り当てにする
+    Set-PSReadLineOption.ContinuationPrompt | 2 行目からの行の先頭に {v} を出す
+    Set-PSReadLineOption.HistoryNoDuplicates | 履歴をさかのぼるときに、同じものを 1 回だけ出す
+    Set-PSReadLineOption.AddToHistoryHandler | 履歴に残すかを {v} で決める
+    Set-PSReadLineOption.CommandValidationHandler | 動かす前に、入力を {v} で確かめる
+    Set-PSReadLineOption.HistorySearchCursorMovesToEnd | 履歴を探したあと、カーソルを行の終わりに置く
+    Set-PSReadLineOption.MaximumHistoryCount | 履歴を {v} 個まで残す
+    Set-PSReadLineOption.MaximumKillRingCount | 切り取った文字を {v} 個まで覚えておく
+    Set-PSReadLineOption.ShowToolTips | 補完の候補の説明も出す
+    Set-PSReadLineOption.ExtraPromptLineCount | プロンプトに使う行を {v} 行増やす
+    Set-PSReadLineOption.DingTone | 知らせる音の高さを {v} ヘルツにする
+    Set-PSReadLineOption.DingDuration | 知らせる音の長さを {v} ミリ秒にする
+    Set-PSReadLineOption.BellStyle | 間違いの知らせ方を {v} にする（None は何もしない、Audible は音、Visual は画面）
+    Set-PSReadLineOption.CompletionQueryItems | 補完の候補が {v} 個を超えたら、全部出すかを聞く
+    Set-PSReadLineOption.WordDelimiters | 単語の区切りにする文字を {v} にする
+    Set-PSReadLineOption.HistorySearchCaseSensitive | 履歴を探すときに、大文字と小文字を区別する
+    Set-PSReadLineOption.HistorySaveStyle | 履歴をファイルに書くときを {v} にする
+    Set-PSReadLineOption.HistorySavePath | 履歴のファイルを {v} にする
+    Set-PSReadLineOption.AnsiEscapeTimeout | 貼り付けなどの続きの文字を {v} ミリ秒待つ
+    Set-PSReadLineOption.PromptText | 書き方に誤りがあるときに色を変える、プロンプトの部分を {v} にする
+    Set-PSReadLineOption.ViModeIndicator | vi 風の操作で、今のモードの見せ方を {v} にする
+    Set-PSReadLineOption.ViModeChangeHandler | vi 風の操作でモードが変わったときに {v} を動かす
+    Set-PSReadLineOption.Colors | 入力の色を {v}（ハッシュテーブル）にする
+    Set-PSReadLineOption.TerminateOrphanedConsoleApps | 親のプロセスが終わって残ったコンソールのアプリを止める
+    Set-PSReadLineOption.EnableScreenReaderMode | 画面を読み上げるソフトに合わせた動きにする
+    Update-MpSignature.UpdateSource | 定義ファイルを取ってくる場所を {v} にする
+    Get-MpThreatDetection.ThreatID | 見つかったウイルスなどの番号を {v} にする
+
+    Add-Type.UsingNamespace | はじめに読み込む名前空間を {v} にする
+    Add-Type.Language | 書いた言語を {v} にする
+    Add-Type.ReferencedAssemblies | 使うほかのアセンブリを {v} にする
+    Add-Type.OutputAssembly | 作った型を、ファイル {v} に保存する
+    Add-Type.OutputType | 保存する形を {v} にする（Library は DLL、ConsoleApplication は画面で動くプログラム）
+    Add-Type.IgnoreWarnings | コンパイラーの警告を無視する
+    Add-Type.CompilerOptions | コンパイラーに渡す引数を {v} にする
+    Add-Type.CodeDomProvider | コンパイルするしくみを {v} にする
+    Add-Type.CompilerParameters | コンパイラーの設定を {v} にする
+    Update-TypeData.TypeConverter | 型の変換に使う型を {v} にする
+    Update-TypeData.TypeAdapter | 項目を読み替える型を {v} にする
+    Update-TypeData.SerializationMethod | 別の PowerShell に渡すときの変換の方法を {v} にする
+    Update-TypeData.TargetTypeForDeserialization | 受け取った側で戻す型を {v} にする
+    Update-TypeData.SerializationDepth | 別の PowerShell に渡すときに、中の項目を {v} 段まで変換する
+    Update-TypeData.DefaultDisplayProperty | Format-Wide で出す項目を {v} にする
+    Update-TypeData.InheritPropertySerializationSet | 渡す項目の一覧を、親の型から引き継ぐかを {v} にする
+    Update-TypeData.StringSerializationSource | 文字列にするときに使う項目を {v} にする
+    Update-TypeData.DefaultDisplayPropertySet | ふつうに画面に出す項目を {v} にする
+    Update-TypeData.DefaultKeyPropertySet | まとめるときや並べるときに使う項目を {v} にする
+    Update-TypeData.PropertySerializationSet | 別の PowerShell に渡す項目を {v} にする
+    Update-TypeData.TypeData | 足す型の情報を {v} にする
+    Update-TypeData.AppendPath | 型の情報のファイル {v} を、もとからあるものの後に読む
+    Update-TypeData.PrependPath | 型の情報のファイル {v} を、もとからあるものより先に読む
+
+    New-ModuleManifest.NestedModules | 一緒に読み込むモジュールを {v} にする
+    New-ModuleManifest.Guid | モジュールを見分ける GUID を {v} にする
+    New-ModuleManifest.Author | 作者を {v} にする
+    New-ModuleManifest.CompanyName | 会社の名前を {v} にする
+    New-ModuleManifest.Copyright | 著作権の表示を {v} にする
+    New-ModuleManifest.RootModule | 中心になるファイルを {v} にする
+    New-ModuleManifest.ModuleVersion | モジュールの版を {v} にする
+    New-ModuleManifest.ProcessorArchitecture | 使える CPU の種類を {v} にする
+    New-ModuleManifest.PowerShellVersion | 必要な PowerShell の版を {v} 以上にする
+    New-ModuleManifest.ClrVersion | 必要な CLR（.NET の実行環境）の版を {v} 以上にする
+    New-ModuleManifest.DotNetFrameworkVersion | 必要な .NET Framework の版を {v} 以上にする
+    New-ModuleManifest.PowerShellHostName | 使える PowerShell の画面のプログラムを {v} にする
+    New-ModuleManifest.PowerShellHostVersion | 使える PowerShell の画面のプログラムの版を {v} 以上にする
+    New-ModuleManifest.RequiredModules | 先に読み込んでおく必要のあるモジュールを {v} にする
+    New-ModuleManifest.TypesToProcess | 一緒に読み込む型の情報のファイルを {v} にする
+    New-ModuleManifest.FormatsToProcess | 一緒に読み込む表示の形のファイルを {v} にする
+    New-ModuleManifest.ScriptsToProcess | 読み込むときに動かすスクリプトを {v} にする
+    New-ModuleManifest.RequiredAssemblies | 必要なアセンブリを {v} にする
+    New-ModuleManifest.FileList | 含まれるファイルの一覧を {v} にする
+    New-ModuleManifest.ModuleList | 含まれるモジュールの一覧を {v} にする
+    New-ModuleManifest.FunctionsToExport | 外から使える関数を {v} にする
+    New-ModuleManifest.AliasesToExport | 外から使える別名を {v} にする
+    New-ModuleManifest.VariablesToExport | 外から使える変数を {v} にする
+    New-ModuleManifest.CmdletsToExport | 外から使えるコマンドレットを {v} にする
+    New-ModuleManifest.DscResourcesToExport | 外から使える DSC のリソースを {v} にする
+    New-ModuleManifest.CompatiblePSEditions | 使える PowerShell の種類を {v} にする（Desktop は 5.1、Core は 7）
+    New-ModuleManifest.PrivateData | モジュールに渡すデータを {v} にする
+    New-ModuleManifest.RequireLicenseAcceptance | 入れるときに、使用許諾への同意を求める
+    New-ModuleManifest.ExternalModuleDependencies | 自動では入らない、必要なモジュールを {v} にする
+    New-ModuleManifest.HelpInfoUri | ヘルプの更新元を {v} にする
+    New-ModuleManifest.DefaultCommandPrefix | コマンドの名詞の前に付ける文字を {v} にする
+
+    Set-MpPreference.ExclusionExtension | ウイルスを調べない拡張子を {v} にする
+    Set-MpPreference.ExclusionProcess | {v} のプロセスが開いたファイルを、調べないようにする
+    Set-MpPreference.RealTimeScanDirection | リアルタイム保護で調べる向きを {v} にする
+    Set-MpPreference.QuarantinePurgeItemsAfterDelay | 隔離したものを {v} 日で消す（0 なら消さない）
+    Set-MpPreference.RemediationScheduleDay | 駆除を終わらせるためのスキャンの曜日を {v} にする
+    Set-MpPreference.RemediationScheduleTime | 駆除を終わらせるためのスキャンの時刻を {v} にする
+    Set-MpPreference.ReportingAdditionalActionTimeOut | 追加の操作が必要な検出を、{v} 分で解決済みにする
+    Set-MpPreference.ReportingCriticalFailureTimeOut | 重大な失敗になった検出の状態を、{v} 分で変える
+    Set-MpPreference.ReportingNonCriticalTimeOut | 重大ではない失敗になった検出を、{v} 分で解決済みにする
+    Set-MpPreference.ScanAvgCPULoadFactor | スキャンで使う CPU を {v}% くらいまでにする
+    Set-MpPreference.CheckForSignaturesBeforeRunningScan | スキャンの前に、新しい定義ファイルがあるかを確かめるかを {v} にする
+    Set-MpPreference.ScanPurgeItemsAfterDelay | スキャンの履歴を {v} 日で消す（0 なら消さない）
+    Set-MpPreference.ScanOnlyIfIdleEnabled | 定期スキャンを、パソコンを使っていないときだけ行うかを {v} にする
+    Set-MpPreference.ScanParameters | 定期スキャンの種類を {v} にする
+    Set-MpPreference.ScanScheduleDay | 定期スキャンの曜日を {v} にする
+    Set-MpPreference.ScanScheduleQuickScanTime | 毎日のクイックスキャンの時刻を {v} にする
+    Set-MpPreference.ScanScheduleTime | 定期スキャンの時刻を {v} にする
+    Set-MpPreference.SignatureFirstAuGracePeriod | 入れた直後の {v} 分は、定義ファイルが更新できていれば、自動の更新をやめる
+    Set-MpPreference.SignatureAuGracePeriod | {v} 分以内に定義ファイルが更新できていれば、自動の更新をやめる
+    Set-MpPreference.SignatureDefinitionUpdateFileSharesSources | 定義ファイルを取ってくる共有フォルダーを {v} にする
+    Set-MpPreference.SignatureDisableUpdateOnStartupWithoutEngine | 検出エンジンがないとき、起動時の定義ファイルの更新をしないかを {v} にする
+    Set-MpPreference.SignatureFallbackOrder | 定義ファイルを取ってくる場所の順番を {v} にする
+    Set-MpPreference.SignatureScheduleDay | 定義ファイルの更新を確かめる曜日を {v} にする
+    Set-MpPreference.SignatureScheduleTime | 定義ファイルの更新を確かめる時刻を {v} にする
+    Set-MpPreference.SignatureUpdateCatchupInterval | 定義ファイルの更新を逃したら、{v} 日後にやり直す
+    Set-MpPreference.SignatureUpdateInterval | {v} 時間ごとに、定義ファイルの更新を確かめる
+    Set-MpPreference.MAPSReporting | Microsoft のクラウド保護に参加するかを {v} にする
+    Set-MpPreference.SubmitSamplesConsent | 疑わしいファイルを Microsoft に送る決まりを {v} にする
+    Set-MpPreference.DisableAutoExclusions | サーバーの役割に合わせた自動の除外をやめるかを {v} にする
+    Set-MpPreference.DisablePrivacyMode | 今の Windows では働かない、古い設定（履歴を管理者のほかにも見せるか）を {v} にする
+    Set-MpPreference.RandomizeScheduleTaskTimes | 定期スキャンなどの時刻を、少しランダムにずらすかを {v} にする
+    Set-MpPreference.DisableBehaviorMonitoring | プログラムの動きの監視を止めるかを {v} にする
+    Set-MpPreference.DisableIntrusionPreventionSystem | ネットワークからの攻撃を防ぐしくみを止めるかを {v} にする
+    Set-MpPreference.DisableIOAVProtection | ダウンロードしたファイルと添付ファイルを調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableScriptScanning | スクリプトを調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableArchiveScanning | zip などの中を調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableCatchupFullScan | 逃したフルスキャンをあとで行うのをやめるかを {v} にする
+    Set-MpPreference.DisableCatchupQuickScan | 逃したクイックスキャンをあとで行うのをやめるかを {v} にする
+    Set-MpPreference.DisableEmailScanning | メールのファイルの中を調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableRemovableDriveScanning | フルスキャンで、USB メモリなどを調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableRestorePoint | 復元ポイントを調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableScanningMappedNetworkDrivesForFullScan | フルスキャンで、ネットワークドライブを調べるのをやめるかを {v} にする
+    Set-MpPreference.DisableScanningNetworkFiles | ネットワーク上のファイルを調べるのをやめるかを {v} にする
+    Set-MpPreference.UILockdown | ウイルス対策の画面を、使えなくするかを {v} にする
+    Set-MpPreference.ThreatIDDefaultAction_Ids | 動きを決めておくウイルスなどの番号を {v} にする
+    Set-MpPreference.ThreatIDDefaultAction_Actions | 番号で選んだウイルスなどを見つけたときの動きを {v} にする
+    Set-MpPreference.UnknownThreatDefaultAction | 危険度の分からないものを見つけたときの動きを {v} にする
+    Set-MpPreference.LowThreatDefaultAction | 危険度が低いものを見つけたときの動きを {v} にする
+    Set-MpPreference.ModerateThreatDefaultAction | 危険度が中くらいのものを見つけたときの動きを {v} にする
+    Set-MpPreference.HighThreatDefaultAction | 危険度が高いものを見つけたときの動きを {v} にする
+    Set-MpPreference.SevereThreatDefaultAction | 危険度がとても高いものを見つけたときの動きを {v} にする
+    Set-MpPreference.DisableBlockAtFirstSeen | はじめて見つかった怪しいファイルを、すぐにブロックするしくみを止めるかを {v} にする
+    Set-MpPreference.PUAProtection | 望ましくない可能性のあるアプリ（PUA）への動きを {v} にする
+    Set-MpPreference.CloudBlockLevel | クラウドの判定でブロックする強さを {v} にする
+    Set-MpPreference.CloudExtendedTimeout | 怪しいファイルを止めて、クラウドの判定を待つ時間を {v} 秒延ばす
+    Set-MpPreference.EnableNetworkProtection | 危険なサイトへの接続を防ぐしくみを {v} にする
+    Set-MpPreference.EnableControlledFolderAccess | 大事なフォルダーの書き換えを防ぐしくみを {v} にする
+    Set-MpPreference.AttackSurfaceReductionOnlyExclusions | 攻撃を防ぐ規則（ASR）を当てはめないファイルやフォルダーを {v} にする
+    Set-MpPreference.ControlledFolderAccessAllowedApplications | 守っているフォルダーを書き換えてよいアプリを {v} にする
+    Set-MpPreference.ControlledFolderAccessProtectedFolders | もとから守っているフォルダーのほかに、守るフォルダーを {v} にする
+    Set-MpPreference.AttackSurfaceReductionRules_Ids | 攻撃を防ぐ規則（ASR）を、ID の {v} で選ぶ
+    Set-MpPreference.AttackSurfaceReductionRules_Actions | 選んだ規則（ASR）の動きを {v} にする
+    Set-MpPreference.EnableLowCpuPriority | 定期スキャンの CPU の優先度を下げるかを {v} にする
   `);
 
   // 値の候補の説明（ErrorAction など）
