@@ -341,7 +341,10 @@
     // 要約の文に出てくる引数は、よく使うもの
     const main = new Set(c.info ? [...c.info.say.matchAll(/[A-Za-z]\w+/g)].map((m) => m[0]) : []);
     const pos = (p) => Math.min(...[...p.sets.values()].map((s) => (s.pos < 0 ? 99 : s.pos)));
-    const must = (p) => [...p.sets.values()].some((s) => s.must);
+    // Where-Object の -GT や -Like のように、どれか 1 つを選ぶ引数が多いときは、ほかのものに入れる
+    const need = (p) => [...p.sets.values()].some((s) => s.must);
+    const modes = spec.params.filter((p) => p.sw && need(p)).length;
+    const must = (p) => need(p) && !(p.sw && modes > 3);
     const usual = [];
     const rest = [];
     const common = [];

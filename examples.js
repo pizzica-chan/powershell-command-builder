@@ -76,7 +76,7 @@
       名前から IP アドレスを調べる | Resolve-DnsName example.com
       ファイルをダウンロードする | Invoke-WebRequest -Uri https://example.com/data.zip -OutFile .\data.zip
       Web API を呼んで、結果をデータにする | Invoke-RestMethod -Uri https://api.example.com/users
-      JSON を送って Web API を呼ぶ | Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'suzuki' } | ConvertTo-Json) -ContentType 'application/json'
+      JSON を送って Web API を呼ぶ | Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'taro' } | ConvertTo-Json) -ContentType 'application/json'
       ファイアウォールでポートを開ける | New-NetFirewallRule -DisplayName 'Web 8080' -Direction Inbound -Protocol TCP -LocalPort 8080 -Action Allow
       DNS キャッシュを消す | Clear-DnsClientCache`,
     user: String.raw`

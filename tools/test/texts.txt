@@ -314,7 +314,7 @@ caution: 保存していない作業は消えます
 [read]
 - `https://api.example.com/users` に要求を送り、返ってきた JSON などをデータにする
 
-# Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'suzuki' } | ConvertTo-Json) -ContentType 'application/json'
+# Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'taro' } | ConvertTo-Json) -ContentType 'application/json'
 [maybe]
 - `https://api.example.com/users` に `Post` の要求を送り、返ってきた JSON などをデータにする
   - 先に、名前と値の組（`name`）を次に渡す

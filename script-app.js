@@ -3,7 +3,7 @@
   'use strict';
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
-  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, setSubs } = window.Dom;
+  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, setSubs, subMarks } = window.Dom;
   const { explain, fixPrompt } = window.CmdletExplain;
   const STORE = 'powershell-command-builder-script';
 
@@ -19,12 +19,13 @@
     const src = input.value;
     const kind = tokenKinds(now, src.length);
     const bad = badMarks(now.errors, src.length);
+    const sub = subMarks(now.subs, src.length);
     let at = 0;
     view.innerHTML = src.split('\n').map((l) => {
       const from = at;
       at += l.length + 1;
       const hl = chosen && chosen.start < at && from < chosen.end;
-      return `<div class="ln${hl ? ' hl' : ''}">${l ? paintText(l, (i) => [kind[from + i] && `tok-${kind[from + i]}`, bad[from + i] && 'err'].filter(Boolean).join(' ')) : esc(' ')}</div>`;
+      return `<div class="ln${hl ? ' hl' : ''}">${l ? paintText(l, (i) => [kind[from + i] && `tok-${kind[from + i]}`, sub[from + i], bad[from + i] && 'err'].filter(Boolean).join(' ')) : esc(' ')}</div>`;
     }).join('');
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight + 2}px`;
