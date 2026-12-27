@@ -15,12 +15,13 @@
 
   const HEAD = '同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります';
 
-  const { SHELL, rules, words: unixWords } = root.CmdletUnix;
+  const { SHELL, LANG, rules, words: unixWords } = root.CmdletUnix;
   // wsl の、Linux のコマンドより前に書くオプション
   const WSL = /^(?:(?:-e|--exec|--|~|(?:-d|--distribution|-u|--user|--cd|--shell-type)\s+\S+)\s+)*/;
 
   // Windows のプログラムの注意。args は、名前の後ろの文字列。list は、bash などの後ろを 1 語ずつに分けたもの（unix.js）
-  function nativeRules(n, args, list) {
+  // before は、パイプで渡ってくるもの（received）
+  function nativeRules(n, args, list, before = null) {
     const out = [];
     const add = (level, text) => out.push({ level, text });
     if (/^(?:python3?|py|node|perl|ruby|wscript|cscript)$/.test(n) && /\.(?:py|m?js|pl|rb|vbs|vbe|wsf|jse)(?=[\s"']|$)/i.test(args)) add('caution', HIDDEN);
@@ -28,8 +29,8 @@
     if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
     else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
     if (n === 'rm.exe') out.push(...rules(`rm ${args}`));
-    if (SHELL.test(n) || /^(?:ssh|ncat|nc)$/.test(n) || (list && Object.hasOwn(root.CmdletUnix.CODE, n.replace(/\d+$/, '')))) out.push(...(list ? unixWords([{ text: n }, ...list]) : rules(`${n} ${args}`)));
-    if (n === 'wsl' && !/^\s*-(?:l|-list|-status|-version|-install|-shutdown|t|-terminate|-unregister|-update|-help|s|-set-\S+|-import|-export|-mount|-unmount)\b/.test(args)) out.push(...rules(args.replace(WSL, '')));
+    if (SHELL.test(n) || /^(?:ssh|ncat|nc)$/.test(n) || (list && LANG.test(n))) out.push(...(list ? unixWords([{ text: n }, ...list], before) : rules(`${n} ${args}`)));
+    if (n === 'wsl' && !/^\s*-(?:l|-list|-status|-version|-install|-shutdown|t|-terminate|-unregister|-update|-help|s|-set-\S+|-import|-export|-mount|-unmount)\b/.test(args)) out.push(...rules(args.replace(WSL, ''), before));
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
     if (n === 'reg' && /^delete\b/i.test(args)) add('danger', 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
@@ -278,6 +279,14 @@
       const other = !/^(?:string|number|param|dashdash|array)$/.test(y.type);
       return { text: t ?? (whole ? raw.slice(1, -1) : raw), quoted: whole || other, lost: t === null && other };
     }
+    // パイプで前から渡ってくるもの。said は決まっている文字、unsaid は分からないか、net はインターネットから取ってきたものか
+    function received(c) {
+      const [first] = c.pipe.elems;
+      const said = c.at === 1 && first.type === 'cmdexpr' ? a.guess(first.expr) : null;
+      const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).find(Boolean);
+      const known = typeof said === 'string';
+      return { said: known ? [said] : [], unsaid: !known, net: Boolean(from) && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name), files: [] };
+    }
     function native(c) {
       const words = c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '';
       const n = c.native.name;
@@ -285,9 +294,11 @@
       const other = root.CmdletShellCall.of(c, a);
       if (other && other.inner) for (const w of other.inner.warnings) add(w.level, x, w.text);
       if (other && other.warnings) for (const w of other.warnings) add(w.level, w.at || x, w.text);
-      if ((other && other.stdin) || (SHELL.test(n) && c.at > 0 && !c.node.args.some((y) => /^-\w*c$/.test(a.textOf(y))))) {
-        const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).find(Boolean);
-        if (from && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name)) add('danger', x, 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です');
+      const list = c.node.args.map(shellWord);
+      // パイプで受け取る文字
+      const before = c.at > 0 ? received(c) : null;
+      if (other && other.stdin) {
+        if (before && before.net) add('danger', x, 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です');
         else add('caution', x, '受け取った文字を、そのままコマンドとして動かします。先に中身を読んで、確かめてから動かします');
       }
       if (other && other.vague) {
@@ -299,7 +310,7 @@
       if (other && other.encoded) add('caution', x, '何をするかが見た目では分からない書き方です。出どころの分からないものは、動かす前に中身を確かめます');
       if (other && other.lost) add('pitfall', x, `${q('" "')} の中の ${q(other.lost[0])} は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。${q("' '")} で囲むか、${q('{ }')} で書きます`);
       if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
-      for (const w of nativeRules(n, n === 'wsl' ? c.node.args.map((y) => (y.type === 'string' ? a.textOf(y) : a.guess(y) ?? a.textOf(y))).join(' ') : words, c.node.args.map(shellWord))) add(w.level, x, w.text);
+      for (const w of nativeRules(n, n === 'wsl' ? c.node.args.map((y) => (y.type === 'string' ? a.textOf(y) : a.guess(y) ?? a.textOf(y))).join(' ') : words, list, before)) add(w.level, x, w.text);
       // schtasks /create /tr "…" の、タスクで動かすもの
       if (n === 'schtasks' && /[/-]create\b/i.test(words)) {
         const k = c.node.args.findIndex((y) => /^[/-]tr$/i.test(a.textOf(y)));

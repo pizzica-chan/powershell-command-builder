@@ -5436,7 +5436,7 @@ pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `
 # aws lambda invoke --function-name f --payload file://p.json out.json
 [maybe]
 - Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
-pitfall: AWS CLI 2 では、`--payload` の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。`--cli-binary-format raw-in-base64-out` を付けるか、ファイルに書いて `fileb://ファイル` の形で渡します
+pitfall: AWS CLI 2 では、`--payload` に渡したファイルの中身は base64 として読まれます。中身が JSON のままだと、エラーになります。`--cli-binary-format raw-in-base64-out` を付けるか、`fileb://ファイル` の形で渡します
 
 # aws lambda invoke --function-name f --payload eyJhIjoxfQ== out.json
 [maybe]
@@ -5502,7 +5502,6 @@ pitfall: `--interactive` がないので、エラーになり、何もしませ�
 [change]
 - Secrets Manager に保存した `x` の値を出す
 - 結果を `a.txt` に書き込む（もとの中身は消える）
-caution: 結果には、保存した値（パスワードなど）が、そのまま読める形で入っています。画面やログに残さないようにします
 caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります（PowerShell 7 では UTF-8）。そろえるなら、`| Set-Content` に `-Encoding UTF8` を付けて書きます
 
@@ -6084,12 +6083,11 @@ caution: フォルダーの中のものも、すべて変わります。もと�
 # bash -c 'chmod 600 /etc/ssh/sshd_config'
 [change]
 - Linux のシェル（bash）で `chmod 600 /etc/ssh/sshd_config` を動かす
-caution: Linux が動くのに要るものを、変えるか消します。ログインできなくなったり、動かなくなったりすることがあります
 
 # bash -c 'chmod 777 /etc/passwd'
 [change]
 - Linux のシェル（bash）で `chmod 777 /etc/passwd` を動かす
-caution: Linux が動くのに要るものを、変えるか消します。ログインできなくなったり、動かなくなったりすることがあります
+danger: Linux が動くのに要るものの持ち主や権限を変えます。ログインや sudo ができなくなったり、ほかの人に中身を見られたり書き換えられたりすることがあります
 caution: だれでも書き換えられるようになります
 
 # bash -c 'chown -R app /usr/local/app'
@@ -6254,3 +6252,114 @@ danger: ネットの先の相手が、このマシンでコマンドを動かせ
 [maybe]
 - Windows の中で Linux を動かす
 danger: Linux が動くのに要るものを、変えるか消します。ログインできなくなったり、動かなくなったりすることがあります
+
+# aws iam create-access-key --user-name bob
+[change]
+- AWS の IAM（ユーザーと権限）で、`create-access-key` を動かす（AWS の中のものを変える）
+caution: 結果には、新しく作った秘密のアクセスキー（見られるのは、このときだけ）が、そのまま読める形で入っています。画面やログに残さないようにします
+
+# $k = aws iam create-access-key --user-name bob
+[change]
+- AWS の IAM（ユーザーと権限）で、`create-access-key` を動かす（AWS の中のものを変える）
+- 結果を変数 `$k` に入れる
+
+# aws configure get aws_secret_access_key
+[read]
+- AWS CLI の設定 `aws_secret_access_key` の値を出す
+caution: 結果には、秘密のアクセスキーが、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws configure get region
+[read]
+- AWS CLI の設定 `region` の値を出す
+
+# aws sts get-session-token
+[read]
+- AWS の STS（しばらくの間だけ使えるキー）で、`get-session-token` を動かす（調べるだけ）
+caution: 結果には、しばらく使えるキーが、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws ec2 create-key-pair --key-name a > a.json
+[change]
+- AWS の EC2（仮想のサーバー）で、`create-key-pair` を動かす（AWS の中のものを変える）
+- 結果を `a.json` に書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります（PowerShell 7 では UTF-8）。そろえるなら、`| Set-Content` に `-Encoding UTF8` を付けて書きます
+
+# aws ec2 get-password-data --instance-id i-0123456789abcdef0
+[read]
+- AWS の EC2（仮想のサーバー）で、`get-password-data` を動かす（調べるだけ）
+
+# aws ec2 get-password-data --instance-id i-0123456789abcdef0 --priv-launch-key a.pem
+[read]
+- AWS の EC2（仮想のサーバー）で、`get-password-data` を動かす（調べるだけ）
+caution: 結果には、Windows の管理者のパスワードが、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws kms decrypt --ciphertext-blob fileb://a
+[maybe]
+- AWS の `kms` で、`decrypt` を動かす
+caution: 結果には、暗号を解いた中身（base64 の形）が、そのまま読める形で入っています。画面やログに残さないようにします
+
+# wsl bash -n -c 'rm -rf /'
+[maybe]
+- Windows の中で Linux を動かす
+
+# wsl bash -c "cat x | python3"
+[maybe]
+- Windows の中で Linux を動かす
+caution: 受け取った文字を、そのままプログラムとして動かします。先に中身を読んで、確かめてから動かします
+
+# 'rm -rf /' | wsl bash
+[maybe]
+- `'rm -rf /'` を次に渡す
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# 'rm -rf /' | bash
+[maybe]
+- `'rm -rf /'` を次に渡す
+- Linux のシェル（bash）を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# 'ls' | bash
+[maybe]
+- `'ls'` を次に渡す
+- Linux のシェル（bash）を動かす
+
+# Get-Content x | bash -n
+[maybe]
+- `x` の中身を読む
+- Linux のシェル（bash）を動かす
+
+# Get-Content x | python3
+[maybe]
+- `x` の中身を読む
+- Python を動かす
+caution: 受け取った文字を、そのままプログラムとして動かします。先に中身を読んで、確かめてから動かします
+
+# curl.exe https://example.com/a.py | python -
+[maybe]
+- URL の中身を取ってきて、画面に出す
+- Python を動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# python -c "# os.remove('a')"
+[maybe]
+- 書いた Python のコードを動かす
+
+# python -c "import os; os.system('rm -rf /')"
+[maybe]
+- 書いた Python のコードを動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# Register-FileSystemEvent $Env:TEMP Created -Action { Remove-Item a.txt }
+[change]
+- `Register-FileSystemEvent` を動かす
+  - `a.txt` を消す
+誤り: `Register-FileSystemEvent` は、このツールの辞書にありません。モジュールを入れて使うコマンドなら動きますが、詳しい説明は出せません
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $h = @{ a = 1 }; foreach ($n in 'b', 'c') { $h += @{ $n = 1 } }; Get-ChildItem @h
+[shell]
+- 変数 `$h` に名前と値の組（`a`）を入れる
+- `'b'`、`'c'` を 1 つずつ `$n` に入れて、次のことを繰り返す
+  - 変数 `$h` に名前と値の組（`$n`）を足す
+- ファイルとフォルダーの一覧を出す（引数は `@h` の中身）

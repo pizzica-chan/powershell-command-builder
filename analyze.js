@@ -133,6 +133,8 @@
           left.add(l);
           if (reused(parent)) touched.add(l.name.toLowerCase());
           const more = x.op === '+=' && to === l && value && pairsOf(bare(value));
+          // @{ $n = 1 } のように、名前が決まらないものがあれば、何が入ったかは分からない
+          if (more && more.some((p) => p.name === null)) { touched.add(l.name.toLowerCase()); add(l.name, { node: null, at: x, plus: true }); continue; }
           if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more, fresh: true }); add(l.name, { node: null, at: x, plus: true }); continue; }
           const from = to === l && value && x.op === '=' ? bare(value) : null;
           const twin = from && copied(from);

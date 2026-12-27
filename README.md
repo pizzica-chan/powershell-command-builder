@@ -52,7 +52,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `shell-call.js` | `powershell -File …`、`cmd /c …`、タスクで動かすもののように、別に動かす書き方を読む |
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
-| `unix.js` | `bash -c …` のような、Linux のシェルで動くものの注意を出す |
+| `unix.js`、`unix-code.js` | `bash -c …` のような、Linux のシェルで動くものの注意を出す。`unix-code.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる |
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
 | `app.js`、`script-app.js`、`flow-app.js` など | 画面 |
@@ -72,6 +72,7 @@ node tools/test/complete.js
 node tools/test/ui-script.js
 node tools/test/build.js
 node tools/test/robust.js
+node tools/test/unix.js
 ```
 
 - `texts.js` は、例と `cases.txt` の説明の文が前と変わっていないかを調べます。意図して変えたときは、出た差を読んでから `--update` を付けて記録し直します
@@ -80,3 +81,4 @@ node tools/test/robust.js
 - `ui-script.js` は、スクリプトの欄の補完と字下げを、本物のブラウザで調べます。[Playwright](https://playwright.dev/) が要ります
 - `build.js` は、辞書のすべてのコマンドと引数で、組み立ての欄の操作を試します。ファイル名を付けると、組み立てたコマンドを JSON で書き出すので、本物の PowerShell の構文解析に渡して確かめられます
 - `robust.js` は、途中まで打ったものや文字の欠けたものを渡して、例外が出ないかを調べます。`+` などで 1 万個つないだ式も試します
+- `unix.js` は、Linux のシェルの注意が、`unix.txt` に書いたとおりに出るかを調べます

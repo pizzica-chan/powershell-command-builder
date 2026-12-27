@@ -130,7 +130,7 @@
       // 出来事が起きたときに動く { }
       if (x.type === 'command') {
         const c = a.byNode.get(x);
-        const act = c && /^Register-\w+Event$/.test(c.name) && c.bind.get('Action');
+        const act = c && /^Register-\w+Event$/.test(c.name) && c.bind && c.bind.get('Action');
         if (act && act.value && act.value.type === 'scriptblock') {
           const inner = [];
           for (const k of kidsOf(act.value)) parts(k, inner, inFunc);

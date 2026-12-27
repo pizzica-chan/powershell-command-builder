@@ -15,6 +15,38 @@
   const { ops, global, texts, waits, services, names } = root.CmdletDict.aws;
   const q = (s) => `\u0001${s}\u0002`;
   const OUTPUTS = /^(?:json|text|table|yaml|yaml-stream|off)$/;
+  // 結果に、人に見せてはいけないものが入る操作。2 つ目は、それを付けたときだけ入るオプション
+  const SECRET = {
+    'secretsmanager get-secret-value': ['保存した値（パスワードなど）'],
+    'secretsmanager batch-get-secret-value': ['保存した値（パスワードなど）'],
+    'secretsmanager get-random-password': ['作ったパスワード'],
+    'iam create-access-key': ['新しく作った秘密のアクセスキー（見られるのは、このときだけ）'],
+    'iam create-service-specific-credential': ['新しく作ったパスワード'],
+    'iam reset-service-specific-credential': ['新しく作ったパスワード'],
+    'configure export-credentials': ['今使っている秘密のアクセスキー'],
+    'sts assume-role': ['しばらく使えるキー'],
+    'sts assume-role-with-saml': ['しばらく使えるキー'],
+    'sts assume-role-with-web-identity': ['しばらく使えるキー'],
+    'sts get-session-token': ['しばらく使えるキー'],
+    'sts get-federation-token': ['しばらく使えるキー'],
+    'sso get-role-credentials': ['しばらく使えるキー'],
+    'cognito-identity get-credentials-for-identity': ['しばらく使えるキー'],
+    'ec2 create-key-pair': ['秘密鍵（受け取れるのは、このときだけ）'],
+    'lightsail create-key-pair': ['秘密鍵（受け取れるのは、このときだけ）'],
+    'lightsail download-default-key-pair': ['秘密鍵'],
+    'acm export-certificate': ['証明書の秘密鍵'],
+    'ec2 get-password-data': ['Windows の管理者のパスワード', 'priv-launch-key'],
+    'kms decrypt': ['暗号を解いた中身（base64 の形）'],
+    'kms generate-data-key': ['暗号化していないキー'],
+    'kms generate-data-key-pair': ['暗号化していないキー'],
+    'ecr get-login-password': ['ログインのパスワード'],
+    'ecr get-authorization-token': ['ログインに使うトークン'],
+    'codeartifact get-authorization-token': ['ログインに使うトークン'],
+    'eks get-token': ['ログインに使うトークン'],
+    'rds generate-db-auth-token': ['データベースにログインするためのトークン'],
+    'redshift get-cluster-credentials': ['データベースのパスワード'],
+    'redshift get-cluster-credentials-with-iam': ['データベースのパスワード'],
+  };
   const isOption = (t) => Boolean(t) && /^--[a-z]/.test(t.s);
 
   // 変数などで決まる所は、\uE000番号\uE000 にして、書いてある文字と分ける
@@ -176,9 +208,11 @@
 
     // 結果に入る、人に見せてはいけないもの
     function secrets() {
-      const what = key === 'secretsmanager get-secret-value' ? '保存した値（パスワードなど）'
-        : /^ssm get-parameters?(?:-by-path)?$/.test(key) && get('with-decryption') && !/^--no-/.test(get('with-decryption').written) ? '暗号化して保存した値'
-          : key === 'ecr get-login-password' ? 'ログインのパスワード' : key === 'sts assume-role' ? 'しばらく使えるキー' : '';
+      const [made, only] = SECRET[key] || [];
+      const what = made && (!only || get(only)) ? made
+        : key === 'configure get' && r.args.some((t) => /(?:^|\.)aws_secret_access_key$/.test(t.s)) ? '秘密のアクセスキー'
+        : key === 'configure get' && r.args.some((t) => /(?:^|\.)aws_session_token$/.test(t.s)) ? 'つなぐときに使うトークン'
+        : /^ssm get-parameters?(?:-by-path)?$/.test(key) && get('with-decryption') && !/^--no-/.test(get('with-decryption').written) ? '暗号化して保存した値' : '';
       if (what) secret = add('caution', `結果には、${what}が、そのまま読める形で入っています。画面やログに残さないようにします`);
       if (key === 's3 presign') add('caution', `URL を知っている人は、${values('expires-in').length ? `${joined(values('expires-in'))} 秒` : '1 時間'}たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります`);
     }
@@ -337,7 +371,7 @@
     const [payload] = key === 'lambda invoke' && !get('cli-binary-format') && !fail ? values('payload') : [];
     if (payload && !/^fileb:\/\//.test(payload.s)) {
       const k = known(payload);
-      if (k === null || /^file:/.test(k) || k.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(k)) add('pitfall', `AWS CLI 2 では、${q('--payload')} の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。${q('--cli-binary-format raw-in-base64-out')} を付けるか、ファイルに書いて ${q('fileb://ファイル')} の形で渡します`, payload);
+      if (k === null || /^file:/.test(k) || k.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(k)) add('pitfall', `AWS CLI 2 では、${q('--payload')} ${/^file:/.test(k || '') ? 'に渡したファイルの中身は base64 として読まれます。中身が JSON のままだと' : 'の値は base64 として読まれます。JSON をそのまま書くと'}、エラーになります。${q('--cli-binary-format raw-in-base64-out')} を付けるか、${/^file:/.test(k || '') ? '' : 'ファイルに書いて '}${q('fileb://ファイル')} の形で渡します`, payload);
     }
     if (service && !names.has(service) && !fail) add('pitfall', `${q(service)} という名前のサービスは、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.service);
     const all = root.CmdletDict.aws.all.get(service);
@@ -407,7 +441,7 @@
   // 変数に入れているか、次のコマンドに渡しているもの。画面には出ない
   const kept = new WeakMap();
   function hidden(c, a) {
-    if (!c.last) return true;
+    if (!c.last || c.node.redirs.some((x) => x.type === 'redir' && x.target && (!x.from || x.from === '1' || x.from === '*'))) return true;
     if (!kept.has(a)) {
       const set = new Set();
       root.PsParse.walk(a.ast, (x) => { if (x.type === 'assign') set.add(x.right); });
