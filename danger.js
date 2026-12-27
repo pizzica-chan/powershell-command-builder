@@ -318,7 +318,7 @@
       const x = c.node;
       const other = root.CmdletShellCall.of(c, a);
       if (other && other.inner) for (const w of other.inner.warnings) add(w.level, x, w.text);
-      if (other && other.warnings) for (const w of other.warnings) add(w.level, x, w.text);
+      if (other && other.warnings) for (const w of other.warnings) add(w.level, w.at || x, w.text);
       if ((other && other.stdin) || (SHELL.test(n) && c.at > 0 && !c.node.args.some((y) => /^-\w*c$/.test(a.textOf(y))))) {
         const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).find(Boolean);
         if (from && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name)) add('danger', x, 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です');

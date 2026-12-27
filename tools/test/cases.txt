@@ -698,3 +698,66 @@ Get-AppxPackageManifest $p
 Set-AppxDefaultVolume F:\
 Set-WinAcceptLanguageFromLanguageListOptOut $true
 Find-Command Get-Foo
+aws s3 ls
+aws s3 ls s3://b/daily
+aws s3 ls b/daily/ --recursive --human-readable
+aws s3 ls .\foo
+aws s3 cp a.txt b
+aws s3 cp a.txt s3://b/ --exclude --dryrun
+aws s3 sync .\dist s3://b --delete --recursive
+aws s3 sync s3://b/x . --delete --region us-east-1 --profile me
+aws s3 sync $src $dst --del --dryrun
+aws s3 rm s3://b/logs/ --recursive
+aws s3 rm s3://b/logs/*.log
+aws s3 mv s3://a/x s3://b/x --recursive --exclude '*' --include '*.log'
+aws s3 rb s3://b --force
+aws s3 cp x.zip s3://b/ --acl public-read
+aws s3 presign s3://b/x.zip
+aws ec2 describe-instances --filters Name=tag:Env,Values=$env --output tabel
+aws ec2 describe-instances --query "Reservations[?a==`true`]" --output table
+aws ec2 describe-instances --instance-ids i-1,i-2
+aws ec2 stop-instances --instance-ids $ids --dry-run
+aws ec2 stop-instances
+aws ec2 terminate-instances --instance-ids i-1 i-2
+aws ec2 wait instance-stopped --instance-ids i-1
+aws ec2 wait vpc-exists --vpc-ids vpc-1
+aws ec2 wait security-group-exists --filters Name=group-name,Values=web
+aws ecs wait services-stable --cluster c
+aws ec2 describe-vpc-endpoints
+aws ec2 create-vpc --cidr-block 10.0.0.0/16
+aws iam delete-user --user-name bob
+aws s3api get-object --bucket b --key k out.txt
+aws ssm start-session --target i-1
+aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSession --parameters '{"portNumber":["80"],"localPortNumber":["8080"]}'
+aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=a,portNumber=80,portNumber=81
+aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=,portNumber=80
+aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters "host=$h,portNumber=5432"
+aws lambda invoke --function-name f --payload '{"a":1}' out.json
+aws logs tail /aws/lambda/f --follow --since 10m
+aws --region us-east-1 sts get-caller-identity --query Account --output text
+aws sso login --profile dev
+aws configure
+aws configure get region
+aws s3 help
+aws --version
+aws $cmd
+aws @args
+aws ec2 describe-instances --region
+aws ec2 describe-instances --output=
+aws s3 cp - s3://b/x
+aws s3 ls "s3://$b/$p"
+cmd /c "aws s3 rm s3://b/x --recursive & aws s3 ls"
+aws ecs update-service --cluster c --service s --desired-count 0
+aws s3 cp $zip s3://b/ --no-verify-ssl
+aws cloudfront create-invalidation --distribution-id E1 --paths '/*'
+aws lambda invoke --function-name f out.json
+aws s3 rb s3://b
+aws s3 mb foo
+aws s3 cp *.log s3://b/
+aws ec2 describe-instances --query "Reservations[?a==`true`]"
+aws ec2 wait vpc-exists --vpc-ids vpc-1
+aws s3 ls s3://b/ --recursive
+aws s3 cp $a $b
+aws s3 rm $x --recursive --dryrun
+aws ec2 describe-instances --filters "Name=tag:Env,Values=dev,stg" Name=vpc-id,Values=vpc-1 --region $r --output json
+$p = aws ecr get-login-password; $p | docker login --username AWS --password-stdin 1.dkr.ecr.ap-northeast-1.amazonaws.com

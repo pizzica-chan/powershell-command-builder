@@ -515,6 +515,155 @@ pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日�
     - `5` 秒待つ
 - `"$Server につながりました"` を画面に出す
 
+# # フォルダーを 1 つの zip にまとめて、S3 に保存する
+[change]
+- 引数 `$Source`、`$Bucket` を受け取る
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+- 関数 `Assert-Success` を作る（受け取る引数は `$What`）
+  - 直前に動かしたプログラムの終了コード（`$LASTEXITCODE`）が `0` と違うとき
+    - `"$What に失敗しました（終了コード $LASTEXITCODE）"` というエラーを起こして、止める
+- 変数 `$name` に `"$([Environment]::MachineName)_$(Get-Date -Format yyyyMMdd_…` を入れる
+  - 先に、今の日時を `yyyyMMdd_HHmmss` の形の文字で取り出す
+- `[IO.Path]::GetTempPath()` と `$name` をつないで、1 つの場所にして、変数 `$zip` に入れる
+- エラーに備えて動かす
+  - まず、次のことをする
+    - `$Source` を `$zip` に zip で圧縮する
+    - `$zip` を、S3 の `$Bucket/daily/$name` にコピーする
+    - この入力で作った関数 `Assert-Success` を動かす
+    - S3 の `$Bucket/daily/$name` で始まるものの一覧を出す
+    - この入力で作った関数 `Assert-Success` を動かす
+    - `"保存しました: $Bucket/daily/$name"` を画面に出す
+  - エラーがあってもなくても、最後に
+    - `$zip` があるとき
+      - `$zip` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: 同じ名前の zip がもうあると、エラーで止まります。作り直すなら `-Force`、足すなら `-Update` を付けます
+
+# # 作った画面のファイルを、S3 に置く
+[change]
+- 引数 `$Publish`、`$Bucket` を受け取る
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+- 関数 `Assert-Success` を作る（受け取る引数は `$What`）
+  - 直前に動かしたプログラムの終了コード（`$LASTEXITCODE`）が `0` と違うとき
+    - `"$What に失敗しました（終了コード $LASTEXITCODE）"` というエラーを起こして、止める
+- 今いる場所を記録して、`$PSScriptRoot` に移る
+- エラーに備えて動かす
+  - まず、次のことをする
+    - package.json に書いてあるパッケージを、すべて入れる
+    - この入力で作った関数 `Assert-Success` を動かす
+    - package.json に書いてある手順 `build` を動かす
+    - この入力で作った関数 `Assert-Success` を動かす
+    - `$Publish` が False になるとき
+      - 次のことを、実際にはせず、何が起きるかだけを出す: `./dist` の中の、新しいものと変わったものを、S3 の `$Bucket` に送る。元にないものは、先から消す
+      - この入力で作った関数 `Assert-Success` を動かす
+      - `'これでよければ、-Publish を付けて動かしてください'` を画面に出す
+      - ここを抜けて、呼び出したほうに戻る
+    - `./dist` の中の、新しいものと変わったものを、S3 の `$Bucket` に送る（`index.html` は除く）
+    - この入力で作った関数 `Assert-Success` を動かす
+    - `./dist/index.html` を、S3 の `$Bucket/index.html` に送る（キャッシュは `no-cache`）
+    - この入力で作った関数 `Assert-Success` を動かす
+    - `./dist` の中の、新しいものと変わったものを、S3 の `$Bucket` に送る。元にないものは、先から消す
+    - この入力で作った関数 `Assert-Success` を動かす
+    - `'公開しました'` を画面に出す
+  - エラーがあってもなくても、最後に
+    - Push-Location で記録した場所に戻る
+caution: 元にないものは、先から消えます。元の場所を間違えると、先のものがすべて消えることもあります。先に `--dryrun` を付けて動かすと、何が起きるかを確かめられます
+
+# # Env というタグの値が同じサーバー（EC2）を、まとめて起動したり、止めたりする
+[change]
+- 引数 `$Action`、`$EnvName` を受け取る
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+- 関数 `Assert-Success` を作る（受け取る引数は `$What`）
+  - 直前に動かしたプログラムの終了コード（`$LASTEXITCODE`）が `0` と違うとき
+    - `"$What に失敗しました（終了コード $LASTEXITCODE）"` というエラーを起こして、止める
+- 次の結果を変数 `$state` に入れる
+  - 条件で分かれる
+    - `$Action` が `'start'` と同じとき
+      - `'stopped'` を出す
+    - そうではないとき
+      - `'running'` を出す
+- タグ `Env` が `$EnvName` で、状態が `$state` の EC2 のサーバーの情報を出す
+- 結果を変数 `$json` に入れる
+- この入力で作った関数 `Assert-Success` を動かす
+- `$json` を次に渡す
+- 受け取った文字を JSON として読み、データにする
+- 結果を変数 `$result` に入れる
+- 変数 `$servers` に `@($result.Reservations | ForEach-Object { $_.Instances })` を入れる
+  - 先に、`$result.Reservations` を次に渡す
+  - 受け取ったものを 1 つずつ処理する
+    - `$_.Instances` を出す
+- `$servers` の個数（`Count`）が `0` と同じとき
+  - `"$EnvName に、いま $Action できるサーバーはありません"` を画面に出す
+  - ここを抜けて、呼び出したほうに戻る
+- `"$Action するサーバー:"` を画面に出す
+- `$servers` を 1 つずつ `$server` に入れて、次のことを繰り返す
+  - `$server.Tags` を次に渡す
+  - 受け取ったものから、名前（`$_.Key`）が `'Name'` と同じものだけを残す
+  - 結果を変数 `$nameTag` に入れる
+  - `"  $($server.InstanceId) $($nameTag.Value)"` を画面に出す
+- 変数 `$ids` に `$servers.InstanceId` を入れる
+- 条件で分かれる
+  - `$Action` が `'start'` と同じとき
+    - EC2 のサーバー `$ids` を起動する
+    - この入力で作った関数 `Assert-Success` を動かす
+  - そうではないとき
+    - `'本当に止めますか? [y/N]'` と出して、キーボードからの入力を待って、変数 `$answer` に入れる
+    - `$answer` が `'y'` と違うとき
+      - `'やめました'` を画面に出す
+      - ここを抜けて、呼び出したほうに戻る
+    - EC2 のサーバー `$ids` を止める
+    - この入力で作った関数 `Assert-Success` を動かす
+caution: 止めている間は使えません。起動し直すと、公開の IP アドレスが変わることがあります。一時的なディスク（インスタンスストア）の中身は消えます
+
+# # Docker のイメージを作って ECR に送り、ECS のサービスを新しくする
+[change]
+- 引数 `$Region`、`$Cluster`、`$Service`、`$Repository` を受け取る
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+- 関数 `Assert-Success` を作る（受け取る引数は `$What`）
+  - 直前に動かしたプログラムの終了コード（`$LASTEXITCODE`）が `0` と違うとき
+    - `"$What に失敗しました（終了コード $LASTEXITCODE）"` というエラーを起こして、止める
+- 今つないでいる AWS のアカウントと、ユーザーかロールの情報を出す（`Account` の部分だけ）
+- 結果を変数 `$account` に入れる
+- この入力で作った関数 `Assert-Success` を動かす
+- `'{0}.dkr.ecr.{1}.amazonaws.com'` の {0} などの所に、`$account`、`$Region` を順に入れて、変数 `$registry` に入れる
+- 変数 `$image` に `"$registry/$($Repository):latest"` を入れる
+- ECR（コンテナのイメージの置き場所）にログインするための、しばらくの間だけ使えるパスワードを出す（地域は `$Region`）
+- 結果を変数 `$password` に入れる
+- この入力で作った関数 `Assert-Success` を動かす
+- `$password` を次に渡す
+- 受け取ったパスワードで、イメージの置き場所 `$registry` にログインする
+- この入力で作った関数 `Assert-Success` を動かす
+- Dockerfile から、イメージを作る
+- この入力で作った関数 `Assert-Success` を動かす
+- イメージ `$image` を送る
+- この入力で作った関数 `Assert-Success` を動かす
+- ECS のクラスター `$Cluster` のサービス `$Service` を、設定はそのままで、新しく動かし直す（地域は `$Region`。`service.serviceName` の部分だけ）
+- この入力で作った関数 `Assert-Success` を動かす
+- ECS のクラスター `$Cluster` のサービス `$Service` の入れ替えが終わって、落ち着くまで待つ（10 分たっても終わらなければ、失敗になる。地域は `$Region`）
+- この入力で作った関数 `Assert-Success` を動かす
+- `'入れ替えが終わりました'` を画面に出す
+
+# # 手元のポートを、AWS の中のデータベース（RDS）につなぐ（ポートフォワード）
+[maybe]
+- 引数 `$LocalPort`、`$Bastion`、`$Database`、`$DatabasePort` を受け取る
+- エラーが起きたときの動きを、ここから後ろでは `'Stop'` に変える（そこで止める）
+- 関数 `Assert-Success` を作る（受け取る引数は `$What`）
+  - 直前に動かしたプログラムの終了コード（`$LASTEXITCODE`）が `0` と違うとき
+    - `"$What に失敗しました（終了コード $LASTEXITCODE）"` というエラーを起こして、止める
+- コマンド `session-manager-plugin` が見つからないとき
+  - `'session-manager-plugin を入れてください'` というエラーを起こして、止める
+- タグ `Name` が `$Bastion` で、状態が `running` の EC2 のサーバーの情報を出す（`Reservations[0].Instances[0].InstanceId` の部分だけ）
+- 結果を変数 `$target` に入れる
+- この入力で作った関数 `Assert-Success` を動かす
+- `$target` が `'None'` と同じとき
+  - `"動いている踏み台 $Bastion が見つかりません"` というエラーを起こして、止める
+- RDS のデータベース `$Database` の情報を出す（`DBInstances[0].Endpoint.Address` の部分だけ）
+- 結果を変数 `$endpoint` に入れる
+- この入力で作った関数 `Assert-Success` を動かす
+- `"localhost:$LocalPort を、$target を通して、$($endpoint):$Database…` を画面に出す
+- 手元のポート `$LocalPort` を、`$target` を通して、`$endpoint` のポート `$DatabasePort` につなぐ（Ctrl+C で終わる）
+- この入力で作った関数 `Assert-Success` を動かす
+
 # | sort
 [-]
 - 受け取ったものを小さい順に並べ替える
@@ -4640,3 +4789,289 @@ caution: 消した外し方では、ドライブを開けなくなります。�
 # Find-Command Get-Foo
 [read]
 - 公開されているモジュールから、コマンド `Get-Foo` を探す
+
+# aws s3 ls
+[read]
+- S3 のバケット（入れ物）の一覧を出す
+
+# aws s3 ls s3://b/daily
+[read]
+- S3 の `s3://b/daily` で始まるものの一覧を出す
+
+# aws s3 ls b/daily/ --recursive --human-readable
+[read]
+- S3 の `b/daily/` の中の一覧を、フォルダーの中まですべて出す
+
+# aws s3 ls .\foo
+[read]
+- `.\foo` は手元の場所で、S3 のバケットの名前ではないので、エラーになり、何もしない
+pitfall: `.\foo` は手元の場所で、S3 のバケットの名前ではないので、エラーになり、何もしません
+
+# aws s3 cp a.txt b
+[read]
+- 元と先のどちらにも `s3://` がないので、エラーになり、何もしない
+pitfall: 元と先のどちらにも `s3://` がないので、エラーになり、何もしません
+
+# aws s3 cp a.txt s3://b/ --exclude --dryrun
+[change]
+- `a.txt` を、S3 の `s3://b/` に送る（`--dryrun` は除く）
+pitfall: `--exclude` の値がないので、次の `--dryrun` が値になります。`--dryrun` は効きません。確かめるだけのつもりでも、本当に実行されます
+
+# aws s3 sync .\dist s3://b --delete --recursive
+[read]
+- `sync` に `--recursive` はない（付けなくても、中のフォルダーまで含む）ので、エラーになり、何もしない
+pitfall: `sync` に `--recursive` はない（付けなくても、中のフォルダーまで含む）ので、エラーになり、何もしません
+
+# aws s3 sync s3://b/x . --delete --region us-east-1 --profile me
+[change]
+- S3 の `s3://b/x` の中の、新しいものと変わったものを、今いるフォルダーに取ってくる。元にないものは、先から消す（地域は `us-east-1`。設定は `me`）
+caution: 元にないものは、先から消えます。元の場所を間違えると、先のものがすべて消えることもあります。先に `--dryrun` を付けて動かすと、何が起きるかを確かめられます
+
+# aws s3 sync $src $dst --del --dryrun
+[read]
+- 次のことを、実際にはせず、何が起きるかだけを出す: `$src` の中の、新しいものと変わったものを、`$dst` にコピーする。元にないものは、先から消す
+
+# aws s3 rm s3://b/logs/ --recursive
+[change]
+- S3 の `s3://b/logs/` を消す（中のものすべて）
+danger: その中のものが、すべて消えます。先に `--dryrun` を付けて動かすと、何が起きるかを確かめられます
+
+# aws s3 rm s3://b/logs/*.log
+[change]
+- S3 の `s3://b/logs/*.log` を消す
+caution: S3 から消したものは、バケットに前の版を残す設定がなければ、元に戻せません
+pitfall: S3 の場所に書いた `*` や `?` は、名前の一部として読まれ、いろいろな名前に合う印にはなりません。フォルダーを書いて、`--recursive` と `--exclude '*' --include '形'` を付けます
+
+# aws s3 mv s3://a/x s3://b/x --recursive --exclude '*' --include '*.log'
+[change]
+- S3 の `s3://a/x` の中のものすべてを、S3 の `s3://b/x` に移す（`*` は除く。`*.log` は含める）
+caution: 元のものは、移したあとで消えます。先に `--dryrun` を付けて動かすと、何が起きるかを確かめられます
+
+# aws s3 rb s3://b --force
+[change]
+- S3 の `s3://b` というバケットを消す（中のファイルごと）
+danger: バケットの中のファイルも、すべて消えます
+
+# aws s3 cp x.zip s3://b/ --acl public-read
+[change]
+- `x.zip` を、S3 の `s3://b/` に送る（見える範囲は `public-read`）
+danger: インターネットの誰からでも読めるようになります
+
+# aws s3 presign s3://b/x.zip
+[read]
+- S3 の `s3://b/x.zip` を、1 時間だけ誰でも開ける URL を出す
+
+# aws ec2 describe-instances --filters Name=tag:Env,Values=$env --output tabel
+[read]
+- `tabel` という形式はないので、エラーになり、何もしない
+pitfall: PowerShell 7.3 以降では、`,` でつないだものは、変数や引用符も書いたままの文字で渡ります。`" "` で全体を囲みます
+pitfall: `tabel` という形式はないので、エラーになり、何もしません
+
+# aws ec2 describe-instances --query "Reservations[?a==`true`]" --output table
+[read]
+- EC2 のサーバーの情報を出す（`Reservations[?a==`true`]` の部分だけ）
+pitfall: ``` は、`" "` の中や、囲まずに書いた所では、PowerShell の記号として読まれて消えます。`' '` で囲みます
+
+# aws ec2 describe-instances --instance-ids i-1,i-2
+[read]
+- EC2 のサーバー `i-1,i-2` の情報を出す
+pitfall: `,` でつなぐと、全体が 1 つの値として渡ります。空白で区切って並べます
+
+# aws ec2 stop-instances --instance-ids $ids --dry-run
+[read]
+- 次のことを、実際にはせず、できる権限があるかだけを確かめる: EC2 のサーバー `$ids` を止める
+
+# aws ec2 stop-instances
+[read]
+- `--instance-ids` がないので、エラーになり、何もしない
+pitfall: `--instance-ids` がないので、エラーになり、何もしません
+
+# aws ec2 terminate-instances --instance-ids i-1 i-2
+[change]
+- EC2 のサーバー `i-1`、`i-2` を消す
+danger: 消したサーバーは、元に戻せません。止めるだけなら `stop-instances` を使います
+
+# aws ec2 wait instance-stopped --instance-ids i-1
+[read]
+- EC2 のサーバー `i-1` が止まるまで待つ（10 分たっても終わらなければ、失敗になる）
+
+# aws ec2 wait vpc-exists --vpc-ids vpc-1
+[read]
+- EC2 の VPC `vpc-1` ができるまで待つ（5 秒たっても終わらなければ、失敗になる）
+
+# aws ec2 wait security-group-exists --filters Name=group-name,Values=web
+[read]
+- EC2 の `group-name` が `web` のセキュリティグループができるまで待つ（30 秒たっても終わらなければ、失敗になる）
+
+# aws ecs wait services-stable --cluster c
+[read]
+- `--services` がないので、エラーになり、何もしない
+pitfall: `--services` がないので、エラーになり、何もしません
+
+# aws ec2 describe-vpc-endpoints
+[read]
+- AWS の EC2（仮想のサーバー）で、`describe-vpc-endpoints` を動かす（調べるだけ）
+
+# aws ec2 create-vpc --cidr-block 10.0.0.0/16
+[change]
+- AWS の EC2（仮想のサーバー）で、`create-vpc` を動かす（AWS の中のものを変える）
+
+# aws iam delete-user --user-name bob
+[change]
+- AWS の IAM（ユーザーと権限）で、`delete-user` を動かす（AWS の中のものを変える）
+caution: 消したものは、元に戻せないことがあります。対象が合っているかを、先に確かめます
+
+# aws s3api get-object --bucket b --key k out.txt
+[change]
+- AWS の S3（ファイルの置き場所）で、`get-object` を動かす（取ってきたものを、ファイルに書く）
+
+# aws ssm start-session --target i-1
+[maybe]
+- SSH を使わずに、`i-1` につないで操作する
+
+# aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSession --parameters '{"portNumber":["80"],"localPortNumber":["8080"]}'
+[maybe]
+- 手元のポート `8080` を、`i-1` のポート `80` につなぐ（Ctrl+C で終わる）
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `file://ファイル` の形で渡すと、どの版でも同じになります
+
+# aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=a,portNumber=80,portNumber=81
+[read]
+- `--parameters` に `portNumber` が 2 回あるので、エラーになり、何もしない
+pitfall: `--parameters` に `portNumber` が 2 回あるので、エラーになり、何もしません
+
+# aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters host=,portNumber=80
+[read]
+- `--parameters` の `host` の値が空なので、エラーになり、何もしない
+pitfall: `--parameters` の `host` の値が空なので、エラーになり、何もしません
+
+# aws ssm start-session --target i-1 --document-name AWS-StartPortForwardingSessionToRemoteHost --parameters "host=$h,portNumber=5432"
+[maybe]
+- 手元の空いているポートを、`i-1` を通して、`$h` のポート `5432` につなぐ（Ctrl+C で終わる）
+
+# aws lambda invoke --function-name f --payload '{"a":1}' out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `file://ファイル` の形で渡すと、どの版でも同じになります
+
+# aws logs tail /aws/lambda/f --follow --since 10m
+[read]
+- ロググループ `/aws/lambda/f` の、`10m` 前からのログを出す（出たものを、続けて出す。Ctrl+C で終わる）
+
+# aws --region us-east-1 sts get-caller-identity --query Account --output text
+[read]
+- 今つないでいる AWS のアカウントと、ユーザーかロールの情報を出す（地域は `us-east-1`。`Account` の部分だけ）
+
+# aws sso login --profile dev
+[change]
+- AWS に、ブラウザーでログインする（設定は `dev`）
+
+# aws configure
+[change]
+- キーや地域など、AWS CLI の設定を決める
+
+# aws configure get region
+[read]
+- AWS CLI の設定 `region` の値を出す
+
+# aws s3 help
+[read]
+- AWS CLI の使い方を出す
+
+# aws --version
+[read]
+- AWS CLI の版を出す
+
+# aws $cmd
+[maybe]
+- AWS を操作する
+
+# aws @args
+[maybe]
+- AWS を操作する
+
+# aws ec2 describe-instances --region
+[read]
+- `--region` の値がないので、エラーになり、何もしない
+pitfall: `--region` の値がないので、エラーになり、何もしません
+
+# aws ec2 describe-instances --output=
+[read]
+- `--output` の値が空なので、エラーになり、何もしない
+pitfall: `--output` の値が空なので、エラーになり、何もしません
+
+# aws s3 cp - s3://b/x
+[change]
+- 受け取ったものを、S3 の `s3://b/x` に送る
+
+# aws s3 ls "s3://$b/$p"
+[read]
+- S3 の `s3://$b/$p` で始まるものの一覧を出す
+
+# cmd /c "aws s3 rm s3://b/x --recursive & aws s3 ls"
+[change]
+- コマンドプロンプト（cmd）で `aws s3 rm s3://b/x --recursive & aws s3 ls` を動かす（S3 の `s3://b/x` を消す（中のものすべて）。S3 のバケット（入れ物）の一覧を出す）
+danger: その中のものが、すべて消えます。先に `--dryrun` を付けて動かすと、何が起きるかを確かめられます
+
+# aws ecs update-service --cluster c --service s --desired-count 0
+[change]
+- ECS のクラスター `c` のサービス `s` を、`0` 個動かすように変える
+caution: 動かす数が 0 になるので、サービスが止まります
+
+# aws s3 cp $zip s3://b/ --no-verify-ssl
+[change]
+- `$zip` を、S3 の `s3://b/` にコピーする
+caution: 相手が本物の AWS かを確かめずにつなぎます
+
+# aws cloudfront create-invalidation --distribution-id E1 --paths '/*'
+[change]
+- CloudFront の `E1` に残っている `/*` のキャッシュを消す
+
+# aws lambda invoke --function-name f out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+
+# aws s3 rb s3://b
+[change]
+- S3 の `s3://b` というバケットを消す
+
+# aws s3 mb foo
+[read]
+- `foo` の前に `s3://` がないので、エラーになり、何もしない
+pitfall: `foo` の前に `s3://` がないので、エラーになり、何もしません
+
+# aws s3 cp *.log s3://b/
+[change]
+- `*.log` を、S3 の `s3://b/` に送る
+pitfall: 手元の場所に書いた `*` や `?` は、AWS CLI では、いろいろな名前に合う印になりません（Windows では、そういう名前のファイルを探して、エラーになります）。フォルダーを書いて、`--recursive` と `--exclude '*' --include '形'` を付けます
+
+# aws ec2 describe-instances --query "Reservations[?a==`true`]"
+[read]
+- EC2 のサーバーの情報を出す（`Reservations[?a==`true`]` の部分だけ）
+pitfall: ``` は、`" "` の中や、囲まずに書いた所では、PowerShell の記号として読まれて消えます。`' '` で囲みます
+
+# aws ec2 wait vpc-exists --vpc-ids vpc-1
+[read]
+- EC2 の VPC `vpc-1` ができるまで待つ（5 秒たっても終わらなければ、失敗になる）
+
+# aws s3 ls s3://b/ --recursive
+[read]
+- S3 の `s3://b/` の中の一覧を、フォルダーの中まですべて出す
+
+# aws s3 cp $a $b
+[change]
+- `$a` を、`$b` にコピーする
+
+# aws s3 rm $x --recursive --dryrun
+[read]
+- 次のことを、実際にはせず、何が起きるかだけを出す: S3 の `$x` を消す（中のものすべて）
+
+# aws ec2 describe-instances --filters "Name=tag:Env,Values=dev,stg" Name=vpc-id,Values=vpc-1 --region $r --output json
+[read]
+- タグ `Env` が `dev` か `stg` で、`vpc-id` が `vpc-1` の EC2 のサーバーの情報を出す（地域は `$r`）
+
+# $p = aws ecr get-login-password; $p | docker login --username AWS --password-stdin 1.dkr.ecr.ap-northeast-1.amazonaws.com
+[change]
+- ECR（コンテナのイメージの置き場所）にログインするための、しばらくの間だけ使えるパスワードを出す
+- 結果を変数 `$p` に入れる
+- `$p` を次に渡す
+- 受け取ったパスワードで、イメージの置き場所 `1.dkr.ecr.ap-northeast-1.amazonaws.com` にログインする

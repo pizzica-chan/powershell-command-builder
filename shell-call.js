@@ -1,6 +1,8 @@
 /*
  * PowerShell や cmd を、別に動かす書き方（powershell -File a.ps1、pwsh -Command "…"、cmd /c …）を読む。
  *
+ * aws は aws.js で読む。
+ *
  * of(c, a) は、c（analyze.js のコマンド）がこの形なら次のものを返す。違えば null
  *   text    1 つの文
  *   effect  変更が起きるか（dict/base.js の r、s、c、m）
@@ -96,10 +98,11 @@
       } else {
         const native = root.CmdletDict.nativeOf(name);
         // cmd の中から、また PowerShell や cmd を動かす
+        const cloud = native && native.name === 'aws' ? root.CmdletAws.ofLine(rest.replace(/\d?>{1,2}.*$/, '')) : null;
         const again = native && /^(?:cmd|powershell|pwsh)$/.test(native.name) ? root.CmdletExplain.explain(p) : null;
         const e = again && again.effect && again.commands[0] && again.effect;
         const f = !e && native && !/^(?:cmd|powershell|pwsh)$/.test(native.name) ? root.CmdletDict.nativeForm(native, rest) : null;
-        out = e ? { effect: LETTER[e.level], text: again.steps.map(whole).join('。'), warnings: again.warnings.filter((w) => w.level !== 'pitfall') } : f ? { effect: f.effect, text: f.text, warnings: root.CmdletDanger.nativeRules(native.name, rest) } : { effect: 'm', text: '', warnings: [] };
+        out = cloud || (e ? { effect: LETTER[e.level], text: again.steps.map(whole).join('。'), warnings: again.warnings.filter((w) => w.level !== 'pitfall') } : f ? { effect: f.effect, text: f.text, warnings: root.CmdletDanger.nativeRules(native.name, rest) } : { effect: 'm', text: '', warnings: [] });
       }
       if (out.known === undefined) out.known = Boolean(own || out.text);
       if (writes) { out.effect = 'c'; out.text = `${out.text ? `${out.text}、` : ''}結果を ${q(writes[1])} に書き込む`; }
@@ -151,6 +154,7 @@
     return code ? { code, inner: root.CmdletExplain.explain(code) } : null;
   }
   function of(c, a) {
+    if (c.native && c.native.name === 'aws') return root.CmdletAws.of(c, a);
     if (!c.native || !/^(?:powershell|pwsh|cmd)$/.test(c.native.name) || !c.node.args.length) return null;
     if (!cache.has(c)) cache.set(c, c.native.name === 'cmd' ? cmd(c, a) : shell(c, a));
     return cache.get(c);
