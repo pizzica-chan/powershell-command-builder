@@ -599,3 +599,78 @@ $r=@{A=1}+$x
 $p=@{A=1}; if($x){$p.Add('A',2)}
 $p=@{A=1}; foreach($i in 1,2){$p.Add("k$i",$i)}
 $p=@{A=1}; $p.Remove('A'); $p.Add('A',2)
+Get-WindowsCapability -Online -Name 'OpenSSH*'
+Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+Repair-WindowsImage -Online -RestoreHealth
+Repair-WindowsImage -Online -ScanHealth
+Mount-WindowsImage -ImagePath C:\wim\install.wim -Index 1 -Path C:\mount
+Dismount-WindowsImage -Path C:\mount -Save
+Dismount-WindowsImage -Path C:\mount -Discard
+Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like '*Xbox*' | Remove-AppxProvisionedPackage -Online
+Suspend-BitLocker -MountPoint C: -RebootCount 0
+Suspend-BitLocker -MountPoint C:
+Resume-BitLocker -MountPoint C:
+Unlock-BitLocker -MountPoint E: -Password (Read-Host -AsSecureString)
+Get-BitLockerVolume | Suspend-BitLocker
+Remove-BitLockerKeyProtector -MountPoint C: -KeyProtectorId '{A1}'
+Clear-Tpm
+Reset-PhysicalDisk -FriendlyName Disk5
+Remove-VirtualDisk -FriendlyName Data
+Remove-StoragePool -FriendlyName Pool1
+New-Volume -DiskNumber 2 -FriendlyName Data -FileSystem NTFS -DriveLetter E
+Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+Set-SmbServerConfiguration -EnableSMB1Protocol $true
+Disable-NetAdapterBinding -Name イーサネット -ComponentID ms_tcpip6
+Set-NetAdapterAdvancedProperty -Name イーサネット -DisplayName 'ジャンボ フレーム' -DisplayValue 9014
+Set-NetAdapter -Name Ethernet -MacAddress 00-11-22-33-44-55
+Set-WinUserLanguageList -LanguageList ja-JP, en-US -Force
+Set-WinUILanguageOverride
+Set-WinHomeLocation -GeoId 122
+Set-Culture ja-JP
+Get-WindowsUpdateLog
+Get-WindowsUpdateLog -LogPath C:\work\wu.log
+Start-MpWDOScan
+Start-OSUninstall -Online
+Get-PrintJob -PrinterName P1 | Suspend-PrintJob
+Set-Printer -Name P1 -Shared $true -ShareName Office
+Add-PrinterPort -Name IP_1 -PrinterHostAddress 192.168.1.50
+Get-BitsTransfer | Remove-BitsTransfer
+Get-NetFirewallRule -DisplayName Web | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -LocalPort 8080
+Rename-NetFirewallRule -DisplayName Web -NewName web-in
+Find-NetRoute -RemoteIPAddress 8.8.8.8
+Save-Script -Name Get-Foo -Path C:\work
+Uninstall-Script Get-Foo
+Set-PSResourceRepository -Name PSGallery -Trusted
+Get-Partition -DriveLetter D | Remove-PartitionAccessPath -AccessPath D:\
+Get-PhysicalDisk | Get-StorageReliabilityCounter
+Get-PhysicalDisk -CanPool $true | ForEach-Object { New-StoragePool -FriendlyName P -StorageSubSystemFriendlyName 'Windows*' -PhysicalDisks $_ }
+Test-Certificate -Cert $c -DNSName example.com
+Set-WindowsEdition -Path C:\mount -Edition Professional
+Debug-Runspace -Id 2
+Close-SmbSession -ClientUserName contoso\u1 -Force
+Set-WinSystemLocale ja-JP
+Set-WinHomeLocation 122
+Set-WinUserLanguageList ja-JP, en-US -Force
+$l = New-WinUserLanguageList ja-JP
+$l = Get-WinUserLanguageList; $l.Add('en-US'); Set-WinUserLanguageList $l -Force
+Suspend-BitLocker C: 0
+Suspend-BitLocker C: -WhatIf
+New-Volume -StoragePoolFriendlyName P -FriendlyName Data -Size 100GB
+Set-SmbServerConfiguration -EnableSMB1Protocol $false
+Set-SmbServerConfiguration -EnableSMB1Protocol:$true -Force
+Get-StoragePool P | Remove-StoragePool
+Remove-WindowsPackage -Online -PackageName x -NoRestart
+Set-NetAdapterAdvancedProperty
+Enable-NetAdapterBinding
+Remove-AppxProvisionedPackage -Online -PackageName x
+Remove-AppxProvisionedPackage -Online -PackageName x -AllUsers
+Get-AppxProvisionedPackage
+Repair-WindowsImage
+Repair-WindowsImage -Online -CheckHealth
+Mount-WindowsImage -ImagePath C:\a.wim -Index 1 -Path C:\m -ReadOnly
+Mount-WindowsImage
+Repair-WindowsImage -Online -ScanHealth -RestoreHealth:$false
+$p=@{Online=$true;RestoreHealth=$true}; Repair-WindowsImage @p
+$p=@{Online=$true;ScanHealth=$true}; Repair-WindowsImage @p
+Repair-WindowsImage -Online -ScanHealth @x
+Repair-WindowsImage @x

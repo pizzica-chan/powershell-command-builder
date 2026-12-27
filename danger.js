@@ -154,6 +154,24 @@
       if (/^(?:format-volume|clear-disk|remove-partition)$/.test(n)) add('danger', x, 'ドライブやディスクの中身がすべて消えて、元に戻せません。番号や文字が合っているかを、もう一度確かめてください');
       if (n === 'initialize-disk') add('caution', x, 'まだ使っていないディスクに使うコマンドです。番号が合っているかを、もう一度確かめてください');
       if (n === 'restore-computer') add('caution', x, 'パソコンが再起動します。復元ポイントを作ったあとに入れたアプリや設定は、なくなります');
+      if (n === 'remove-storagepool' || n === 'remove-virtualdisk') add('danger', x, '中のデータがすべて消えて、元に戻せません。名前が合っているかを、もう一度確かめてください');
+      if (n === 'reset-physicaldisk') add('danger', x, 'そのディスクにある、記憶域プールの設定とデータが消えて、元に戻せません。番号や名前が合っているかを、もう一度確かめてください');
+      if (n === 'new-volume' && c.bind.bound.some((b) => b.param && /^Disk/.test(b.param.name))) add('caution', x, 'ディスクを使えるようにして、パーティションを作り、フォーマットします。まだ使っていないディスクかを、もう一度確かめてください');
+      if (n === 'clear-tpm') add('danger', x, 'TPM に入っているかぎが消えます。BitLocker を使っているドライブは、回復パスワードがないと開けなくなることがあります。先に回復パスワードを控えておきます');
+      if (n === 'remove-bitlockerkeyprotector') add('caution', x, '消した外し方では、ドライブを開けなくなります。ほかの外し方（回復パスワードなど）が残っているかを、先に確かめてください');
+      if (n === 'clear-bitlockerautounlock') add('caution', x, 'データ用のドライブは、使うたびにロックを外すことになります。先に、パスワードや回復パスワードが分かるかを確かめてください');
+      if (n === 'suspend-bitlocker') add('caution', x, `止めている間は、ディスクを取り出した人が中身を読めるようになります。終わったら ${q('Resume-BitLocker')} で再開します`);
+      if (n === 'start-osuninstall') add('danger', x, '前の Windows に戻ります。上げたあとに入れたアプリや、変えた設定はなくなります');
+      if (n === 'start-mpwdoscan') add('caution', x, 'すぐにパソコンが再起動します。保存していない作業は消えます');
+      if (n === 'remove-windowsimage') add('caution', x, 'ファイルの中のイメージが消えます。ほかにないイメージなら、先にファイルを写しておきます');
+      if (n === 'dismount-windowsimage' && has(c, 'Discard')) add('caution', x, 'イメージに加えた変更は、すべてなくなります');
+      if (n === 'remove-bitstransfer') add('caution', x, `受け取り終わったファイルも消えます。残すなら ${q('Complete-BitsTransfer')} を使います`);
+      if (n === 'set-smbserverconfiguration' && /^\$?true$/i.test(a.textOf(val(c, 'EnableSMB1Protocol')) || '')) add('danger', x, 'SMB 1.0 は古くて安全ではなく、ウイルスが広がるのに使われたことがあります。ほかに方法がないときだけにします');
+      if (n === 'set-smbclientconfiguration' && /^\$?true$/i.test(a.textOf(val(c, 'EnableInsecureGuestLogons')) || '')) add('caution', x, 'にせのサーバーにつながっても、気づけなくなります');
+      if (n === 'set-winuserlanguagelist' && !/\$/.test(a.textOf(val(c, 'LanguageList')) || '$')) add('caution', x, '書いていない言語と、その入力方式は、一覧から外れます。今の一覧に足すなら、Get-WinUserLanguageList で受け取ったものに足してから渡します');
+      if (n === 'set-winsystemlocale') add('pitfall', x, '管理者の権限が要り、再起動したあとに変わります');
+      if (n === 'set-winuilanguageoverride') add('pitfall', x, 'サインインし直したあとに変わります');
+      if (n === 'set-culture') add('pitfall', x, '今の PowerShell では変わりません。次に開いた PowerShell から変わります');
       if (n === 'disable-bitlocker') add('caution', x, 'ドライブの暗号化がなくなり、ディスクを取り出した人が中身を読めるようになります');
       if (/^(?:add|set)-mppreference$/.test(n) && c.bind.bound.some((b) => b.param && /^Exclusion/.test(b.param.name))) add('caution', x, '調べないものを増やすと、そこにあるウイルスを見つけられなくなります');
       if (n === 'clear-history') add('pitfall', x, '消えるのは、今の PowerShell の中の記録だけです。↑ キーや Ctrl+R で出てくる記録は、PSReadLine がファイルに残しているので消えません');
@@ -281,7 +299,7 @@
       if (n === 'enable-psremoting') add('caution', x, 'ほかのパソコンから、このパソコンを操作できるようになります。ファイアウォールの設定も変わります');
       if (n === 'add-localgroupmember' && (admin(val(c, 'Group')) || admin(val(c, 'SID')))) add('caution', x, '管理者の権限を渡します。パソコンのすべてを変えられるようになるので、相手が合っているかを確かめてください');
       if (/^disable-windowsoptionalfeature$|^uninstall-windowsfeature$/.test(n)) add('caution', x, 'その機能を使っているアプリが動かなくなることがあります。戻すときは、有効にし直して、再起動が要ることもあります');
-      if (/^(?:uninstall-package|remove-appxpackage|remove-appxprovisionedpackage)$/.test(n)) add('caution', x, 'アプリが消えます。アプリの設定やデータも、消えることがあります');
+      if (/^(?:uninstall-package|remove-appxpackage)$/.test(n) || (n === 'remove-appxprovisionedpackage' && has(c, 'AllUsers'))) add('caution', x, 'アプリが消えます。アプリの設定やデータも、消えることがあります');
       if (/^(?:remove-ciminstance|remove-wmiobject|remove-netipaddress|remove-netroute)$/.test(n)) add('caution', x, /^remove-net/.test(n) ? 'ネットワークにつながらなくなることがあります。先に今の設定をメモしておくと安心です' : `消したものは、元に戻せません`);
     }
     function same(c, name, x) {

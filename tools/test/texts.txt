@@ -1939,7 +1939,7 @@ caution: 消したコンテナやデータは、元に戻せません
 
 # Set-NetNeighbor -InterfaceIndex 1 -State Permanent
 [change]
-- `NetNeighbor` の設定を変える
+- 近くの機器の MAC アドレスの記録（ARP の表）を変える（状態は `Permanent`）
 
 # Get-NetRoute -Publish Yes
 [read]
@@ -1947,11 +1947,11 @@ caution: 消したコンテナやデータは、元に戻せません
 
 # Set-VpnConnection -Name a -SplitTunneling $true
 [change]
-- `VpnConnection` の設定を変える
+- VPN の接続 `a` の設定を変える（社内などへの通信だけを VPN に通すかを `$true` に）
 
 # Set-VpnConnection -Name a -SplitTunneling $false
 [change]
-- `VpnConnection` の設定を変える
+- VPN の接続 `a` の設定を変える（社内などへの通信だけを VPN に通すかを `$false` に）
 
 # Set-ExecutionPolicy Default
 [change]
@@ -4193,3 +4193,350 @@ pitfall: `[ordered]` のものには `Clone()` がなく、エラーになって
 - 変数 `$p` に名前と値の組（`A`）を入れる
 - `$p` から `'A'` を取り除く
 - `$p` に `'A'`、`2` を足す
+
+# Get-WindowsCapability -Online -Name 'OpenSSH*'
+[read]
+- 今動いている Windows の追加の機能（あとから入れられる部品）`'OpenSSH*'` の一覧を出す
+
+# Add-WindowsCapability -Online -Name OpenSSH.Server~~~~0.0.1.0
+[change]
+- 今動いている Windows に追加の機能 `OpenSSH.Server~~~~0.0.1.0` を入れる
+
+# Repair-WindowsImage -Online -RestoreHealth
+[change]
+- 今動いている Windows の部品が壊れていないかを調べて、直す
+
+# Repair-WindowsImage -Online -ScanHealth
+[read]
+- 今動いている Windows の部品が壊れていないかを調べる
+
+# Mount-WindowsImage -ImagePath C:\wim\install.wim -Index 1 -Path C:\mount
+[change]
+- イメージ `C:\wim\install.wim` をフォルダー `C:\mount` に開いて、中身を変えられるようにする
+
+# Dismount-WindowsImage -Path C:\mount -Save
+[change]
+- `C:\mount` に開いた Windows のイメージを閉じる（変えた所を保存する）
+
+# Dismount-WindowsImage -Path C:\mount -Discard
+[change]
+- `C:\mount` に開いた Windows のイメージを閉じる（変えた所は捨てる）
+caution: イメージに加えた変更は、すべてなくなります
+
+# Get-AppxProvisionedPackage -Online | Where-Object DisplayName -like '*Xbox*' | Remove-AppxProvisionedPackage -Online
+[change]
+- 今動いている Windows で、新しいユーザーに自動で入るストアアプリの一覧を出す
+- 受け取ったものから、`DisplayName` が `'*Xbox*'` の形に合うものだけを残す
+- 今動いている Windows で、ストアアプリが、新しいユーザーに自動では入らないようにする
+
+# Suspend-BitLocker -MountPoint C: -RebootCount 0
+[change]
+- ドライブ `C:` の BitLocker の保護を、一時的に止める（再起動 `0` 回まで。0 は、再開するまでという意味）
+caution: 止めている間は、ディスクを取り出した人が中身を読めるようになります。終わったら `Resume-BitLocker` で再開します
+
+# Suspend-BitLocker -MountPoint C:
+[change]
+- ドライブ `C:` の BitLocker の保護を、一時的に止める（次の再起動まで）
+caution: 止めている間は、ディスクを取り出した人が中身を読めるようになります。終わったら `Resume-BitLocker` で再開します
+
+# Resume-BitLocker -MountPoint C:
+[change]
+- ドライブ `C:` の、止めていた BitLocker の保護を再開する
+
+# Unlock-BitLocker -MountPoint E: -Password (Read-Host -AsSecureString)
+[change]
+- 暗号化したドライブ `E:` のロックを外して、読めるようにする
+  - 先に、キーボードからの入力を待つ（打った文字は隠す）
+
+# Get-BitLockerVolume | Suspend-BitLocker
+[change]
+- BitLocker（ドライブの暗号化）の状態を出す
+- ドライブ（受け取ったもの）の BitLocker の保護を、一時的に止める（次の再起動まで）
+caution: 止めている間は、ディスクを取り出した人が中身を読めるようになります。終わったら `Resume-BitLocker` で再開します
+
+# Remove-BitLockerKeyProtector -MountPoint C: -KeyProtectorId '{A1}'
+[change]
+- ドライブ `C:` の、BitLocker のロックの外し方 `'{A1}'` を消す
+caution: 消した外し方では、ドライブを開けなくなります。ほかの外し方（回復パスワードなど）が残っているかを、先に確かめてください
+
+# Clear-Tpm
+[change]
+- TPM（暗号のかぎを入れておく部品）をはじめの状態に戻す（中のかぎは消える）
+danger: TPM に入っているかぎが消えます。BitLocker を使っているドライブは、回復パスワードがないと開けなくなることがあります。先に回復パスワードを控えておきます
+
+# Reset-PhysicalDisk -FriendlyName Disk5
+[change]
+- 物理ディスク `Disk5` の状態をはじめに戻す（記憶域プールのデータは消える）
+danger: そのディスクにある、記憶域プールの設定とデータが消えて、元に戻せません。番号や名前が合っているかを、もう一度確かめてください
+
+# Remove-VirtualDisk -FriendlyName Data
+[change]
+- 仮想ディスク `Data` を、中身ごと消す
+danger: 中のデータがすべて消えて、元に戻せません。名前が合っているかを、もう一度確かめてください
+
+# Remove-StoragePool -FriendlyName Pool1
+[change]
+- 記憶域プール `Pool1` を、中の仮想ディスクごと消す
+danger: 中のデータがすべて消えて、元に戻せません。名前が合っているかを、もう一度確かめてください
+
+# New-Volume -DiskNumber 2 -FriendlyName Data -FileSystem NTFS -DriveLetter E
+[change]
+- ディスク `2` に、「`Data`」という名前のボリュームを作って、フォーマットする（ファイルシステムは `NTFS`。割り当てるドライブ文字は `E`）
+caution: ディスクを使えるようにして、パーティションを作り、フォーマットします。まだ使っていないディスクかを、もう一度確かめてください
+
+# Set-SmbServerConfiguration -EnableSMB1Protocol $false -Force
+[change]
+- ファイル共有（SMB）の、共有する側の設定を変える（SMB 1.0 を使うかを `$false` に）
+
+# Set-SmbServerConfiguration -EnableSMB1Protocol $true
+[change]
+- ファイル共有（SMB）の、共有する側の設定を変える（SMB 1.0 を使うかを `$true` に）
+danger: SMB 1.0 は古くて安全ではなく、ウイルスが広がるのに使われたことがあります。ほかに方法がないときだけにします
+
+# Disable-NetAdapterBinding -Name イーサネット -ComponentID ms_tcpip6
+[change]
+- ネットワークアダプター `イーサネット` の、通信の機能（`ms_tcpip6`）を使わないようにする
+
+# Set-NetAdapterAdvancedProperty -Name イーサネット -DisplayName 'ジャンボ フレーム' -DisplayValue 9014
+[change]
+- ネットワークアダプター `イーサネット` の詳細設定「`'ジャンボ フレーム'`」を `9014` に変える
+
+# Set-NetAdapter -Name Ethernet -MacAddress 00-11-22-33-44-55
+[change]
+- ネットワークアダプター `Ethernet` の設定を変える（MAC アドレスを `00-11-22-33-44-55` に）
+
+# Set-WinUserLanguageList -LanguageList ja-JP, en-US -Force
+[change]
+- 自分の言語の一覧を `ja-JP`、`en-US` に変える（書いていない言語は、一覧から外れる）
+caution: 書いていない言語と、その入力方式は、一覧から外れます。今の一覧に足すなら、Get-WinUserLanguageList で受け取ったものに足してから渡します
+
+# Set-WinUILanguageOverride
+[change]
+- 画面の表示に使う言語を決めずに、言語の一覧に合わせる
+pitfall: サインインし直したあとに変わります
+
+# Set-WinHomeLocation -GeoId 122
+[change]
+- 自分の国や地域の設定を、番号 `122` のものに変える
+
+# Set-Culture ja-JP
+[change]
+- 自分の地域の設定（日付や数の書き方）を `ja-JP` に変える
+pitfall: 今の PowerShell では変わりません。次に開いた PowerShell から変わります
+
+# Get-WindowsUpdateLog
+[change]
+- Windows Update の記録を、読める形にまとめてデスクトップの WindowsUpdate.log に書き出す
+
+# Get-WindowsUpdateLog -LogPath C:\work\wu.log
+[change]
+- Windows Update の記録を、読める形にまとめて `C:\work\wu.log` に書き出す
+
+# Start-MpWDOScan
+[change]
+- パソコンを再起動して、Windows が動く前にウイルスを調べる（オフラインスキャン）
+caution: すぐにパソコンが再起動します。保存していない作業は消えます
+
+# Start-OSUninstall -Online
+[change]
+- 今の Windows を消して、前に入っていた版の Windows に戻す
+danger: 前の Windows に戻ります。上げたあとに入れたアプリや、変えた設定はなくなります
+
+# Get-PrintJob -PrinterName P1 | Suspend-PrintJob
+[change]
+- プリンター `P1` の印刷待ちの一覧を出す
+- 印刷ジョブを一時停止する
+
+# Set-Printer -Name P1 -Shared $true -ShareName Office
+[change]
+- プリンター `P1` の設定を変える（共有するかを `$true` に）
+
+# Add-PrinterPort -Name IP_1 -PrinterHostAddress 192.168.1.50
+[change]
+- プリンターのポート（つなぎ先）`IP_1` を作る（相手は `192.168.1.50`）
+
+# Get-BitsTransfer | Remove-BitsTransfer
+[change]
+- バックグラウンドの転送（BITS）の一覧を出す
+- バックグラウンドの転送を取り消す（途中までのファイルも消える）
+caution: 受け取り終わったファイルも消えます。残すなら `Complete-BitsTransfer` を使います
+
+# Get-NetFirewallRule -DisplayName Web | Get-NetFirewallPortFilter | Set-NetFirewallPortFilter -LocalPort 8080
+[change]
+- ファイアウォールの規則 `Web` の一覧を出す
+- ファイアウォールの規則の、ポートの条件を出す
+- ファイアウォールの規則の、ポートの条件を変える（このパソコンのポートを `8080` に）
+
+# Rename-NetFirewallRule -DisplayName Web -NewName web-in
+[change]
+- ファイアウォールの規則「`Web`」の名前を `web-in` に変える
+
+# Find-NetRoute -RemoteIPAddress 8.8.8.8
+[read]
+- 相手 `8.8.8.8` に送るときに使う経路と、自分側のアドレスを調べる
+
+# Save-Script -Name Get-Foo -Path C:\work
+[change]
+- 公開されているスクリプト `Get-Foo` を、入れずに `C:\work` に保存する
+
+# Uninstall-Script Get-Foo
+[change]
+- 入れたスクリプト `Get-Foo` を消す
+
+# Set-PSResourceRepository -Name PSGallery -Trusted
+[change]
+- モジュールやスクリプトの取得先 `PSGallery` の設定を変える（信頼するものにする）
+pitfall: `Set-PSResourceRepository` は PowerShell 7 だけのコマンドです。Windows PowerShell 5.1 では動きません
+
+# Get-Partition -DriveLetter D | Remove-PartitionAccessPath -AccessPath D:\
+[change]
+- パーティション（ドライブ `D`）の一覧を出す
+- パーティションの、ドライブ文字やフォルダーの割り当て `D:\` を外す（中身は残る）
+
+# Get-PhysicalDisk | Get-StorageReliabilityCounter
+[read]
+- 物理ディスクの種類（SSD か HDD か）と状態を出す
+- 物理ディスクの、傷み具合の目安（温度、エラーの数、使った時間など）を出す
+
+# Get-PhysicalDisk -CanPool $true | ForEach-Object { New-StoragePool -FriendlyName P -StorageSubSystemFriendlyName 'Windows*' -PhysicalDisks $_ }
+[change]
+- 物理ディスクの種類（SSD か HDD か）と状態を出す
+- 受け取ったものを 1 つずつ処理する
+  - 物理ディスク `$_` をまとめて、記憶域プール `P` を作る
+
+# Test-Certificate -Cert $c -DNSName example.com
+[read]
+- 証明書 `$c` が正しいかを調べる（サーバーの名前は `example.com`）
+
+# Set-WindowsEdition -Path C:\mount -Edition Professional
+[change]
+- イメージ `C:\mount` を、上のエディション `Professional` に変える
+
+# Debug-Runspace -Id 2
+[maybe]
+- 別の実行空間（番号 `2`）で動いているスクリプトを、止めながら調べる
+
+# Close-SmbSession -ClientUserName contoso\u1 -Force
+[change]
+- 共有フォルダーにつないでいる相手 `contoso\u1` の接続を切る
+
+# Set-WinSystemLocale ja-JP
+[change]
+- Windows のシステムロケール（Unicode ではない古いアプリで使う言語）を `ja-JP` に変える
+pitfall: 管理者の権限が要り、再起動したあとに変わります
+
+# Set-WinHomeLocation 122
+[change]
+- 自分の国や地域の設定を、番号 `122` のものに変える
+
+# Set-WinUserLanguageList ja-JP, en-US -Force
+[change]
+- 自分の言語の一覧を `ja-JP`、`en-US` に変える（書いていない言語は、一覧から外れる）
+caution: 書いていない言語と、その入力方式は、一覧から外れます。今の一覧に足すなら、Get-WinUserLanguageList で受け取ったものに足してから渡します
+
+# $l = New-WinUserLanguageList ja-JP
+[shell]
+- 言語 `ja-JP` を入れた、言語の一覧を作る（設定はまだ変わらない）
+- 結果を変数 `$l` に入れる
+
+# $l = Get-WinUserLanguageList; $l.Add('en-US'); Set-WinUserLanguageList $l -Force
+[change]
+- 自分の言語の一覧（優先する順）を出す
+- 結果を変数 `$l` に入れる
+- `$l` に `'en-US'` を足す
+- 自分の言語の一覧を `$l` に変える（書いていない言語は、一覧から外れる）
+
+# Suspend-BitLocker C: 0
+[change]
+- ドライブ `C:` の BitLocker の保護を、一時的に止める（再起動 `0` 回まで。0 は、再開するまでという意味）
+caution: 止めている間は、ディスクを取り出した人が中身を読めるようになります。終わったら `Resume-BitLocker` で再開します
+
+# Suspend-BitLocker C: -WhatIf
+[read]
+- 次のことを、実際にはせず、何が起きるかだけを出す: ドライブ `C:` の BitLocker の保護を、一時的に止める（次の再起動まで）
+
+# New-Volume -StoragePoolFriendlyName P -FriendlyName Data -Size 100GB
+[change]
+- 記憶域プール `P` に、「`Data`」という名前のボリュームを作って、フォーマットする（大きさは `100GB`）
+
+# Set-SmbServerConfiguration -EnableSMB1Protocol $false
+[change]
+- ファイル共有（SMB）の、共有する側の設定を変える（SMB 1.0 を使うかを `$false` に）
+
+# Set-SmbServerConfiguration -EnableSMB1Protocol:$true -Force
+[change]
+- ファイル共有（SMB）の、共有する側の設定を変える（SMB 1.0 を使うかを `$true` に）
+danger: SMB 1.0 は古くて安全ではなく、ウイルスが広がるのに使われたことがあります。ほかに方法がないときだけにします
+
+# Get-StoragePool P | Remove-StoragePool
+[change]
+- 記憶域プール（いくつかの物理ディスクをまとめたもの）`P` の一覧を出す
+- 記憶域プールを、中の仮想ディスクごと消す
+danger: 中のデータがすべて消えて、元に戻せません。名前が合っているかを、もう一度確かめてください
+
+# Remove-WindowsPackage -Online -PackageName x -NoRestart
+[change]
+- 今動いている Windows からパッケージ `x` を消す（再起動が要るときも、すぐには再起動しない）
+
+# Set-NetAdapterAdvancedProperty
+[change]
+- ネットワークアダプターの詳細設定を変える
+
+# Enable-NetAdapterBinding
+[change]
+- ネットワークアダプターの、通信の機能を使うようにする
+pitfall: `-Name` を書いていないので、動かすと入力を求められます
+
+# Remove-AppxProvisionedPackage -Online -PackageName x
+[change]
+- 今動いている Windows で、ストアアプリ `x` が、新しいユーザーに自動では入らないようにする
+
+# Remove-AppxProvisionedPackage -Online -PackageName x -AllUsers
+[change]
+- 今動いている Windows で、ストアアプリ `x` が、新しいユーザーに自動では入らないようにする（今いるユーザーのものも消す）
+caution: アプリが消えます。アプリの設定やデータも、消えることがあります
+
+# Get-AppxProvisionedPackage
+[read]
+- 新しいユーザーに自動で入るストアアプリの一覧を出す
+pitfall: `-Path` を書いていないので、動かすと入力を求められます
+
+# Repair-WindowsImage
+[maybe]
+- 部品が壊れていないかを調べる
+pitfall: `-Path` を書いていないので、動かすと入力を求められます
+
+# Repair-WindowsImage -Online -CheckHealth
+[read]
+- 今動いている Windows の部品が壊れていないかを調べる
+
+# Mount-WindowsImage -ImagePath C:\a.wim -Index 1 -Path C:\m -ReadOnly
+[change]
+- イメージ `C:\a.wim` をフォルダー `C:\m` に開く（読むだけ）
+
+# Mount-WindowsImage
+[change]
+- イメージをフォルダー … に開いて、中身を変えられるようにする
+pitfall: `-Path`、`-Remount` を書いていないので、動かすと入力を求められます
+
+# Repair-WindowsImage -Online -ScanHealth -RestoreHealth:$false
+[maybe]
+- 今動いている Windows の部品が壊れていないかを調べる
+
+# $p=@{Online=$true;RestoreHealth=$true}; Repair-WindowsImage @p
+[change]
+- 変数 `$p` に名前と値の組（`Online`、`RestoreHealth`）を入れる
+- 今動いている Windows の部品が壊れていないかを調べて、直す
+
+# $p=@{Online=$true;ScanHealth=$true}; Repair-WindowsImage @p
+[shell]
+- 変数 `$p` に名前と値の組（`Online`、`ScanHealth`）を入れる
+- 今動いている Windows の部品が壊れていないかを調べる
+
+# Repair-WindowsImage -Online -ScanHealth @x
+[maybe]
+- 今動いている Windows の部品が壊れていないかを調べる
+
+# Repair-WindowsImage @x
+[maybe]
+- Windows の部品が壊れていないかを調べて直す（引数は `@x` の中身）

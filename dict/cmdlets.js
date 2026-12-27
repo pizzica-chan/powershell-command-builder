@@ -229,6 +229,72 @@
     Register-WmiEvent | s | [Class:{Class} の][Query:問い合わせ {Query} の]出来事が起きたときに、知らせを受け取れるようにする[Action:（起きたら、決めたことを動かす）]（Windows PowerShell 5.1 だけ） | 管理情報の変化の知らせを受け取れるようにする（旧式のコマンド）
     Remove-WmiObject | c | 管理情報 {InputObject|Path|Class~（受け取ったもの）} を消す（Windows PowerShell 5.1 だけ） | 管理情報を消す（旧式のコマンド）
     Set-WmiInstance | c | 管理情報 {InputObject|Path|Class~（受け取ったもの）} の値を変えるか、新しく作る（Windows PowerShell 5.1 だけ） | 管理情報の値を変えるか、新しく作る（旧式のコマンド）
+    Get-PrinterDriver | r | プリンタードライバー[Name: {Name} ]の一覧を出す | プリンタードライバーの一覧を出す
+    Get-PrinterPort | r | プリンターのポート（つなぎ先）[Name: {Name} ]の一覧を出す | プリンターのポート（つなぎ先）の一覧を出す
+    Get-PrinterProperty | r | プリンター[PrinterName: {PrinterName} ]の詳しい項目[PropertyName: {PropertyName} ]を出す | プリンターの詳しい項目を出す
+    Get-PrintConfiguration | r | プリンター[PrinterName: {PrinterName} ]の印刷の設定（用紙、両面、カラーなど）を出す | 印刷の設定（用紙、両面、カラーなど）を出す
+    Add-PrinterDriver | c | プリンタードライバー {Name} を入れる | プリンタードライバーを入れる
+    Add-PrinterPort | c | プリンターのポート（つなぎ先）{Name} を作る[PrinterHostAddress:（相手は {PrinterHostAddress}）] | プリンターのポート（つなぎ先）を作る
+    Remove-PrinterDriver | c | プリンタードライバー[Name: {Name} ]を消す | プリンタードライバーを消す
+    Remove-PrinterPort | c | プリンターのポート（つなぎ先）[Name: {Name} ]を消す | プリンターのポート（つなぎ先）を消す
+    Rename-Printer | c | プリンター[Name: {Name} ]の名前を {NewName} に変える | プリンターの名前を変える
+    Set-Printer | c | プリンター[Name: {Name} ]の設定を変える[Shared:（共有するかを {Shared} に）][DriverName:（ドライバーを {DriverName} に）][PortName:（ポートを {PortName} に）] | プリンターの設定（共有、ドライバー、ポートなど）を変える
+    Set-PrinterProperty | c | プリンター[PrinterName: {PrinterName} ]の項目 {PropertyName} を {Value} に変える | プリンターの詳しい項目を変える
+    Set-PrintConfiguration | c | プリンター[PrinterName: {PrinterName} ]の印刷の設定（用紙、両面、カラーなど）を変える | 印刷の設定（用紙、両面、カラーなど）を変える
+    Suspend-PrintJob | c | 印刷ジョブ[ID: {ID} ][PrinterName:（プリンターは {PrinterName}）]を一時停止する | 印刷ジョブを一時停止する
+    Resume-PrintJob | c | 止めている印刷ジョブ[ID: {ID} ][PrinterName:（プリンターは {PrinterName}）]を再開する | 止めている印刷ジョブを再開する
+    Restart-PrintJob | c | 印刷ジョブ[ID: {ID} ][PrinterName:（プリンターは {PrinterName}）]を、はじめからやり直す | 印刷ジョブを、はじめからやり直す
+    Get-WinUserLanguageList | r | 自分の言語の一覧（優先する順）を出す
+    New-WinUserLanguageList | s | 言語 {Language} を入れた、言語の一覧を作る（設定はまだ変わらない） | 言語の一覧を作る（設定はまだ変わらない）
+    Set-WinUserLanguageList | c | 自分の言語の一覧を {LanguageList} に変える（書いていない言語は、一覧から外れる） | 自分の言語の一覧を変える
+    Set-Culture | c | 自分の地域の設定（日付や数の書き方）を {CultureInfo~受け取ったもの} に変える | 自分の地域の設定（日付や数の書き方）を変える
+    Get-WinHomeLocation | r | 自分の国や地域の設定を出す
+    Set-WinHomeLocation | c | 自分の国や地域の設定を、番号 {GeoId} のものに変える | 自分の国や地域の設定を変える
+    Set-WinSystemLocale | c | Windows のシステムロケール（Unicode ではない古いアプリで使う言語）を {SystemLocale} に変える | システムロケール（古いアプリで使う言語）を変える
+    Get-WinUILanguageOverride | r | 画面の表示に使う言語を、決めて変えているかを出す
+    Set-WinUILanguageOverride | c | 画面の表示に使う言語を[Language: {Language} に変える][!Language:決めずに、言語の一覧に合わせる] | 画面の表示に使う言語を変える
+    Get-WinDefaultInputMethodOverride | r | いつも使う入力方式（IME など）を、決めて変えているかを出す
+    Set-WinDefaultInputMethodOverride | c | いつも使う入力方式（IME など）を[InputTip: {InputTip} に変える][!InputTip:決めずに、言語の一覧に合わせる] | いつも使う入力方式（IME など）を変える
+    Get-WinLanguageBarOption | r | 言語バーの設定を出す
+    Set-WinLanguageBarOption | c | 言語バーの設定を変える
+    Get-WinCultureFromLanguageListOptOut | r | 地域の設定を、言語の一覧に合わせないようにしているかを出す
+    Set-WinCultureFromLanguageListOptOut | c | 地域の設定を、言語の一覧に合わせないかを {OptOut} にする | 地域の設定を、言語の一覧に合わせるかを決める
+    Get-WinAcceptLanguageFromLanguageListOptOut | r | Web サイトに伝える言語を、言語の一覧に合わせないようにしているかを出す
+    Set-WinAcceptLanguageFromLanguageListOptOut | c | Web サイトに伝える言語を、言語の一覧に合わせないかを {OptOut} にする | Web サイトに伝える言語を、言語の一覧に合わせるかを決める
+    Get-PnpDeviceProperty | r | デバイス[InstanceId: {InstanceId} ]の詳しい項目[KeyName: {KeyName} ]を出す | デバイスの詳しい項目を出す
+    Get-WindowsUpdateLog | c | Windows Update の記録を、読める形にまとめて {LogPath:デスクトップの WindowsUpdate.log} に書き出す | Windows Update の記録を、読める形のファイルに書き出す
+    Get-MpThreatCatalog | r | ウイルス対策（Microsoft Defender）が見つけられる脅威[ThreatID: {ThreatID} ]の一覧を出す | ウイルス対策が見つけられる脅威の一覧を出す
+    Get-MpThreat | r | このパソコンで見つかった脅威[ThreatID: {ThreatID} ]の記録を出す | このパソコンで見つかった脅威の記録を出す
+    Remove-MpThreat | c | このパソコンで動いている脅威（ウイルスなど）を取り除く
+    Start-MpWDOScan | c | パソコンを再起動して、Windows が動く前にウイルスを調べる（オフラインスキャン）
+    Get-WindowsCapability | r | [Online:今動いている Windows の][Path:イメージ {Path} の]追加の機能（あとから入れられる部品）[Name: {Name} ]の一覧を出す | Windows の追加の機能（あとから入れられる部品）の一覧を出す
+    Add-WindowsCapability | c | [Online:今動いている Windows に][Path:イメージ {Path} に]追加の機能[Name: {Name} ]を入れる | Windows の追加の機能を入れる
+    Remove-WindowsCapability | c | [Online:今動いている Windows から][Path:イメージ {Path} から]追加の機能[Name: {Name} ]を消す | Windows の追加の機能を消す
+    Get-WindowsPackage | r | [Online:今動いている Windows に][Path:イメージ {Path} に]入っているパッケージ（更新プログラムなど）の一覧を出す | 入っているパッケージ（更新プログラムなど）の一覧を出す
+    Add-WindowsPackage | c | [Online:今動いている Windows に][Path:イメージ {Path} に]更新プログラムなどのパッケージ[PackagePath: {PackagePath} ]を入れる | 更新プログラムなどのパッケージ（.cab、.msu）を入れる
+    Remove-WindowsPackage | c | [Online:今動いている Windows から][Path:イメージ {Path} から]パッケージ[PackageName: {PackageName} ][PackagePath: {PackagePath} ]を消す | 更新プログラムなどのパッケージを消す
+    Get-WindowsDriver | r | [Online:今動いている Windows に][Path:イメージ {Path} に]入っているドライバーの一覧を出す[All:（はじめから入っているものも）] | 入っているドライバーの一覧を出す
+    Export-WindowsDriver | c | [Online:今動いている Windows の][Path:イメージ {Path} の]あとから入れたドライバーを、すべて {Destination} に書き出す | あとから入れたドライバーを、フォルダーに書き出す
+    Add-WindowsDriver | c | イメージ {Path} にドライバー[Driver: {Driver} ]を入れる[Recurse:（中のフォルダーのものも）] | Windows のイメージにドライバーを入れる
+    Remove-WindowsDriver | c | イメージ {Path} からドライバー[Driver: {Driver} ]を消す | Windows のイメージからドライバーを消す
+    Repair-WindowsImage | m | [Online:今動いている Windows の][Path:イメージ {Path} の]部品が壊れていないかを[RestoreHealth:調べて、直す][!RestoreHealth:調べる] | Windows の部品が壊れていないかを調べて直す
+    Get-WindowsImage | r | [ImagePath:{ImagePath} に入っている Windows のイメージ][!ImagePath:今開いている Windows のイメージ]の一覧を出す | Windows のイメージ（.wim など）の情報を出す
+    Get-WindowsImageContent | r | イメージ {ImagePath} に入っているファイルの一覧を出す | Windows のイメージに入っているファイルの一覧を出す
+    Mount-WindowsImage | c | イメージ[ImagePath: {ImagePath} ]をフォルダー {Path} に[ReadOnly:開く（読むだけ）][!ReadOnly:開いて、中身を変えられるようにする] | Windows のイメージを、フォルダーに開く
+    Dismount-WindowsImage | c | {Path} に開いた Windows のイメージを閉じる[Save:（変えた所を保存する）][Discard:（変えた所は捨てる）] | 開いた Windows のイメージを閉じる
+    Save-WindowsImage | c | {Path} に開いた Windows のイメージの、変えた所を保存する（開いたまま） | 開いた Windows のイメージの、変えた所を保存する
+    New-WindowsImage | c | {CapturePath} の中身から、イメージのファイル {ImagePath} を作る | フォルダーやドライブの中身から、イメージのファイルを作る
+    Add-WindowsImage | c | {CapturePath} の中身を、もうあるイメージのファイル {ImagePath} に足す | もうあるイメージのファイルに、中身を足す
+    Expand-WindowsImage | c | イメージ {ImagePath} の中身を {ApplyPath} に展開する | Windows のイメージを展開する
+    Export-WindowsImage | c | イメージ {SourceImagePath} を、別のファイル {DestinationImagePath} に書き出す | Windows のイメージを、別のファイルに書き出す
+    Split-WindowsImage | c | イメージ {ImagePath} を、{FileSize} MB ずつのファイルに分ける | Windows のイメージを、いくつかのファイルに分ける
+    Remove-WindowsImage | c | {ImagePath} から、中のイメージ[Name: {Name} ][Index:（{Index} 番）]を消す | ファイルの中の Windows のイメージを消す
+    Clear-WindowsCorruptMountPoint | c | 壊れて閉じられなくなったイメージの、残りものを片付ける
+    Get-WindowsEdition | r | [Online:今動いている Windows の][Path:イメージ {Path} の]エディション（Home、Pro など）を出す[Target:（変えられる先の一覧）] | Windows のエディション（Home、Pro など）を出す
+    Set-WindowsEdition | c | イメージ {Path} を、上のエディション {Edition} に変える | Windows のイメージを、上のエディションに変える
+    Set-WindowsProductKey | c | イメージ {Path} のプロダクトキーを {ProductKey} にする | Windows のイメージのプロダクトキーを決める
+    Use-WindowsUnattend | c | [Online:今動いている Windows に][Path:イメージ {Path} に]応答ファイル {UnattendPath} の設定を当てはめる | 応答ファイルの設定を、Windows に当てはめる
+    Start-OSUninstall | c | 今の Windows を消して、前に入っていた版の Windows に戻す
   `);
 
   add('net', `
@@ -292,6 +358,63 @@
     Revoke-SmbShareAccess | c | 共有フォルダー {Name~（受け取ったもの）} を、{AccountName} が使えないようにする | 共有フォルダーを使える人から外す
     Add-VpnConnection | c | VPN の接続 {Name} （相手は {ServerAddress}）を足す | VPN の接続を足す
     Remove-VpnConnection | c | VPN の接続 {Name~（受け取ったもの）} を消す | VPN の接続を消す
+    Get-DnsClient | r | ネットワークアダプター[InterfaceAlias: {InterfaceAlias} ]ごとの、DNS の設定（接続のサフィックスなど）を出す | アダプターごとの DNS の設定を出す
+    Get-DnsClientGlobalSetting | r | パソコン全体の DNS の設定（サフィックスを探す順番など）を出す
+    Set-DnsClientGlobalSetting | c | パソコン全体の DNS の設定を変える[SuffixSearchList:（サフィックスを探す順番を {SuffixSearchList} に）] | パソコン全体の DNS の設定を変える
+    Register-DnsClient | c | このパソコンの名前と IP アドレスを、DNS サーバーに登録し直す
+    Get-BitsTransfer | r | バックグラウンドの転送（BITS）[Name: {Name} ][AllUsers:（すべてのユーザーのもの）]の一覧を出す | バックグラウンドの転送（BITS）の一覧を出す
+    Add-BitsFile | c | バックグラウンドの転送に、ファイル {Source} を足す[Destination:（保存先は {Destination}）] | バックグラウンドの転送に、ファイルを足す
+    Set-BitsTransfer | c | バックグラウンドの転送の設定を変える[Priority:（優先度を {Priority} に）] | バックグラウンドの転送の設定を変える
+    Suspend-BitsTransfer | c | バックグラウンドの転送を一時停止する
+    Resume-BitsTransfer | c | 止まっているバックグラウンドの転送を再開する[Asynchronous:（終わるのを待たない）] | 止まっているバックグラウンドの転送を再開する
+    Complete-BitsTransfer | c | 終わったバックグラウンドの転送を片付けて、受け取ったファイルを使えるようにする
+    Remove-BitsTransfer | c | バックグラウンドの転送を取り消す（途中までのファイルも消える） | バックグラウンドの転送を取り消す
+    Close-SmbSession | c | 共有フォルダーにつないでいる相手[ClientUserName: {ClientUserName} ][ClientComputerName:（{ClientComputerName} から）]の接続を切る | 共有フォルダーにつないでいる相手の接続を切る
+    Block-SmbShareAccess | c | 共有フォルダー[Name: {Name} ]に、{AccountName} が入れないようにする | 共有フォルダーに、入れない人を足す
+    Unblock-SmbShareAccess | c | 共有フォルダー[Name: {Name} ]の、{AccountName} が入れない設定を消す | 共有フォルダーの、入れない人の設定を消す
+    Get-SmbServerConfiguration | r | ファイル共有（SMB）の、共有する側の設定を出す
+    Set-SmbServerConfiguration | c | ファイル共有（SMB）の、共有する側の設定を変える[EnableSMB1Protocol:（SMB 1.0 を使うかを {EnableSMB1Protocol} に）] | ファイル共有（SMB）の、共有する側の設定を変える
+    Get-SmbClientConfiguration | r | ファイル共有（SMB）の、つなぐ側の設定を出す
+    Set-SmbClientConfiguration | c | ファイル共有（SMB）の、つなぐ側の設定を変える
+    Get-SmbGlobalMapping | r | すべてのユーザーで使う共有フォルダーの割り当て[LocalPath: {LocalPath} ][RemotePath:（{RemotePath}）]の一覧を出す | すべてのユーザーで使う共有フォルダーの割り当てを出す
+    New-SmbGlobalMapping | c | 共有フォルダー {RemotePath} を、すべてのユーザーで使えるように割り当てる[LocalPath:（ドライブは {LocalPath}）] | 共有フォルダーを、すべてのユーザーで使えるように割り当てる
+    Remove-SmbGlobalMapping | c | すべてのユーザーで使う共有フォルダーの割り当て[LocalPath: {LocalPath} ][RemotePath:（{RemotePath}）]を消す | すべてのユーザーで使う共有フォルダーの割り当てを消す
+    Get-SmbMultichannelConnection | r | ファイル共有（SMB）で、同時に使っている接続の一覧を出す
+    Get-SmbServerNetworkInterface | r | ファイル共有（SMB）の、共有する側が使うネットワークアダプターを出す
+    Get-SmbClientNetworkInterface | r | ファイル共有（SMB）の、つなぐ側が使うネットワークアダプターを出す
+    Get-NetAdapterAdvancedProperty | r | ネットワークアダプター[Name: {Name} ]の詳細設定[DisplayName:（{DisplayName}）]を出す | ネットワークアダプターの詳細設定を出す
+    Set-NetAdapterAdvancedProperty | c | ネットワークアダプター[Name: {Name} ]の詳細設定[DisplayName:「{DisplayName}」]を[DisplayValue: {DisplayValue} に][RegistryValue: {RegistryValue} に]変える | ネットワークアダプターの詳細設定を変える
+    Reset-NetAdapterAdvancedProperty | c | ネットワークアダプター[Name: {Name} ]の詳細設定[DisplayName:（{DisplayName}）]を、はじめの値に戻す | ネットワークアダプターの詳細設定を、はじめの値に戻す
+    Get-NetAdapterBinding | r | ネットワークアダプター[Name: {Name} ]で使うもの（IPv6 やファイル共有など）と、有効かを出す | アダプターで使うもの（IPv6 やファイル共有など）と、有効かを出す
+    Enable-NetAdapterBinding | c | ネットワークアダプター[Name: {Name} ]の、通信の機能[ComponentID:（{ComponentID}）][DisplayName:（{DisplayName}）]を使うようにする | アダプターで、IPv6 やファイル共有などを使うようにする
+    Disable-NetAdapterBinding | c | ネットワークアダプター[Name: {Name} ]の、通信の機能[ComponentID:（{ComponentID}）][DisplayName:（{DisplayName}）]を使わないようにする | アダプターで、IPv6 やファイル共有などを使わないようにする
+    Set-NetAdapterBinding | c | ネットワークアダプター[Name: {Name} ]の、通信の機能[ComponentID:（{ComponentID}）][DisplayName:（{DisplayName}）]を使うかを {Enabled} にする | アダプターで、IPv6 やファイル共有などを使うかを変える
+    Set-NetAdapter | c | ネットワークアダプター[Name: {Name} ]の設定を変える[MacAddress:（MAC アドレスを {MacAddress} に）][VlanID:（VLAN を {VlanID} に）] | ネットワークアダプターの設定（MAC アドレス、VLAN）を変える
+    Get-NetAdapterHardwareInfo | r | ネットワークアダプター[Name: {Name} ]の部品の情報（つないである所など）を出す | ネットワークアダプターの部品の情報を出す
+    Get-NetAdapterPowerManagement | r | ネットワークアダプター[Name: {Name} ]の、電源の管理の設定を出す | ネットワークアダプターの、電源の管理の設定を出す
+    Enable-NetAdapterPowerManagement | c | ネットワークアダプター[Name: {Name} ]の、電源の管理の機能を有効にする | ネットワークアダプターの、電源の管理の機能を有効にする
+    Disable-NetAdapterPowerManagement | c | ネットワークアダプター[Name: {Name} ]の、電源の管理の機能を無効にする | ネットワークアダプターの、電源の管理の機能を無効にする
+    Set-NetAdapterPowerManagement | c | ネットワークアダプター[Name: {Name} ]の、電源の管理の設定を変える | ネットワークアダプターの、電源の管理の設定を変える
+    Get-NetFirewallAddressFilter | r | ファイアウォールの規則の、IP アドレスの条件を出す
+    Get-NetFirewallApplicationFilter | r | ファイアウォールの規則の、プログラムの条件[Program:（{Program}）]を出す | ファイアウォールの規則の、プログラムの条件を出す
+    Get-NetFirewallServiceFilter | r | ファイアウォールの規則の、サービスの条件[Service:（{Service}）]を出す | ファイアウォールの規則の、サービスの条件を出す
+    Get-NetFirewallInterfaceFilter | r | ファイアウォールの規則の、ネットワークアダプターの条件を出す
+    Set-NetFirewallAddressFilter | c | ファイアウォールの規則の、IP アドレスの条件を変える[RemoteAddress:（相手を {RemoteAddress} に）] | ファイアウォールの規則の、IP アドレスの条件を変える
+    Set-NetFirewallPortFilter | c | ファイアウォールの規則の、ポートの条件を変える[LocalPort:（このパソコンのポートを {LocalPort} に）][RemotePort:（相手のポートを {RemotePort} に）] | ファイアウォールの規則の、ポートの条件を変える
+    Set-NetFirewallApplicationFilter | c | ファイアウォールの規則の、プログラムの条件を変える[Program:（{Program} に）] | ファイアウォールの規則の、プログラムの条件を変える
+    Copy-NetFirewallRule | c | ファイアウォールの規則[Name: {Name} ][DisplayName:「{DisplayName}」]をコピーする | ファイアウォールの規則をコピーする
+    Rename-NetFirewallRule | c | ファイアウォールの規則[Name: {Name} ][DisplayName:「{DisplayName}」]の名前を {NewName} に変える | ファイアウォールの規則の名前（内部のもの）を変える
+    Show-NetFirewallRule | r | ファイアウォールの規則を、ポートなどの条件もいっしょに、すべて出す
+    Find-NetRoute | r | 相手 {RemoteIPAddress} に送るときに使う経路と、自分側のアドレスを調べる | 相手に送るときに使う経路を調べる
+    New-NetNeighbor | c | 近くの機器の IP アドレス {IPAddress} と MAC アドレス[LinkLayerAddress: {LinkLayerAddress} ]の組（ARP の表）を足す | 近くの機器の IP アドレスと MAC アドレスの組（ARP の表）を足す
+    Set-NetNeighbor | c | 近くの機器[IPAddress: {IPAddress} ]の MAC アドレスの記録（ARP の表）を変える | 近くの機器の MAC アドレスの記録（ARP の表）を変える
+    Remove-NetNeighbor | c | 近くの機器[IPAddress: {IPAddress} ]の MAC アドレスの記録（ARP の表）を消す | 近くの機器の MAC アドレスの記録（ARP の表）を消す
+    Set-VpnConnection | c | VPN の接続 {Name} の設定を変える[ServerAddress:（サーバーを {ServerAddress} に）][SplitTunneling:（社内などへの通信だけを VPN に通すかを {SplitTunneling} に）] | VPN の接続の設定を変える
+    Add-VpnConnectionRoute | c | VPN の接続 {ConnectionName} に、{DestinationPrefix} への経路を足す | VPN の接続に、経路を足す
+    Remove-VpnConnectionRoute | c | VPN の接続 {ConnectionName} から、{DestinationPrefix} への経路を消す | VPN の接続から、経路を消す
+    Get-VpnConnectionTrigger | r | VPN の接続 {ConnectionName} が、自動でつながる条件を出す | VPN が自動でつながる条件を出す
+    Add-VpnConnectionTriggerApplication | c | アプリ {ApplicationID} を動かしたら、VPN の接続 {ConnectionName} が自動でつながるようにする | アプリを動かしたら、VPN が自動でつながるようにする
+    Remove-VpnConnectionTriggerApplication | c | VPN の接続 {ConnectionName} が自動でつながる条件から、アプリ {ApplicationID} を外す | VPN が自動でつながる条件から、アプリを外す
   `);
 
   add('user', `
@@ -331,6 +454,17 @@
     Add-MpPreference | c | Windows のウイルス対策（Defender）の設定に足す[ExclusionPath:（{ExclusionPath} を調べない場所にする）][ExclusionProcess:（{ExclusionProcess} が開くファイルを調べない）][ExclusionExtension:（拡張子 {ExclusionExtension} を調べない）] | ウイルス対策（Defender）の設定に足す
     Remove-MpPreference | c | Windows のウイルス対策（Defender）の設定から取り除く[ExclusionPath:（{ExclusionPath} を、また調べるようにする）] | ウイルス対策（Defender）の設定から取り除く
     Get-Tpm | r | パソコンの TPM（暗号のかぎを入れておく部品）の状態を出す
+    Clear-Tpm | c | TPM（暗号のかぎを入れておく部品）をはじめの状態に戻す（中のかぎは消える）
+    Initialize-Tpm | c | TPM（暗号のかぎを入れておく部品）を使えるように準備する
+    Unblock-Tpm | c | 間違えすぎてロックされた TPM（暗号のかぎを入れておく部品）の、ロックを外す
+    Enable-TpmAutoProvisioning | c | TPM を、Windows が自動で準備するようにする
+    Disable-TpmAutoProvisioning | c | TPM を、Windows が自動で準備しないようにする[OnlyForNextRestart:（次の再起動のときだけ）] | TPM を、Windows が自動で準備しないようにする
+    Confirm-SecureBootUEFI | r | セキュアブート（正しい Windows だけを起動する仕組み）が有効かを調べる
+    Get-SecureBootPolicy | r | セキュアブートの決まりの、識別子と版を出す
+    Get-SecureBootUEFI | r | セキュアブートの設定 {Name} を、パソコンの UEFI から読む[OutputFilePath:（{OutputFilePath} に保存する）] | セキュアブートの設定を、パソコンの UEFI から読む
+    Get-PfxData | r | 証明書のファイル（.pfx）{FilePath} の中身を、入れずに調べる | 証明書のファイル（.pfx）の中身を、入れずに調べる
+    Test-Certificate | r | 証明書 {Cert~（受け取ったもの）} が正しいかを調べる[DNSName:（サーバーの名前は {DNSName}）] | 証明書が正しいかを調べる
+    Get-Certificate | c | 証明書を、証明書を出すサーバーに頼んで受け取る[Template:（ひな形は {Template}）] | 証明書を、証明書を出すサーバーに頼んで受け取る
   `);
 
   add('disk', `
@@ -357,6 +491,47 @@
     Get-StorageSubSystem | r | 記憶域（ディスクをまとめて管理するもの）[FriendlyName: {FriendlyName} ]の一覧を出す | 記憶域（ディスクをまとめて管理するもの）の一覧を出す
     Enable-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の暗号化（BitLocker）を始める | ドライブの暗号化（BitLocker）を始める
     Disable-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の暗号化（BitLocker）をやめて、元に戻す | ドライブの暗号化（BitLocker）をやめる
+    Suspend-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の BitLocker の保護を、一時的に止める[RebootCount:（再起動 {RebootCount} 回まで。0 は、再開するまでという意味）][!RebootCount:（次の再起動まで）] | BitLocker の保護を、一時的に止める
+    Resume-BitLocker | c | ドライブ {MountPoint~（受け取ったもの）} の、止めていた BitLocker の保護を再開する | 止めていた BitLocker の保護を再開する
+    Lock-BitLocker | c | 暗号化したドライブ {MountPoint~（受け取ったもの）} を、読めないようにロックする[ForceDismount:（使っている途中でも）] | 暗号化したドライブを、読めないようにロックする
+    Unlock-BitLocker | c | 暗号化したドライブ {MountPoint~（受け取ったもの）} のロックを外して、読めるようにする | 暗号化したドライブのロックを外す
+    Add-BitLockerKeyProtector | c | ドライブ {MountPoint~（受け取ったもの）} に、BitLocker のロックの外し方（パスワード、回復パスワードなど）を足す | BitLocker のロックの外し方を足す
+    Remove-BitLockerKeyProtector | c | ドライブ {MountPoint~（受け取ったもの）} の、BitLocker のロックの外し方 {KeyProtectorId} を消す | BitLocker のロックの外し方を消す
+    Backup-BitLockerKeyProtector | c | ドライブ {MountPoint~（受け取ったもの）} の、BitLocker の回復の情報を Active Directory に保存する | BitLocker の回復の情報を、Active Directory に保存する
+    BackupToAAD-BitLockerKeyProtector | c | ドライブ {MountPoint~（受け取ったもの）} の、BitLocker の回復の情報を Microsoft Entra ID に保存する | BitLocker の回復の情報を、Microsoft Entra ID に保存する
+    Enable-BitLockerAutoUnlock | c | データ用のドライブ {MountPoint~（受け取ったもの）} のロックが、自動で外れるようにする | データ用のドライブのロックが、自動で外れるようにする
+    Disable-BitLockerAutoUnlock | c | データ用のドライブ {MountPoint~（受け取ったもの）} のロックが、自動では外れないようにする | データ用のドライブのロックが、自動では外れないようにする
+    Clear-BitLockerAutoUnlock | c | このパソコンにある、BitLocker のロックを自動で外すためのかぎを、すべて消す
+    Get-DiskImage | r | ISO や仮想ディスクのファイル[ImagePath: {ImagePath} ]の情報（ドライブとして使っているかなど）を出す | ISO や仮想ディスクのファイルの情報を出す
+    Get-PartitionSupportedSize | r | パーティション[DriveLetter:（ドライブ {DriveLetter}）]を、どの大きさまで変えられるかを調べる | パーティションを、どの大きさまで変えられるかを調べる
+    Add-PartitionAccessPath | c | パーティションに、ドライブ文字やフォルダー[AccessPath: {AccessPath} ]を割り当てる[AssignDriveLetter:（空いている文字を自動で）] | パーティションに、ドライブ文字やフォルダーを割り当てる
+    Remove-PartitionAccessPath | c | パーティション[DriveLetter:（ドライブ {DriveLetter}）]の、ドライブ文字やフォルダーの割り当て[AccessPath: {AccessPath} ]を外す（中身は残る） | パーティションの、ドライブ文字やフォルダーの割り当てを外す
+    New-Volume | c | [DiskNumber:ディスク {DiskNumber} に、][StoragePoolFriendlyName:記憶域プール {StoragePoolFriendlyName} に、]「{FriendlyName}」という名前のボリュームを作って、フォーマットする | ボリュームを作って、フォーマットする
+    Get-SupportedFileSystems | r | ドライブ[DriveLetter: {DriveLetter} ]で選べるファイルシステム（NTFS など）を出す | ドライブで選べるファイルシステム（NTFS など）を出す
+    Get-SupportedClusterSizes | r | ドライブ[DriveLetter: {DriveLetter} ]を {FileSystem} でフォーマットするときに選べる、アロケーションユニットサイズを出す | フォーマットするときに選べる、アロケーションユニットサイズを出す
+    Debug-Volume | r | ドライブ[DriveLetter: {DriveLetter} ]の問題を調べて、直し方を出す | ドライブの問題を調べて、直し方を出す
+    Write-VolumeCache | c | ドライブ[DriveLetter: {DriveLetter} ]への、まだ書き終えていない分を、ディスクに書き出す | まだ書き終えていない分を、ディスクに書き出す
+    Get-StorageReliabilityCounter | r | 物理ディスクの、傷み具合の目安（温度、エラーの数、使った時間など）を出す
+    Reset-StorageReliabilityCounter | c | 物理ディスクの、傷み具合の目安の数を、はじめに戻す
+    Get-StorageJob | r | 時間のかかるディスクの処理（修復など）[Name: {Name} ]の進み具合を出す | 時間のかかるディスクの処理（修復など）の進み具合を出す
+    Update-Disk | c | ディスク[Number: {Number} ]の情報を読み直す | ディスクの情報を読み直す
+    Update-HostStorageCache | c | ディスクの情報を読み直す（つなぎ直したディスクなどを見つける） | ディスクの情報を、すべて読み直す
+    Get-StoragePool | r | 記憶域プール（いくつかの物理ディスクをまとめたもの）[FriendlyName: {FriendlyName} ]の一覧を出す | 記憶域プール（いくつかの物理ディスクをまとめたもの）の一覧を出す
+    New-StoragePool | c | 物理ディスク {PhysicalDisks} をまとめて、記憶域プール {FriendlyName} を作る | 物理ディスクをまとめて、記憶域プールを作る
+    Remove-StoragePool | c | 記憶域プール[FriendlyName: {FriendlyName} ]を、中の仮想ディスクごと消す | 記憶域プールを、中の仮想ディスクごと消す
+    Optimize-StoragePool | c | 記憶域プール[FriendlyName: {FriendlyName} ]の中身を、ディスクの間で均等に並べ直す | 記憶域プールの中身を、ディスクの間で均等に並べ直す
+    Add-PhysicalDisk | c | 記憶域プール[StoragePoolFriendlyName: {StoragePoolFriendlyName} ]に、物理ディスク {PhysicalDisks} を足す | 記憶域プールに、物理ディスクを足す
+    Remove-PhysicalDisk | c | 記憶域プール[StoragePoolFriendlyName: {StoragePoolFriendlyName} ]から、物理ディスク {PhysicalDisks} を外す | 記憶域プールから、物理ディスクを外す
+    Set-PhysicalDisk | c | 物理ディスク[FriendlyName: {FriendlyName} ]の設定を変える[Usage:（使い方を {Usage} に）][MediaType:（種類を {MediaType} に）] | 物理ディスクの設定を変える
+    Reset-PhysicalDisk | c | 物理ディスク[FriendlyName: {FriendlyName} ]の状態をはじめに戻す（記憶域プールのデータは消える） | 物理ディスクの状態をはじめに戻す（記憶域プールのデータは消える）
+    Enable-PhysicalDiskIdentification | c | 物理ディスク[FriendlyName: {FriendlyName} ]の場所を知らせるランプを点ける | 物理ディスクの場所を知らせるランプを点ける
+    Disable-PhysicalDiskIdentification | c | 物理ディスク[FriendlyName: {FriendlyName} ]の場所を知らせるランプを消す | 物理ディスクの場所を知らせるランプを消す
+    New-VirtualDisk | c | 記憶域プール[StoragePoolFriendlyName: {StoragePoolFriendlyName} ]に、仮想ディスク[FriendlyName: {FriendlyName} ]を作る[Size:（大きさは {Size}）] | 記憶域プールに、仮想ディスクを作る
+    Remove-VirtualDisk | c | 仮想ディスク[FriendlyName: {FriendlyName} ]を、中身ごと消す | 仮想ディスクを、中身ごと消す
+    Resize-VirtualDisk | c | 仮想ディスク[FriendlyName: {FriendlyName} ]の大きさを {Size} に変える | 仮想ディスクの大きさを変える
+    Repair-VirtualDisk | c | 仮想ディスク[FriendlyName: {FriendlyName} ]を直す（傷んだ分を作り直す） | 仮想ディスクを直す
+    Connect-VirtualDisk | c | 仮想ディスク[FriendlyName: {FriendlyName} ]をつないで、使えるようにする | 仮想ディスクをつないで、使えるようにする
+    Disconnect-VirtualDisk | c | 仮想ディスク[FriendlyName: {FriendlyName} ]を切り離して、使えなくする（中身は残る） | 仮想ディスクを切り離す
   `);
 
   add('task', `
@@ -484,6 +659,43 @@
     Save-Package | c | パッケージ {Name|InputObject~（受け取ったもの）} を、入れずに[Path: {Path} に]保存する | パッケージを、入れずに保存する
     Add-PSSnapin | s | 拡張（旧式のコマンド）{Name} を使えるようにする（Windows PowerShell 5.1 だけ） | 拡張（旧式のコマンド）を使えるようにする
     Remove-PSSnapin | s | 拡張（旧式のコマンド）{Name~（受け取ったもの）} を外す（Windows PowerShell 5.1 だけ） | 拡張（旧式のコマンド）を外す
+    Get-InstalledScript | r | Install-Script で入れたスクリプト[Name: {Name} ]の一覧を出す | 入れたスクリプトの一覧を出す
+    Uninstall-Script | c | 入れたスクリプト {Name|InputObject~（受け取ったもの）} を消す | 入れたスクリプトを消す
+    Save-Script | c | 公開されているスクリプト {Name|InputObject~（受け取ったもの）} を、入れずに {Path|LiteralPath} に保存する | 公開されているスクリプトを、入れずに保存する
+    Publish-Script | c | スクリプト {Path|LiteralPath} を公開する | スクリプトを公開する
+    New-ScriptFileInfo | c | 公開するときに要る情報（版、作者など）を付けた、スクリプトのファイル[Path: {Path} ]を作る | 公開するときに要る情報を付けた、スクリプトのファイルを作る
+    Update-ScriptFileInfo | c | スクリプト {Path|LiteralPath} の、公開するときに要る情報（版、作者など）を書き直す | スクリプトの、公開するときに要る情報を書き直す
+    Test-ScriptFileInfo | r | スクリプト {Path|LiteralPath} の、公開するときに要る情報が正しいかを調べる | スクリプトの、公開するときに要る情報が正しいかを調べる
+    Update-ModuleManifest | c | モジュールの説明ファイル {Path} を書き直す | モジュールの説明ファイルを書き直す
+    Find-Command | r | 公開されているモジュールから、コマンド[Name: {Name} ]を探す | 公開されているモジュールから、コマンドを探す
+    Find-DscResource | r | 公開されているモジュールから、DSC のリソース[Name: {Name} ]を探す | 公開されているモジュールから、DSC のリソースを探す
+    Get-PackageProvider | r | パッケージプロバイダー（パッケージの入手方法）[Name: {Name} ]の一覧を出す[ListAvailable:（読み込んでいないものも）] | パッケージの入手方法（プロバイダー）の一覧を出す
+    Find-PackageProvider | r | 入れられるパッケージプロバイダー（パッケージの入手方法）[Name: {Name} ]を探す | 入れられるパッケージの入手方法（プロバイダー）を探す
+    Import-PackageProvider | s | パッケージプロバイダー（パッケージの入手方法）{Name} を読み込む | パッケージの入手方法（プロバイダー）を読み込む
+    Set-PackageSource | c | パッケージの取得先[Name: {Name} ]の設定を変える[Trusted:（信頼するものにする）] | パッケージの取得先の設定を変える
+    Unregister-PackageSource | c | パッケージの取得先[Source: {Source} ]を外す | パッケージの取得先を外す
+    Save-PSResource | c | モジュールやスクリプト {Name|InputObject~（受け取ったもの）} を、入れずに[Path: {Path} に]保存する | モジュールやスクリプトを、入れずに保存する（新しい方式）
+    Publish-PSResource | c | モジュールやスクリプト[Path: {Path} ]を公開する[Repository:（公開先は {Repository}）] | モジュールやスクリプトを公開する（新しい方式）
+    Compress-PSResource | c | モジュールやスクリプト {Path} を、公開用のファイル（.nupkg）にまとめて {DestinationPath} に置く | モジュールやスクリプトを、公開用のファイル（.nupkg）にまとめる
+    Set-PSResourceRepository | c | モジュールやスクリプトの取得先[Name: {Name} ]の設定を変える[Trusted:（信頼するものにする）][Priority:（優先度を {Priority} に）] | モジュールやスクリプトの取得先の設定を変える
+    Unregister-PSResourceRepository | c | モジュールやスクリプトの取得先 {Name~（受け取ったもの）} を外す | モジュールやスクリプトの取得先を外す
+    Reset-PSResourceRepository | c | モジュールやスクリプトの取得先を、はじめの状態（PSGallery だけ）に戻す
+    Import-PSGetRepository | c | 古い方式（PowerShellGet）で登録した取得先を、新しい方式でも使えるようにする
+    Get-PSScriptFileInfo | r | スクリプト {Path} の、公開するときに要る情報（版、作者など）を読む | スクリプトの、公開するときに要る情報を読む
+    New-PSScriptFileInfo | c | 公開するときに要る情報（版、作者など）を付けた、スクリプトのファイル {Path} を作る | 公開するときに要る情報を付けた、スクリプトのファイルを作る（新しい方式）
+    Test-PSScriptFileInfo | r | スクリプト {Path} の、公開するときに要る情報が正しいかを調べる | スクリプトの、公開するときに要る情報が正しいかを調べる（新しい方式）
+    Update-PSScriptFileInfo | c | スクリプト {Path} の、公開するときに要る情報（版、作者など）を書き直す | スクリプトの、公開するときに要る情報を書き直す（新しい方式）
+    Update-PSModuleManifest | c | モジュールの説明ファイル {Path} を書き直す | モジュールの説明ファイルを書き直す（新しい方式）
+    Get-AppxPackageManifest | r | ストアアプリ {Package~（受け取ったもの）} の説明ファイル（マニフェスト）を読む | ストアアプリの説明ファイルを読む
+    Get-AppxLastError | r | 最後に、ストアアプリを入れるのに失敗したときのエラーを出す
+    Get-AppxLog | r | ストアアプリを入れたときの記録を出す[All:（すべて）] | ストアアプリを入れたときの記録を出す
+    Move-AppxPackage | c | ストアアプリ {Package~（受け取ったもの）} を、別のドライブ（{Volume}）に移す | ストアアプリを、別のドライブに移す
+    Get-AppxVolume | r | ストアアプリを入れられるドライブの一覧を出す
+    Get-AppxDefaultVolume | r | ストアアプリを入れる、いつものドライブを出す
+    Set-AppxDefaultVolume | c | ストアアプリを入れる、いつものドライブを {Volume~受け取ったもの} に変える | ストアアプリを入れる、いつものドライブを変える
+    Get-AppxProvisionedPackage | r | [Online:今動いている Windows で、][Path:イメージ {Path} で、]新しいユーザーに自動で入るストアアプリの一覧を出す | 新しいユーザーに自動で入るストアアプリの一覧を出す
+    Add-AppxProvisionedPackage | c | [Online:今動いている Windows で、][Path:イメージ {Path} で、]ストアアプリ[PackagePath: {PackagePath} ]が、新しいユーザーに自動で入るようにする | ストアアプリが、新しいユーザーに自動で入るようにする
+    Remove-AppxProvisionedPackage | c | [Online:今動いている Windows で、][Path:イメージ {Path} で、]ストアアプリ[PackageName: {PackageName} ]が、新しいユーザーに自動では入らないようにする[AllUsers:（今いるユーザーのものも消す）] | ストアアプリが、新しいユーザーに自動では入らないようにする
   `);
 
   add('shell', `
@@ -560,6 +772,7 @@
     Undo-Transaction | s | トランザクションの中の変更を取り消す（Windows PowerShell 5.1 だけ）
     Get-Transaction | r | 今のトランザクションの状態を出す（Windows PowerShell 5.1 だけ）
     Use-Transaction | m | {TransactedScript} を、今のトランザクションの中で動かす（Windows PowerShell 5.1 だけ） | スクリプトを、今のトランザクションの中で動かす
+    Debug-Runspace | m | 別の実行空間[Id:（番号 {Id}）][Name:（{Name}）]で動いているスクリプトを、止めながら調べる | 別の実行空間で動いているスクリプトを、止めながら調べる
   `);
 
   // Active Directory（会社などで、ユーザーとパソコンをまとめて管理するもの）

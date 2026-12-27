@@ -1971,6 +1971,335 @@
     Set-ADAccountPassword.NewPassword | 新しいパスワードを {v} にする
     OldPassword | 今のパスワードとして {v} を渡す
     Set-ADAccountPassword.Reset | 今のパスワードなしで、新しいものに変える（管理者用）
+    // ---------- 印刷、言語、Windows のイメージ、BitLocker、記憶域プールなど ----------
+    Get-WindowsCapability,Add-WindowsCapability,Remove-WindowsCapability,Get-WindowsPackage,Add-WindowsPackage,Remove-WindowsPackage,Get-WindowsDriver,Export-WindowsDriver,Add-WindowsDriver,Remove-WindowsDriver,Repair-WindowsImage,Get-WindowsImage,Get-WindowsImageContent,Mount-WindowsImage,Dismount-WindowsImage,Save-WindowsImage,New-WindowsImage,Add-WindowsImage,Expand-WindowsImage,Export-WindowsImage,Split-WindowsImage,Remove-WindowsImage,Clear-WindowsCorruptMountPoint,Get-WindowsEdition,Set-WindowsEdition,Set-WindowsProductKey,Use-WindowsUnattend,Start-OSUninstall,Get-AppxProvisionedPackage,Add-AppxProvisionedPackage,Remove-AppxProvisionedPackage.LogPath | ログのファイルを {v} にする
+    Get-WindowsCapability,Add-WindowsCapability,Remove-WindowsCapability,Get-WindowsPackage,Add-WindowsPackage,Remove-WindowsPackage,Get-WindowsDriver,Export-WindowsDriver,Add-WindowsDriver,Remove-WindowsDriver,Repair-WindowsImage,Get-WindowsEdition,Set-WindowsEdition,Set-WindowsProductKey,Use-WindowsUnattend,Start-OSUninstall,Get-AppxProvisionedPackage,Add-AppxProvisionedPackage,Remove-AppxProvisionedPackage.Path | イメージを開いてあるフォルダー（または Windows の入ったドライブ）を {v} にする
+    Get-WindowsCapability,Add-WindowsCapability,Repair-WindowsImage.LimitAccess | 必要なファイルを、Windows Update から取ってこない
+    Mount-WindowsImage.Path | イメージを開くフォルダーを {v} にする（空のフォルダー）
+    Dismount-WindowsImage,Save-WindowsImage.Path | イメージを開いてあるフォルダーを {v} にする
+    Dismount-WindowsImage,Save-WindowsImage.Append | もとのイメージに上書きせず、別のイメージとして足す
+    Mount-WindowsImage,Dismount-WindowsImage,Save-WindowsImage,New-WindowsImage,Add-WindowsImage,Expand-WindowsImage,Export-WindowsImage,Remove-WindowsImage,Split-WindowsImage.CheckIntegrity | イメージのファイルが壊れていないかを確かめる
+    Get-WindowsImage,Get-WindowsImageContent,Mount-WindowsImage,Expand-WindowsImage,Remove-WindowsImage.Index | ファイルの中の {v} 番のイメージにする
+    Get-WindowsPackage,Remove-WindowsPackage.PackagePath | パッケージのファイル（.cab など）を {v} にする
+    Add-WindowsPackage.PackagePath | 入れるパッケージのファイル（.cab、.msu）やフォルダーを {v} にする
+    Get-WindowsPackage,Remove-WindowsPackage.PackageName | パッケージの名前を {v} にする
+    Add-WindowsPackage.IgnoreCheck | このパソコンに合うものかを確かめない
+    Add-WindowsPackage.PreventPending | 終わっていない処理があるときは、入れない
+    Add-WindowsCapability,Repair-WindowsImage.Source | 必要なファイルを {v} から取る
+    Get-WindowsDriver.All | はじめから Windows に入っているドライバーも出す
+    Get-WindowsDriver.Driver | {v} のドライバーを詳しく出す（.inf のファイルか、oem1.inf のような名前）
+    Add-WindowsDriver.Driver | 入れるドライバーの .inf のファイルやフォルダーを {v} にする
+    Remove-WindowsDriver.Driver | 消すドライバーを {v} にする（oem1.inf のような名前）
+    Add-WindowsDriver.ForceUnsigned | 64 ビット版の Windows に、署名のないドライバーも入れる
+    Export-WindowsDriver.Destination | 書き出すフォルダーを {v} にする
+    Repair-WindowsImage.CheckHealth | 壊れているという印が付いているかだけを、すぐに調べる
+    Repair-WindowsImage.ScanHealth | 壊れていないかを、くわしく調べる（数分かかる）
+    Repair-WindowsImage.RestoreHealth | 壊れていないかをくわしく調べて、自動で直す（数分かかる）
+    Get-WindowsImage.Mounted | 今、フォルダーに開いてあるイメージの一覧を出す
+    Mount-WindowsImage.Remount | 使えなくなった、開いてあるイメージを開き直す
+    Mount-WindowsImage.ReadOnly | 読むだけにする（変えた所は保存できない）
+    Mount-WindowsImage.Optimize | はじめに読む量を減らして、早く開く
+    Dismount-WindowsImage.Discard | 変えた所を、保存せずに捨てる
+    Dismount-WindowsImage.Save | 変えた所を、イメージに保存する
+    New-WindowsImage,Add-WindowsImage.CapturePath | イメージにするフォルダーやドライブを {v} にする
+    New-WindowsImage,Add-WindowsImage.ConfigFilePath | イメージに入れないものなどを書いた設定ファイルを {v} にする
+    New-WindowsImage.Name | イメージの名前を {v} にする
+    New-WindowsImage,Export-WindowsImage.CompressionType | 圧縮のしかたを {v} にする
+    New-WindowsImage,Add-WindowsImage,Export-WindowsImage.Setbootable | 起動できるイメージ（Windows PE）という印を付ける
+    New-WindowsImage,Add-WindowsImage,Expand-WindowsImage.Verify | ファイルのエラーと重なりがないかを確かめる
+    Expand-WindowsImage.ApplyPath | 展開する先を {v} にする
+    Expand-WindowsImage.Compact | ファイルを圧縮したまま展開して、使う容量を減らす
+    Expand-WindowsImage,Export-WindowsImage.SplitImageFilePattern | 分けたイメージのファイル（.swm）の名前の形を {v} にする
+    Export-WindowsImage.SourceImagePath | もとのイメージのファイルを {v} にする
+    Export-WindowsImage.SourceIndex | もとのファイルの中の {v} 番のイメージにする
+    Export-WindowsImage.SourceName | もとのファイルの中の、名前が {v} のイメージにする
+    Export-WindowsImage.DestinationImagePath | 書き出すファイルを {v} にする
+    Export-WindowsImage.DestinationName | 書き出すイメージの名前を {v} にする
+    Split-WindowsImage.SplitImagePath | 分けたファイルの名前を {v} にする（2 つ目からは番号が付く）
+    Split-WindowsImage.FileSize | 1 つのファイルの大きさを {v} MB までにする
+    Get-WindowsEdition.Target | 変えられる先のエディションの一覧を出す
+    Set-WindowsEdition.Edition | 変える先のエディションを {v} にする
+    Set-WindowsProductKey.ProductKey | プロダクトキーを {v} にする
+    Use-WindowsUnattend.UnattendPath | 応答ファイル（.xml）を {v} にする
+    Remove-AppxProvisionedPackage.PackageName | パッケージの名前を {v} にする（Get-AppxProvisionedPackage で出る PackageName）
+    Remove-AppxProvisionedPackage.AllUsers | もう入っている、すべてのユーザーのアプリも消す
+    Add-AppxProvisionedPackage.PackagePath | 入れるアプリのファイル（.appx、.msix など）を {v} にする
+    Add-AppxProvisionedPackage.FolderPath | アプリのファイルを展開してあるフォルダーを {v} にする
+    Add-AppxProvisionedPackage.DependencyPackagePath | アプリに必要な、ほかのパッケージのファイルを {v} にする
+    Add-AppxProvisionedPackage.LicensePath | ライセンスのファイル（.xml）を {v} にする
+    Add-AppxProvisionedPackage.SkipLicense | ライセンスのファイルなしで入れる
+    Get-PrinterDriver,Add-PrinterDriver,Remove-PrinterDriver.PrinterEnvironment | ドライバーの対象の Windows を {v} にする（"Windows x64" など）
+    Add-PrinterDriver.InfPath | ドライバーの .inf のファイルを {v} にする
+    Remove-PrinterDriver.RemoveFromDriverStore | Windows の中に取ってあるドライバーのファイルも消す
+    Add-PrinterPort.HostName | つなぎ先のパソコンの名前を {v} にする
+    Add-PrinterPort.PrinterHostAddress | プリンターの IP アドレスや名前を {v} にする
+    Add-PrinterPort.PortNumber | TCP のポート番号を {v} にする
+    Add-PrinterPort.SNMP | SNMP（機器の状態を調べる仕組み）で使う番号を {v} にする
+    Add-PrinterPort.SNMPCommunity | SNMP の合言葉（コミュニティ名）を {v} にする
+    Add-PrinterPort.LprHostAddress | LPR でつなぐプリンターの IP アドレスや名前を {v} にする
+    Add-PrinterPort.LprQueueName | LPR のキューの名前を {v} にする
+    Get-PrinterProperty,Set-PrinterProperty.PropertyName | 項目を {v} にする
+    Set-Printer.Location | プリンターの置き場所の説明を {v} にする
+    Set-Printer.StartTime | 使える時間の始まりを、0 時からの {v} 分後にする
+    Set-Printer.Shared | ネットワークで共有するかを {v} にする
+    Set-Printer.Published | Active Directory に載せるかを {v} にする
+    Set-Printer.KeepPrintedJobs | 印刷したものを、消さずに残すかを {v} にする
+    Set-Printer.DisableBranchOfficeLogging | 支社から直接印刷するときの記録を、取らないかを {v} にする
+    Set-PrintConfiguration.Collate | 部単位で印刷するかを {v} にする
+    Set-PrintConfiguration.Color | カラーで印刷するかを {v} にする
+    Set-PrintConfiguration.DuplexingMode | 両面印刷を {v} にする
+    Set-PrintConfiguration.PaperSize | 用紙の大きさを {v} にする
+    Set-PrintConfiguration.PrintTicketXml | 印刷の設定をまとめて書いた XML を {v} にする
+    New-WinUserLanguageList.Language | 言語を {v} にする（ja-JP など）
+    Set-WinUILanguageOverride.Language | 言語を {v} にする（ja-JP など）
+    Set-WinUserLanguageList.LanguageList | 言語を {v} にする（先に書いたものを優先する）
+    Set-Culture.CultureInfo | 地域の設定を {v} にする（ja-JP など）
+    Set-WinHomeLocation.GeoId | 国や地域の番号を {v} にする（日本は 122）
+    Set-WinSystemLocale.SystemLocale | システムロケールを {v} にする（ja-JP など）
+    Set-WinDefaultInputMethodOverride.InputTip | 入力方式を {v} にする
+    Set-WinCultureFromLanguageListOptOut,Set-WinAcceptLanguageFromLanguageListOptOut.OptOut | 言語の一覧に合わせないかを {v} にする
+    Set-WinLanguageBarOption.UseLegacySwitchMode | アプリごとに、別の入力方式を使えるようにする
+    Set-WinLanguageBarOption.UseLegacyLanguageBar | デスクトップの言語バーを使う
+    Get-PnpDeviceProperty.KeyName | 項目の名前を {v} にする
+    Get-WindowsUpdateLog.ETLPath | もとの記録（.etl）のファイルやフォルダーを {v} にする
+    Get-WindowsUpdateLog.LogPath | 書き出すファイルを {v} にする
+    Get-WindowsUpdateLog.ProcessingType | 途中で作る一時ファイルの形を {v} にする
+    Get-WindowsUpdateLog.ForceFlush | まだ書いていない記録も書き出させる（Windows Update のサービスが止まる）
+    Get-MpThreatCatalog,Get-MpThreat.ThreatID | 脅威の番号を {v} にする
+    Set-DnsClientGlobalSetting.SuffixSearchList | 短い名前の後に補うドメインを、順番に {v} にする
+    Set-DnsClientGlobalSetting.UseDevolution | ドメインを、上の階層にさかのぼって探すかを {v} にする
+    Set-DnsClientGlobalSetting.DevolutionLevel | 上の階層を、残りが {v} 段になるまで探す
+    Add-BitsFile,Set-BitsTransfer,Suspend-BitsTransfer,Resume-BitsTransfer,Complete-BitsTransfer,Remove-BitsTransfer.BitsJob | 対象の転送を {v}（Get-BitsTransfer の結果）にする
+    Get-BitsTransfer.JobId | 転送の番号を {v} にする
+    Get-BitsTransfer.AllUsers | すべてのユーザーの転送を出す（管理者の権限が要る）
+    Add-BitsFile.Destination | 保存先を {v} にする
+    Set-BitsTransfer.SetOwnerToCurrentUser | 転送の持ち主を、自分に変える
+    Resume-BitsTransfer.Asynchronous | 終わるのを待たずに、バックグラウンドで続ける
+    Get-SmbMultichannelConnection.IncludeNotSelected | 使っていない接続も出す
+    New-SmbGlobalMapping.FullAccess | 使える人を {v} にする
+    New-SmbGlobalMapping.DenyAccess | 使えない人を {v} にする
+    New-SmbGlobalMapping.Persistent | Windows を再起動しても残すかを {v} にする
+    Set-SmbServerConfiguration.EnableSMB1Protocol | 古くて安全ではない SMB 1.0 を使えるようにするかを {v} にする
+    Set-SmbServerConfiguration.EnableSMB2Protocol | SMB 2 と 3 を使えるようにするかを {v} にする
+    Set-SmbServerConfiguration.AuditSmb1Access | SMB 1.0 でつながれたことを、記録するかを {v} にする
+    Set-SmbServerConfiguration,Set-SmbClientConfiguration.EnableSecuritySignature | 改ざんを防ぐ署名を使えるようにするかを {v} にする
+    Set-SmbServerConfiguration,Set-SmbClientConfiguration.RequireSecuritySignature | 改ざんを防ぐ署名を必須にするかを {v} にする
+    Set-SmbServerConfiguration,Set-SmbClientConfiguration.EnableMultiChannel | いくつかの接続を同時に使うかを {v} にする
+    Set-SmbServerConfiguration.EncryptData | 通信を暗号化するかを {v} にする
+    Set-SmbServerConfiguration.RejectUnencryptedAccess | 暗号化できない相手を断るかを {v} にする
+    Set-SmbServerConfiguration.AutoDisconnectTimeout | 使わないまま {v} 分たった接続を切る
+    Set-SmbServerConfiguration.AutoShareServer | サーバー版の Windows で、管理用の共有（C$ など）を自動で作るかを {v} にする
+    Set-SmbServerConfiguration.AutoShareWorkstation | サーバー版ではない Windows で、管理用の共有（C$ など）を自動で作るかを {v} にする
+    Set-SmbServerConfiguration.AnnounceServer | ネットワークの一覧に、このパソコンを知らせるかを {v} にする
+    Set-SmbServerConfiguration.ServerHidden | ネットワークの一覧に、このパソコンを出さないかを {v} にする
+    Set-SmbClientConfiguration.EnableInsecureGuestLogons | パスワードのないゲストとして、つなぐのを許すかを {v} にする（安全ではない）
+    Get-NetAdapterBinding,Enable-NetAdapterBinding,Disable-NetAdapterBinding,Set-NetAdapterBinding.ComponentID | 使うものを、内部の名前 {v} で選ぶ（IPv6 は ms_tcpip6）
+    Get-NetAdapterBinding,Enable-NetAdapterBinding,Disable-NetAdapterBinding,Set-NetAdapterBinding.DisplayName | 使うものを、表示名 {v} で選ぶ
+    Get-NetAdapterBinding,Enable-NetAdapterBinding,Disable-NetAdapterBinding,Set-NetAdapterBinding.AllBindings | 画面には出ないものも対象にする
+    Set-NetAdapterBinding.Enabled | 使うかを {v} にする
+    Get-NetAdapterAdvancedProperty,Set-NetAdapterAdvancedProperty,Reset-NetAdapterAdvancedProperty.DisplayName | 詳細設定の項目を、表示名 {v} で選ぶ
+    Get-NetAdapterAdvancedProperty,Set-NetAdapterAdvancedProperty.RegistryKeyword | 詳細設定の項目を、レジストリでの名前 {v} で選ぶ
+    Get-NetAdapterAdvancedProperty,Set-NetAdapterAdvancedProperty.AllProperties | 画面には出ない項目も対象にする
+    Set-NetAdapterAdvancedProperty.DisplayValue | 値を、画面での表示の {v} にする
+    Set-NetAdapterAdvancedProperty.RegistryValue | 値を、レジストリでの値の {v} にする
+    Set-NetAdapterAdvancedProperty,Reset-NetAdapterAdvancedProperty,Set-NetAdapter,Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement,Set-NetAdapterPowerManagement.NoRestart | アダプターを再起動しない（再起動するまで、変えた設定は使われない）
+    Set-NetAdapter.VlanID | VLAN の番号を {v} にする
+    Set-NetAdapter.MacAddress | MAC アドレスを {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.WakeOnMagicPacket | 起動の合図（マジックパケット）が届いたらパソコンを起こす機能を対象にする
+    Set-NetAdapterPowerManagement.WakeOnMagicPacket | 起動の合図（マジックパケット）が届いたらパソコンを起こす機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.WakeOnPattern | 決まった形の通信が届いたらパソコンを起こす機能を対象にする
+    Set-NetAdapterPowerManagement.WakeOnPattern | 決まった形の通信が届いたらパソコンを起こす機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.SelectiveSuspend | 使っていないときに、アダプターを省電力にする機能を対象にする
+    Set-NetAdapterPowerManagement.SelectiveSuspend | 使っていないときに、アダプターを省電力にする機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.DeviceSleepOnDisconnect | つながっていないときに、アダプターを眠らせる機能を対象にする
+    Set-NetAdapterPowerManagement.DeviceSleepOnDisconnect | つながっていないときに、アダプターを眠らせる機能を {v} にする
+    Get-NetFirewallApplicationFilter.Package | ストアアプリの SID が {v} の条件にする
+    Get-NetFirewallAddressFilter,Get-NetFirewallApplicationFilter,Get-NetFirewallServiceFilter,Get-NetFirewallInterfaceFilter.All | すべての規則の条件を出す
+    Copy-NetFirewallRule.NewPolicyStore | コピー先の設定の置き場所を {v} にする
+    Copy-NetFirewallRule.NewName | コピーした規則の、内部の名前を {v} にする
+    Rename-NetFirewallRule.NewName | 新しい内部の名前を {v} にする（表示名は変わらない）
+    Find-NetRoute.RemoteIPAddress | 相手の IP アドレスを {v} にする
+    Find-NetRoute.LocalIPAddress | 自分側の IP アドレスを {v} にする
+    New-NetNeighbor,Set-NetNeighbor.LinkLayerAddress | MAC アドレスを {v} にする
+    Remove-NetNeighbor.LinkLayerAddress | MAC アドレスが {v} のものにする
+    Add-VpnConnectionRoute,Remove-VpnConnectionRoute,Get-VpnConnectionTrigger,Add-VpnConnectionTriggerApplication,Remove-VpnConnectionTriggerApplication.ConnectionName | VPN の接続の名前を {v} にする
+    Add-VpnConnectionTriggerApplication,Remove-VpnConnectionTriggerApplication.ApplicationID | アプリを {v} にする（ストアアプリはパッケージファミリ名、ほかは .exe の場所）
+    Clear-Tpm,Unblock-Tpm.OwnerAuthorization | TPM の持ち主だと確かめる値を {v} にする
+    Clear-Tpm,Unblock-Tpm.File | TPM の持ち主だと確かめる値の入ったファイルを {v} にする
+    Initialize-Tpm.AllowClear | 準備に必要なら、TPM の中身を消してよいことにする
+    Initialize-Tpm.AllowPhysicalPresence | 準備に必要なら、起動のときにパソコンの前での操作を求めてよいことにする
+    Disable-TpmAutoProvisioning.OnlyForNextRestart | 次の再起動のときだけにする
+    Get-SecureBootUEFI.Name | 読む設定を {v} にする（PK、KEK、db、dbx など）
+    Get-SecureBootUEFI.OutputFilePath | 読んだものを {v} に保存する
+    Get-PfxData.Password | .pfx のパスワードを {v} にする
+    Test-Certificate.DNSName | サーバーの名前 {v} に使える証明書かも調べる
+    Test-Certificate.EKU | 使いみち（EKU）{v} に使える証明書かも調べる
+    Test-Certificate.User | パソコンではなく、今のユーザーの設定で調べる
+    Test-Certificate.Policy | 調べ方の決まりを {v} にする
+    Test-Certificate.AllowUntrustedRoot | おおもとの証明書が信頼済みでなくても、正しいとみなす
+    Get-Certificate.Template | 証明書のひな形を {v} にする
+    Get-Certificate.SubjectName | 証明書のサブジェクト名を {v} にする
+    Get-Certificate.Url | 頼むサーバーの場所を {v} にする
+    Get-Certificate.Request | 前に頼んで、まだ受け取っていないもの {v} を受け取る
+    Suspend-BitLocker.RebootCount | {v} 回再起動したら、保護を再開する（0 なら、Resume-BitLocker を使うまで止めたまま）
+    Lock-BitLocker.ForceDismount | 使っているアプリがあっても、ロックする
+    Remove-BitLockerKeyProtector,Backup-BitLockerKeyProtector,BackupToAAD-BitLockerKeyProtector.KeyProtectorId | ロックの外し方の ID を {v} にする（Get-BitLockerVolume の KeyProtector で分かる）
+    Unlock-BitLocker.AdAccountOrGroup | ドメインの、自分のユーザーで外す
+    Add-BitLockerKeyProtector.Service | このパソコンのサービスのアカウントで開けられるようにする
+    Get-DiskImage.DevicePath | イメージの、機器としての場所を {v} にする
+    Get-DiskImage.Volume | ボリューム {v} のもとのファイルにする
+    Add-PartitionAccessPath,Remove-PartitionAccessPath.AccessPath | ドライブ文字（"E:"）やフォルダーを {v} にする
+    Add-PartitionAccessPath.AssignDriveLetter | 空いているドライブ文字を、自動で割り当てる
+    New-Volume.AccessPath | ドライブ文字（"E:"）や、つなぐフォルダーを {v} にする
+    New-Volume.FriendlyName | ボリュームの名前を {v} にする
+    New-Volume.DriveLetter | 割り当てるドライブ文字を {v} にする
+    New-Volume.StoragePool | 記憶域プール {v} に作る
+    New-Volume.Disk | ディスク {v} に作る
+    New-Volume.DiskPath | 作るディスクの場所を {v} にする
+    New-Volume.DiskUniqueId | 作るディスクの内部の番号を {v} にする
+    New-Volume,Get-SupportedClusterSizes.FileSystem | ファイルシステムを {v} にする
+    New-Volume,New-VirtualDisk.AllocationUnitSize | 書き込みの単位を {v} バイトにする
+    New-Volume,Add-PhysicalDisk,Remove-PhysicalDisk,New-VirtualDisk.StoragePoolFriendlyName | 記憶域プールを、表示用の名前 {v} で選ぶ
+    New-Volume,Add-PhysicalDisk,Remove-PhysicalDisk,New-VirtualDisk.StoragePoolName | 記憶域プールを、名前 {v} で選ぶ
+    New-Volume,Add-PhysicalDisk,Remove-PhysicalDisk,New-VirtualDisk.StoragePoolUniqueId | 記憶域プールを、内部の番号 {v} で選ぶ
+    New-Volume,New-VirtualDisk.ResiliencySettingName | データの守り方を {v} にする（Simple は守りなし、Mirror は写しを持つ、Parity は計算で直せる）
+    New-Volume,New-VirtualDisk.ProvisioningType | 容量の取り方を {v} にする（Thin は使った分だけ、Fixed ははじめに全部）
+    New-Volume,New-VirtualDisk.PhysicalDiskRedundancy | 物理ディスクが {v} 台壊れても、データが残るようにする
+    New-Volume,New-VirtualDisk.NumberOfDataCopies | データを {v} 個ずつ持つ
+    New-Volume,New-VirtualDisk.NumberOfColumns | 書き込みを {v} 台のディスクに分ける
+    New-Volume,New-VirtualDisk.UseMaximumSize | 作れる、いちばん大きな大きさにする
+    New-Volume,New-VirtualDisk.MediaType | 使うディスクの種類（SSD か HDD か）を {v} にする
+    Set-PhysicalDisk.MediaType | ディスクの種類（SSD か HDD か）を {v} として扱う
+    New-Volume,New-VirtualDisk.WriteCacheSize | 書き込みを一時的にためる所の大きさを {v} にする
+    Set-PhysicalDisk,Add-PhysicalDisk.Usage | ディスクの使い道を {v} にする（HotSpare は予備、Retired は使うのをやめる）
+    New-StoragePool,Add-PhysicalDisk,Remove-PhysicalDisk.PhysicalDisks | 物理ディスクを {v}（Get-PhysicalDisk の結果）にする
+    New-VirtualDisk.PhysicalDisksToUse | 使う物理ディスクを {v}（Get-PhysicalDisk の結果）にする
+    Add-PhysicalDisk,Remove-PhysicalDisk.StoragePool | 記憶域プールを {v} にする
+    Add-PhysicalDisk,Remove-PhysicalDisk.VirtualDisk | 仮想ディスクを {v} にする
+    Add-PhysicalDisk,Remove-PhysicalDisk.VirtualDiskFriendlyName | 仮想ディスクを、表示用の名前 {v} で選ぶ
+    New-StoragePool.StorageSubSystemFriendlyName | 作る先の記憶域のシステムを、表示用の名前 {v} で選ぶ
+    New-StoragePool.StorageSubSystemName | 作る先の記憶域のシステムを、名前 {v} で選ぶ
+    New-StoragePool.StorageSubSystemUniqueId | 作る先の記憶域のシステムを、内部の番号 {v} で選ぶ
+    Set-PhysicalDisk.NewFriendlyName | 新しい表示用の名前を {v} にする
+    Get-StoragePool.IsPrimordial | まだどのプールにも入れていないディスクの集まりかが {v} のものにする
+    Get-StorageJob.JobState | 処理の状態が {v} のものにする
+    Get-StoragePool,Remove-StoragePool,Optimize-StoragePool,Set-PhysicalDisk,Reset-PhysicalDisk,Enable-PhysicalDiskIdentification,Disable-PhysicalDiskIdentification,Remove-VirtualDisk,Resize-VirtualDisk,Repair-VirtualDisk,Connect-VirtualDisk,Disconnect-VirtualDisk,Update-Disk.FriendlyName | 表示用の名前が {v} のものを対象にする
+    Get-StorageReliabilityCounter,Reset-StorageReliabilityCounter.PhysicalDisk | 物理ディスクを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo.RequiredModules | スクリプトに必要なモジュールを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo.ExternalModuleDependencies | 自動では入らない、必要なモジュールを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo.RequiredScripts | 必要なほかのスクリプトを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo.ExternalScriptDependencies | 自動では入らない、必要なほかのスクリプトを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo.Tags | 検索のためのタグを {v} にする
+    New-PSScriptFileInfo,Update-PSScriptFileInfo.PrivateData | スクリプトに付けておくデータを {v} にする
+    Update-PSScriptFileInfo.RemoveSignature | 付いている署名を外す
+    Update-PSModuleManifest.Prerelease | 正式な公開の前の版だと分かる文字（beta など）を {v} にする
+    Find-Command,Find-DscResource.ModuleName | モジュールを {v} にする
+    Publish-Script,Publish-PSResource.Repository | 公開先を {v} にする
+    Publish-PSResource.ApiKey | 公開先の API キーを {v} にする
+    Publish-PSResource.SkipDependenciesCheck | 必要なほかのモジュールが公開先にあるかを確かめない
+    Publish-PSResource,Compress-PSResource.SkipModuleManifestValidate | モジュールの説明ファイルが正しいかを確かめない
+    Publish-PSResource.DestinationPath | 作った公開用のファイル（.nupkg）を {v} にも置く
+    Compress-PSResource.DestinationPath | 作ったファイルを置くフォルダーを {v} にする
+    Publish-PSResource.NupkgPath | もう作ってある公開用のファイル（.nupkg）の {v} を公開する
+    Save-PSResource.AsNupkg | 展開せずに、もとのファイル（.nupkg）のまま保存する
+    Save-PSResource.IncludeXml | 版などの情報のファイルも保存する
+    Save-PSResource.Quiet | 進み具合を出さない
+    Save-PSResource.SkipDependencyCheck | 必要なほかのモジュールは、保存しない
+    Save-PSResource.AuthenticodeCheck | 署名を確かめてから保存する
+    Set-PSResourceRepository.Uri | 取得先の場所を {v} にする
+    Set-PackageSource.NewLocation | 新しい取得先の場所を {v} にする
+    Set-PackageSource,Unregister-PackageSource.ProviderName | パッケージを管理するしくみを {v} にする
+    Find-PackageProvider.Source | 探す所を {v} にする
+    Find-PackageProvider.IncludeDependencies | 必要なほかのものも出す
+    Unregister-PackageSource.Source | 外す取得先を {v} にする
+    Get-AppxPackageManifest,Move-AppxPackage.Package | アプリのパッケージの名前を {v} にする
+    Get-AppxPackageManifest.User | ユーザー {v} に入っているアプリにする
+    Get-AppxLog.ActivityId | 処理の番号が {v} の記録にする
+    Get-AppxLog.All | すべての記録を出す
+    Get-AppxVolume.Path | ドライブを {v} にする
+    Get-AppxVolume.Online | 今使えるものだけにする
+    Get-AppxVolume.Offline | 今は使えないものだけにする
+    Move-AppxPackage.Volume | 移す先のドライブを {v} にする
+    Set-AppxDefaultVolume.Volume | ドライブを {v} にする
+    Set-Printer.Comment | コメントを {v} にする
+    Set-Printer.Datatype | 印刷データの形式を {v} にする
+    Set-Printer.DriverName | ドライバーを {v} にする
+    Set-Printer.UntilTime | 使える時間の終わりを、0 時からの {v} 分後にする
+    Set-Printer.PermissionSDDL | アクセス権を、SDDL の {v} で決める
+    Set-Printer.PortName | ポートを {v} にする
+    Set-Printer.PrintProcessor | 印刷データの処理のしかた（プリントプロセッサ）を {v} にする
+    Set-Printer.RenderingMode | 印刷データを作る側を {v} にする（SSR はサーバー、CSR は印刷する側）
+    Set-Printer.SeparatorPageFile | 印刷の間にはさむ仕切りのページを {v} にする
+    Set-Printer.ShareName | 共有する名前を {v} にする
+    Set-Printer.BranchOfficeOfflineLogSizeMB | 支社から直接印刷するときの記録を {v} MB までにする
+    Set-Printer.WorkflowPolicy | 印刷の前後にアプリを動かすかを {v} にする
+    Update-ModuleManifest.NestedModules | 一緒に読み込むモジュールを {v} にする
+    Update-ModuleManifest.RootModule | 中心になるファイルを {v} にする
+    Update-ModuleManifest.ModuleVersion | モジュールの版を {v} にする
+    Update-ModuleManifest.CompatiblePSEditions | 使える PowerShell の種類を {v} にする（Desktop は 5.1、Core は 7）
+    Update-ModuleManifest.ClrVersion | 必要な CLR（.NET の実行環境）の版を {v} 以上にする
+    Update-ModuleManifest.DotNetFrameworkVersion | 必要な .NET Framework の版を {v} 以上にする
+    Update-ModuleManifest.PowerShellHostName | 使える PowerShell の画面のプログラムを {v} にする
+    Update-ModuleManifest.PowerShellHostVersion | 使える PowerShell の画面のプログラムの版を {v} 以上にする
+    Update-ModuleManifest.RequiredModules | 先に読み込んでおく必要のあるモジュールを {v} にする
+    Update-ModuleManifest.RequiredAssemblies | 必要なアセンブリを {v} にする
+    Update-ModuleManifest.FileList | 含まれるファイルの一覧を {v} にする
+    Update-ModuleManifest.ModuleList | 含まれるモジュールの一覧を {v} にする
+    Update-ModuleManifest.FunctionsToExport | 外から使える関数を {v} にする
+    Update-ModuleManifest.AliasesToExport | 外から使える別名を {v} にする
+    Update-ModuleManifest.VariablesToExport | 外から使える変数を {v} にする
+    Update-ModuleManifest.CmdletsToExport | 外から使えるコマンドレットを {v} にする
+    Update-ModuleManifest.DscResourcesToExport | 外から使える DSC のリソースを {v} にする
+    Update-ModuleManifest.PrivateData | モジュールに渡すデータを {v} にする
+    Update-ModuleManifest.Tags | 検索のためのタグを {v} にする
+    Update-ModuleManifest.HelpInfoUri | ヘルプの更新元を {v} にする
+    Update-ModuleManifest.DefaultCommandPrefix | コマンドの名詞の前に付ける文字を {v} にする
+    Update-ModuleManifest.ExternalModuleDependencies | 自動では入らない、必要なモジュールを {v} にする
+    Update-PSModuleManifest.NestedModules | 一緒に読み込むモジュールを {v} にする
+    Update-PSModuleManifest.RootModule | 中心になるファイルを {v} にする
+    Update-PSModuleManifest.ModuleVersion | モジュールの版を {v} にする
+    Update-PSModuleManifest.CompatiblePSEditions | 使える PowerShell の種類を {v} にする（Desktop は 5.1、Core は 7）
+    Update-PSModuleManifest.ClrVersion | 必要な CLR（.NET の実行環境）の版を {v} 以上にする
+    Update-PSModuleManifest.DotNetFrameworkVersion | 必要な .NET Framework の版を {v} 以上にする
+    Update-PSModuleManifest.PowerShellHostName | 使える PowerShell の画面のプログラムを {v} にする
+    Update-PSModuleManifest.PowerShellHostVersion | 使える PowerShell の画面のプログラムの版を {v} 以上にする
+    Update-PSModuleManifest.RequiredModules | 先に読み込んでおく必要のあるモジュールを {v} にする
+    Update-PSModuleManifest.RequiredAssemblies | 必要なアセンブリを {v} にする
+    Update-PSModuleManifest.FileList | 含まれるファイルの一覧を {v} にする
+    Update-PSModuleManifest.ModuleList | 含まれるモジュールの一覧を {v} にする
+    Update-PSModuleManifest.FunctionsToExport | 外から使える関数を {v} にする
+    Update-PSModuleManifest.AliasesToExport | 外から使える別名を {v} にする
+    Update-PSModuleManifest.VariablesToExport | 外から使える変数を {v} にする
+    Update-PSModuleManifest.CmdletsToExport | 外から使えるコマンドレットを {v} にする
+    Update-PSModuleManifest.DscResourcesToExport | 外から使える DSC のリソースを {v} にする
+    Update-PSModuleManifest.Tags | 検索のためのタグを {v} にする
+    Update-PSModuleManifest.HelpInfoUri | ヘルプの更新元を {v} にする
+    Update-PSModuleManifest.DefaultCommandPrefix | コマンドの名詞の前に付ける文字を {v} にする
+    Update-PSModuleManifest.ExternalModuleDependencies | 自動では入らない、必要なモジュールを {v} にする
+    Update-PSModuleManifest.RequireLicenseAcceptance | 入れるときに、使用許諾への同意を求める
+    Update-PSModuleManifest.PrivateData | モジュールに渡すデータを {v} にする
+    Set-BitsTransfer.HttpMethod | HTTP の要求の種類を {v} にする
+    Set-BitsTransfer.RetryInterval | 失敗したら、{v} 秒あけてやり直す
+    Set-BitsTransfer.RetryTimeout | {v} 秒続けて失敗したら、あきらめる
+    Set-BitsTransfer.TransferPolicy | 従量制の回線などで送り受けしてよいかを {v} にする
+    Set-BitsTransfer.UseStoredCredential | 保存してある認証の情報を使う相手を {v} にする
+    Set-BitsTransfer.ProxyUsage | プロキシの決め方を {v} にする
+    Set-BitsTransfer.ProxyList | 使うプロキシの一覧を {v} にする
+    Set-BitsTransfer.ProxyBypass | プロキシを使わない宛先を {v} にする
+    New-SmbGlobalMapping.RequireIntegrity | 改ざんを防ぐ署名を必須にするかを {v} にする
+    New-SmbGlobalMapping.RequirePrivacy | 暗号化を必須にするかを {v} にする
+    New-SmbGlobalMapping.UseWriteThrough | 書き込みを、ためずにすぐ書き込むかを {v} にする
+    Copy-NetFirewallRule.Owner | 規則の持ち主を {v}（SID）にする
+    Rename-NetFirewallRule.Owner | 規則の持ち主を {v}（SID）にする
+    Set-NetFirewallApplicationFilter.Package | ストアアプリの SID が {v} の通信に当てはめる
+    Close-SmbSession.SessionId | 接続の番号を {v} にする
+    Publish-Script.NuGetApiKey | 公開先の API キーを {v} にする
+    Get-StoragePool.Usage | 使い道が {v} のものにする
+    Get-NetFirewallAddressFilter.AssociatedNetIPsecMainModeRule | IPsec のメインモードの規則 {v} に付いているものにする
+    Save-Script,Save-PSResource.Path | 保存するフォルダーを {v} にする
+    Publish-Script,Publish-PSResource,Compress-PSResource.Path | もとのファイルやフォルダーを {v} にする
+    New-ScriptFileInfo,Update-ScriptFileInfo,Test-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo,Test-PSScriptFileInfo,Get-PSScriptFileInfo.Path | スクリプトのファイルを {v} にする
+    Update-ModuleManifest,Update-PSModuleManifest.Path | モジュールの説明ファイル（.psd1）を {v} にする
   `);
 
   root.CmdletDict.CHOICES = {

@@ -29,6 +29,24 @@
 = Resolve-DnsName Type 1
 = Enable-BitLocker MountPoint 0!~
 = Disable-BitLocker MountPoint 0!~
+= Set-Culture CultureInfo 0!~
+= Set-WinSystemLocale SystemLocale 0!~
+= Set-WinHomeLocation GeoId 0!
+= Set-WinUserLanguageList LanguageList 0!~
+= New-WinUserLanguageList Language 0!
+= Set-WinUILanguageOverride Language 0~
+= Set-WinDefaultInputMethodOverride InputTip 0~
+= Set-WinCultureFromLanguageListOptOut OptOut 0!
+= Suspend-BitLocker MountPoint 0!~
+= Suspend-BitLocker RebootCount 1
+= Resume-BitLocker MountPoint 0!~
+= Lock-BitLocker MountPoint 0!~
+= Enable-BitLockerAutoUnlock MountPoint 0!~
+= Backup-BitLockerKeyProtector MountPoint 0!~
+= Backup-BitLockerKeyProtector KeyProtectorId 1!
+= Suspend-BitsTransfer BitsJob 0!~
+= Resume-BitsTransfer BitsJob 0!~
+= Remove-BitsTransfer BitsJob 0!~
 #   % で始まる行     引数の値の候補を足す（PowerShell 7 の本物で確かめたもの）
 #   @ で始まる行     続くコマンドのモジュール。? で始まる行は、型と、その値の候補
 

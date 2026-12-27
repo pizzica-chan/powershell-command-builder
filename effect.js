@@ -70,6 +70,8 @@
           if (low === 'new-object' && get('ComObject')) return out('maybe', say(c));
           if (low === 'remove-psdrive' || low === 'new-psdrive') return isOn(get('Persist')) ? out('change', say(c)) : out('shell', say(c));
           if (low === 'repair-volume' && isOn(get('Scan'))) return out('read');
+          // 直すのは -RestoreHealth のときだけ。スプラットで渡すものは分からない
+          if (low === 'repair-windowsimage' && !(c.bind && c.bind.splat)) return get('RestoreHealth') ? isOn(get('RestoreHealth')) ? out('change', say(c)) : out('maybe', say(c)) : get('CheckHealth') || get('ScanHealth') ? out('read') : out('maybe', say(c));
           if (low === 'foreach-object') {
             const m = get('MemberName');
             if (m && literal(m.value)) {
