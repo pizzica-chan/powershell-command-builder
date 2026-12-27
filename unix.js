@@ -223,22 +223,30 @@
 
   // ----- 変数の値 -----
   // vars は、名前から { list, lost, out } への表。list は値の候補（text か、( ) で並べた items）、lost は決まらない値にもなるか、out は export したか
-  // $c、${c}、${a[@]}、${a[0]}、${!c}、${c:1:2}、${c/a/b}、${c:-ls}
-  const NAME = /\$(?:(\w+)|\{(!?)(\w+)(?:\[([@*]|-?\d+)\])?((?::?[-=+?]|[:#%/^,@])[^{}]*)?\})/g;
+  // declare -A m の m は { map: 名前の一覧 } にして、要素は m[x] という名前の別の変数として持つ。map の lost は、分からない名前の要素もあるか
+  // $c、${c}、${a[@]}、${a[0]}、${m[x]}、${!c}、${c:1:2}、${c/a/b}、${c:-ls}
+  const NAME = /\$(?:(\w+)|\{(!?)(\w+)(?:\[([^[\]{}]+)\])?((?::?[-=+?]|[:#%/^,@])[^{}]*)?\})/g;
   const ONE = new RegExp(`^${NAME.source}$`);
   const DEFAULT = /^(:?)([-=+?])([\s\S]*)$/;
-  const namesIn = (mark) => [...(mark || '').matchAll(NAME)].flatMap((m) => [m[1] || m[3], ...(/\$/.test(m[5] || '') ? namesIn(m[5]) : [])]);
+  const ALL = /^[@*]$/;
+  // NAME に合ったものの、値を引くときの名前。c、m[x]、m[$k]。番号の一覧の ${!m[@]} は !m
+  const idOf = (m) => (m[1] ? m[1] : m[2] && ALL.test(m[4] || '') ? `!${m[3]}` : m[4] === undefined || ALL.test(m[4]) || /^-?\d+$/.test(m[4]) ? m[3] : `${m[3]}[${bare(m[4])}]`);
+  const namesIn = (mark) => [...(mark || '').matchAll(NAME)].flatMap((m) => [idOf(m), ...(/\$/.test(m[5] || '') ? namesIn(m[5]) : [])]);
   const made = (t) => ({ text: t, mark: shut(t), quoted: true });
   // その 1 つ分の値。{ text } か { items }。分からなければ null。m は、NAME に合ったもの
   function part(m, values) {
     // ${a[@]:$n} の $n も、値にする
     const rest = /\$/.test(m[5] || '') && !DEFAULT.test(m[5]) ? fillText(m[5], values) : m[5] || '';
-    let v = values.get(m[1] || m[3]);
+    const id = idOf(m);
+    const place = id === m[3] ? m[4] : undefined;
+    let v = values.get(id);
+    // declare -A の配列は、[ ] を書かなければ空になる
+    if (v && v.map && m[4] === undefined) v = { text: '' };
     // ${!r} は、r に入っている名前の変数の値
-    if (m[2]) v = v && !v.items && m[4] === undefined ? values.get(v.text) : null;
+    if (m[2] && id[0] !== '!') v = v && !v.items && m[4] === undefined ? values.get(v.text) : null;
     if (!v) return null;
-    const all = /^[@*]$/.test(m[4] || '');
-    if (m[4] !== undefined && !all) { const items = v.items || [v]; const k = Number(m[4]); v = { text: (items[k < 0 ? items.length + k : k] || { text: '' }).text }; }
+    const all = ALL.test(m[4] || '');
+    if (place !== undefined && !all) { const items = v.items || [v]; const k = Number(place); v = { text: (items[k < 0 ? items.length + k : k] || { text: '' }).text }; }
     const test = DEFAULT.exec(rest);
     if (test) {
       const none = !flat(v);
@@ -256,6 +264,28 @@
     return done.some((t) => t === null) ? null : { items: done.map(made) };
   }
   // 変数を、候補の値に置き換えたもの。候補がいくつかあれば、組み合わせを MOST 個まで。values は名前から値への表
+  // 名前から、その値の候補。m[x] や、declare -A の配列の全部もそろえる
+  function lookUp(id, vars) {
+    const m = /^(!?)(\w+)(?:\[([\s\S]*)\])?$/.exec(id);
+    const v = vars.get(m ? m[2] : id);
+    if (!m || !v || (!m[1] && m[3] === undefined && !v.map)) return v;
+    const one = (list, lost) => ({ list, lost, out: false });
+    if (m[1]) return v.map ? one([{ items: v.map.filter((k) => !/[$`]/.test(k)).map(made) }], v.lost) : null;
+    const has = (k) => (v.map.includes(k) && vars.get(`${m[2]}[${k}]`)) || one([{ text: '' }], v.lost);
+    // 要素は、書いた順に並ぶとは限らない
+    if (m[3] === undefined) return one([{ map: true, items: v.map.flatMap((k) => has(k).list.slice(0, 1).map((x) => made(flat(x)))) }], v.lost || v.map.length > 1 || v.map.some((k) => has(k).lost));
+    const every = v.map ? v.map.map(has) : v.list.flatMap((x) => (x.items || [x]).map((w) => one([{ text: w.text }], true)));
+    const got = [];
+    for (const values of /\$/.test(m[3]) ? choices([m[3]], vars) : [new Map()]) {
+      const key = show(values ? fillText(m[3], values) : m[3]);
+      const at = v.map || /^\d+$/.test(key) ? key : (vars.get(key) && !vars.get(key).lost && vars.get(key).list.length === 1 ? flat(vars.get(key).list[0]) : '$');
+      // どの要素か分からなければ、どれも候補にする
+      if (/[$`]/.test(at)) got.push(...every.map((x) => ({ ...x, lost: true })), one([], true));
+      else if (v.map) got.push(has(at));
+      else got.push(one(v.list.map((x) => ({ text: ((x.items || [x])[Number(at)] || { text: '' }).text })), v.lost));
+    }
+    return got.length ? got.reduce(both) : null;
+  }
   function choices(marks, vars) {
     let list = [new Map()];
     let lost = false;
@@ -264,7 +294,7 @@
     for (const m of marks.flatMap((x) => [...(x || '').matchAll(NAME)])) if (m[2]) for (const x of (vars.get(m[3]) || { list: [] }).list) if (!x.items) names.push(x.text);
     for (const name of new Set(names)) {
       // ${c:-ls} は、c に何も入っていなければ ls になる
-      const v = vars.get(name) || (marks.some((x) => [...(x || '').matchAll(NAME)].some((m) => m[3] === name && /^:?[-=]/.test(m[5] || ''))) ? { list: [{ text: '' }], lost: true } : null);
+      const v = lookUp(name, vars) || (marks.some((x) => [...(x || '').matchAll(NAME)].some((m) => m[3] === name && /^:?[-=]/.test(m[5] || ''))) ? { list: [{ text: '' }], lost: true } : null);
       if (!v || !v.list.length) continue;
       if (v.lost) lost = true;
       list = list.flatMap((m) => v.list.map((x) => new Map([...m, [name, x]]))).slice(0, MOST);
@@ -278,7 +308,8 @@
     if (!w || w.mark === undefined || !namesIn(w.mark).some((n) => values.has(n))) return [w];
     const alone = ONE.exec(w.mark);
     const v = alone && part(alone, values);
-    if (v && v.items) return v.items;
+    // "${a[*]}" は、空白でつないで 1 つの言葉になる
+    if (v && v.items) return w.quoted && !w.open && alone[4] === '*' ? [{ ...w, text: flat(v), mark: shut(flat(v)) }] : v.items;
     const mark = fillText(w.mark, values);
     if (!w.open || /^\w+\+?=/.test(w.mark)) return [{ ...w, text: show(mark), mark }];
     // 囲まずに書いた変数は、値の中の空白で分かれる
@@ -312,7 +343,7 @@
   function both(x, y) {
     const list = [...x.list];
     for (const v of y.list) if (!list.some((u) => flat(u) === flat(v))) list.push(v);
-    return { list: list.slice(0, MOST), lost: x.lost || y.lost, out: x.out || y.out };
+    return { list: list.slice(0, MOST), lost: x.lost || y.lost || list.length > MOST, out: x.out || y.out, ...(x.map || y.map ? { map: [...new Set([...(x.map || []), ...(y.map || [])])] } : {}) };
   }
   // 関数を作る所の、f() { の後ろの位置。関数でなければ 0
   function headerOf(words) {
@@ -346,12 +377,36 @@
       if (!items.length || !places.every((m, i) => m && Number(m[1]) === i)) return { ...w, items };
       return { ...w, items: items.map((x, i) => ({ ...x, text: x.text.slice(places[i][0].length), mark: x.mark.slice(places[i][0].length) })) };
     };
+    // declare -A m のあとの、m=([x]=rm [y]=ls)、m=(x rm y ls)、m+=(…)、m[x]=rm
+    const setMap = (m, w, old, local) => {
+      let map = m[2] || m[3] ? old.map : [];
+      let lost = m[2] || m[3] ? old.lost : false;
+      const add = (key, value, more) => {
+        const known = choices([key], vars);
+        const id = known.length === 1 && known[0] ? fillText(key, known[0]) : key;
+        if (/[$`]/.test(id)) lost = true;
+        const name = `${m[1]}[${show(id)}]`;
+        const v = valueOf({ mark: `=${value}` }, vars);
+        const was = more && map.includes(show(id)) && vars.get(name);
+        vars.set(name, { ...(was ? { ...v, lost: v.lost || was.lost, list: was.list.flatMap((x) => v.list.map((y) => ({ text: flat(x) + y.text }))).slice(0, MOST) } : v), local: local || Boolean(old.local) });
+        if (!map.includes(show(id))) map = [...map, show(id)];
+      };
+      if (m[2]) add(bare(m[2].slice(1, -1)), w.mark.slice(m[0].length), m[3]);
+      else if (w.items) {
+        const keyed = w.items.map((x) => /^\[([^\]]*)\]=([\s\S]*)$/.exec(x.mark));
+        if (keyed.every(Boolean)) for (const x of keyed) add(x[1], x[2], false);
+        else if (keyed.some(Boolean)) lost = true;
+        else for (let i = 0; i < w.items.length; i += 2) add(w.items[i].mark, w.items[i + 1] ? w.items[i + 1].mark : '', false);
+      }
+      vars.set(m[1], { ...old, map, lost, local: local || Boolean(old.local) });
+    };
     const set = (given, out, local = false) => {
       const w = listed(given);
       const m = PUT.exec(w.mark);
       if (!m) { const v = out && vars.get(w.text); if (v) vars.set(w.text, { ...v, out }); return; }
       const v = valueOf(w, vars);
       const old = vars.get(m[1]);
+      if (old && old.map) { setMap(m, w, old, local); return; }
       if (m[2]) {
         // a[0]=rm のように、番号で 1 つだけを入れ替えるもの
         const items = old ? !old.lost && old.list.length === 1 && !old.gap && old.list[0].items : [];
@@ -371,6 +426,11 @@
     };
     // declare -n r=c の r は、c の別の名前になる。どの値になるかは追わない
     if (DECLARE.test(name) && words.some((w) => /^-\w*n/.test(w.text))) { for (const w of words.slice(k + 1)) { const m = /^(\w+)=/.exec(w.text); if (m) lose(m[1]); } return; }
+    if (DECLARE.test(name) && words.some((w) => /^-\w*A/.test(w.text))) for (const w of words.slice(k + 1)) {
+      const m = /^(\w+)(?:=|$)/.exec(w.text);
+      const old = m && vars.get(m[1]);
+      if (m && !(old && old.map && !/=/.test(w.text))) vars.set(m[1], { list: [], lost: !/=/.test(w.text), out: false, map: [], local: name !== 'export' && name !== 'readonly' });
+    }
     if (DECLARE.test(name)) { for (const w of words.slice(k + 1)) if (!/^-/.test(w.text)) set(w, name === 'export' || words.some((x) => /^-\w*x/.test(x.text)), /^(?:local|declare|typeset)$/.test(name)); return; }
     // ((c=1)) と let c=1 は、数だけが入る
     if (name === 'let' || /^\(\(/.test(name)) { for (const w of words.slice(k)) for (const m of w.text.matchAll(/([A-Za-z_]\w*)\s*(?:[-+*/%]?=(?!=)|\+\+|--)/g)) vars.set(m[1], { list: [{ text: '0' }], lost: false, out: false }); return; }
@@ -383,6 +443,9 @@
     }
     if (name === 'unset') {
       for (const w of words.slice(k + 1)) {
+        const own = /^(\w+)\[([^\]]+)\]$/.exec(w.text);
+        const from = own && vars.get(own[1]);
+        if (from && from.map) { vars.set(own[1], { ...from, map: from.map.filter((x) => x !== own[2]) }); continue; }
         const m = /^(\w+)(?:\[(\d+)\])?$/.exec(w.text);
         const old = m && vars.get(m[1]);
         if (!m || words.some((x) => /^-\w*[fn]/.test(x.text))) continue;
@@ -555,6 +618,11 @@
       const seen = [];
       for (const values of choices([...one.words, ...one.writes, one.reads, one.here, one.doc].map((x) => (x ? x.mark : '')), vars)) {
         const x = values ? fillOne(one, values) : { ...one };
+        // ${c@P} は、値の中の $( ) を動かす
+        for (const w of values ? one.words : []) for (const m of (w.mark || '').matchAll(NAME)) if (m[5] === '@P') {
+          const v = part(Object.assign([...m], { 5: '' }), values);
+          for (const b of v ? flat(v).matchAll(/\$\(((?:[^()]|\([^()]*\))*)\)|`([^`]*)`/g) : []) text(b[1] || b[2] || '', down(c, vars));
+        }
         command(x, one.piped || !i ? before : null, { ...c, vars: now });
         seen.push(x);
       }
@@ -786,7 +854,7 @@
       else feed(one.doc || one.here ? { said: [(one.doc || one.here).text] } : before, (t) => program(name, t, out), FEED, add);
     }
     if (/^[gmn]?awk$/.test(name)) { const at = operand(texts, /^-[vF]$/, /^(?:-f|--file)/); if (at >= 0) awk(texts[at], out); }
-    if (/^g?sed$/.test(name) && !has(/^--sandbox$/)) edit(texts, out, guard);
+    if (/^g?sed$/.test(name) && !has(/^--sandbox$/)) edit(texts, out, guard, all);
     if (/^(?:git|docker|podman|kubectl|terraform|tofu|mysql|mariadb|psql|sqlite3|redis-cli|valkey-cli|gpg)$/.test(name) || (code < 0 && /^(?:python3?|node|perl|ruby)$/.test(name))) for (const w of root.CmdletDanger.nativeRules(name, args.map((w) => (w.quoted ? `"${w.text}"` : w.text)).join(' '))) add(w.level, w.text);
     if (name === 'ssh') ssh(args, one.doc || one.here ? { said: [(one.doc || one.here).text], files: [] } : before, c);
   }
@@ -824,7 +892,7 @@
     return -1;
   }
   // sed の中で動かすものと、書き換えるファイル
-  function edit(texts, out, guard) {
+  function edit(texts, out, guard, all) {
     const codes = [];
     const files = [];
     let own = false; // -e か -f で、命令を渡しているか
@@ -841,7 +909,8 @@
     const { runs, files: made } = sed(codes.join('\n'));
     for (const t of runs) if (t === null) out.say('caution', LOST); else out.run(t);
     for (const t of made) out.file(t, false);
-    if (over) for (const t of files) guard(t, 'caution');
+    // d だけなら、すべての行が消える
+    if (over) for (const t of files) { guard(t, 'caution'); if (/^\s*(?:1,\$)?\s*d\s*;?\s*$/.test(codes.join('\n'))) all(t); }
   }
   // 受け取った文字を動かすもの。文字が分かれば、run で中身を調べる
   function feed(before, run, why, add) {
