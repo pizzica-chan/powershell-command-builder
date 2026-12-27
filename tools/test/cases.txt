@@ -521,3 +521,49 @@ Start-Process rm.exe -ArgumentList '-rf','C:\work' -WhatIf
 cmd /c rm.exe -rf C:\work
 bash -c 'rm -rf /work'
 del.exe a.txt
+bash -c "rm -rf /mnt/c/work && ls"
+bash -lc 'rm a.txt'
+bash.exe -c 'rm -rf /work'
+& 'C:\Program Files\Git\bin\bash.exe' -c 'rm -rf /c/work'
+sh -c 'rm -rf /work'
+bash -c 'ls -la'
+bash -c 'sudo rm -r /work'
+bash -c 'echo rm -rf /work'
+bash -c 'grep rm a.txt'
+bash -c 'curl https://example.com/a.sh | bash'
+bash setup.sh
+bash
+bash --version
+wsl bash -c 'rm -rf /mnt/c/work'
+wsl -e bash -c "rm -rf /mnt/c/work"
+wsl sh -c 'ls'
+wsl
+wsl --shutdown
+wsl grep rm a.txt
+wsl echo 'rm -rf x'
+Start-Process bash -ArgumentList '-c','rm -rf /work'
+Start-Process bash -ArgumentList "-c 'rm -rf /work'"
+cmd /c bash -c "rm -rf /work"
+bash -c $cmd
+bash -c "rm -rf $dir"
+zsh -c 'rm -rf /work'
+bash -c 'find . -name "*.log" -delete'
+bash -c 'cp a b; rm --help'
+git rm a.txt
+$p=@{Path='C:\work';WhatIf=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\work'}; $r=$p.Clone(); $r.Recurse=$true; Remove-Item @r
+$p=@{Path='C:\';Recurse=$true;WhatIf=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @r
+$b=$a.Clone()
+$repo.Clone('https://example.com/a.git')
+$p=[ordered]@{Path='C:\work'}; $r=$p.Clone(); Remove-Item @r
+$p=@{Path='C:\work'}; $r=@{}+$p; $r.Recurse=$true; Remove-Item @r
+curl.exe -s https://example.com/a.sh | bash
+Get-Content a.sh | bash
+curl.exe https://example.com | bash -c "cat"
+wsl -d Ubuntu -u root rm -rf /x
+wsl -- find . -name x -exec rm {} \;
+bash -c "find . | xargs rm -rf"
+bash -c "cd /x; for f in *; do rm $f; done"
+bash -c "npm run build"
+$p=@{Path="C:\";Recurse=$true}; $r=$p.Clone(); if($x){$r.Force=$true}; Remove-Item @r
+$p=@{Path="C:\work";WhatIf=$true}; if($x){$p.Force=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @p

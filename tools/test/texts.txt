@@ -3697,10 +3697,247 @@ caution: 消したファイルはごみ箱に入らず、元に戻せません
 danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
 
 # bash -c 'rm -rf /work'
-[maybe]
-- `bash` を動かす
-誤り: `bash` というコマンドは見つかりません。自分で入れたプログラムなら動きますが、説明は出せません
+[change]
+- Linux のシェル（bash）で `rm -rf /work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
 
 # del.exe a.txt
 [maybe]
 - `del.exe` を動かす
+
+# bash -c "rm -rf /mnt/c/work && ls"
+[change]
+- Linux のシェル（bash）で `rm -rf /mnt/c/work && ls` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -lc 'rm a.txt'
+[change]
+- Linux のシェル（bash）で `rm a.txt` を動かす
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# bash.exe -c 'rm -rf /work'
+[change]
+- Linux のシェル（bash）で `rm -rf /work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# & 'C:\Program Files\Git\bin\bash.exe' -c 'rm -rf /c/work'
+[change]
+- Linux のシェル（bash）で `rm -rf /c/work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# sh -c 'rm -rf /work'
+[change]
+- Linux のシェル（sh）で `rm -rf /work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'ls -la'
+[maybe]
+- Linux のシェル（bash）で `ls -la` を動かす
+
+# bash -c 'sudo rm -r /work'
+[change]
+- Linux のシェル（bash）で `sudo rm -r /work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'echo rm -rf /work'
+[maybe]
+- Linux のシェル（bash）で `echo rm -rf /work` を動かす
+
+# bash -c 'grep rm a.txt'
+[maybe]
+- Linux のシェル（bash）で `grep rm a.txt` を動かす
+
+# bash -c 'curl https://example.com/a.sh | bash'
+[maybe]
+- Linux のシェル（bash）で `curl https://example.com/a.sh | bash` を動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# bash setup.sh
+[maybe]
+- Linux のシェル（bash）で、スクリプト `setup.sh` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# bash
+[maybe]
+- Linux のシェル（bash）を動かす
+
+# bash --version
+[read]
+- 版や使い方を出す
+
+# wsl bash -c 'rm -rf /mnt/c/work'
+[maybe]
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# wsl -e bash -c "rm -rf /mnt/c/work"
+[maybe]
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# wsl sh -c 'ls'
+[maybe]
+- Windows の中で Linux を動かす
+
+# wsl
+[maybe]
+- Windows の中で Linux を動かす
+
+# wsl --shutdown
+[change]
+- 動いている Linux を止める
+
+# wsl grep rm a.txt
+[maybe]
+- Windows の中で Linux を動かす
+
+# wsl echo 'rm -rf x'
+[maybe]
+- Windows の中で Linux を動かす
+
+# Start-Process bash -ArgumentList '-c','rm -rf /work'
+[maybe]
+- `bash` を `'-c'`、`'rm -rf /work'` を付けて別に動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# Start-Process bash -ArgumentList "-c 'rm -rf /work'"
+[maybe]
+- `bash` を `"-c 'rm -rf /work'"` を付けて別に動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c bash -c "rm -rf /work"
+[change]
+- コマンドプロンプト（cmd）で `bash -c "rm -rf /work"` を動かす（Linux のシェル（bash）で `rm -rf /work` を動かす）
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c $cmd
+[maybe]
+- Linux のシェル（bash）で `$cmd` を動かす
+
+# bash -c "rm -rf $dir"
+[change]
+- Linux のシェル（bash）で `rm -rf $dir` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# zsh -c 'rm -rf /work'
+[change]
+- Linux のシェル（zsh）で `rm -rf /work` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'find . -name "*.log" -delete'
+[maybe]
+- Linux のシェル（bash）で `find . -name "*.log" -delete` を動かす
+danger: 見つかったものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'cp a b; rm --help'
+[change]
+- Linux のシェル（bash）で `cp a b; rm --help` を動かす
+
+# git rm a.txt
+[change]
+- ファイルを消して、次のコミットに含める
+
+# $p=@{Path='C:\work';WhatIf=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$r.WhatIf` に `$false` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\work'` を消す
+
+# $p=@{Path='C:\work'}; $r=$p.Clone(); $r.Recurse=$true; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$r.Recurse` に `$true` を入れる
+- `'C:\work'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\';Recurse=$true;WhatIf=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$r.WhatIf` に `$false` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $b=$a.Clone()
+[shell]
+- `$a` の写しを作って、変数 `$b` に入れる
+
+# $repo.Clone('https://example.com/a.git')
+[maybe]
+- `$repo` の `Clone` を呼び出す
+
+# $p=[ordered]@{Path='C:\work'}; $r=$p.Clone(); Remove-Item @r
+[change]
+- 変数 `$p` に順番を保った、名前と値の組（`Path`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- ファイルやフォルダーを消す（引数は `@r` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work'}; $r=@{}+$p; $r.Recurse=$true; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `@{}+$p` を計算して、変数 `$r` に入れる
+- `$r.Recurse` に `$true` を入れる
+- ファイルやフォルダーを消す（引数は `@r` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# curl.exe -s https://example.com/a.sh | bash
+[maybe]
+- URL の中身を取ってきて、画面に出す
+- Linux のシェル（bash）を動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# Get-Content a.sh | bash
+[maybe]
+- `a.sh` の中身を読む
+- Linux のシェル（bash）を動かす
+caution: 受け取った文字を、そのままコマンドとして動かします。先に中身を読んで、確かめてから動かします
+
+# curl.exe https://example.com | bash -c "cat"
+[maybe]
+- URL の中身を取ってきて、画面に出す
+- Linux のシェル（bash）で `cat` を動かす
+
+# wsl -d Ubuntu -u root rm -rf /x
+[maybe]
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# wsl -- find . -name x -exec rm {} \;
+[maybe]
+- Windows の中で Linux を動かす
+danger: 見つかったものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# bash -c "find . | xargs rm -rf"
+[maybe]
+- Linux のシェル（bash）で `find . | xargs rm -rf` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c "cd /x; for f in *; do rm $f; done"
+[maybe]
+- Linux のシェル（bash）で `cd /x; for f in *; do rm $f; done` を動かす
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# bash -c "npm run build"
+[maybe]
+- Linux のシェル（bash）で `npm run build` を動かす
+
+# $p=@{Path="C:\";Recurse=$true}; $r=$p.Clone(); if($x){$r.Force=$true}; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$x` が空でも False でもないとき
+  - `$r.Force` に `$true` を入れる
+- ファイルやフォルダーを消す（引数は `@r` の中身）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path="C:\work";WhatIf=$true}; if($x){$p.Force=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$x` が空でも False でもないとき
+  - `$p.Force` に `$true` を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$r.WhatIf` に `$false` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `"C:\work"` を消す

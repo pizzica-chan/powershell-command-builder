@@ -62,7 +62,7 @@
   function knownVars(ast) {
     const writes = new Map(); // 変数の名前 → 値を入れている所の一覧 { node, at, plus }
     const edits = []; // 名前と値の組を、あとから変えている所 { name, at, pairs, gone, fresh }。fresh は、同じ名前がもうあると、エラーになって何も変わらないもの
-    const same = []; // $q = $p のように、同じ中身を指すもの [q, p]
+    const same = []; // $q = $p のように、同じ中身を指すもの [q, p, copy]。$q = $p.Clone() は、写しなので copy が付く
     const passed = new Set(); // 関数やコマンドに、そのまま渡している変数
     const often = new Set(); // 何が入るか決まらない変数
     const touched = new Set(); // 中身の一部を変えるか、ほかに渡しているかもしれない変数
@@ -78,6 +78,8 @@
     // [ordered]@{ } の中の @{ }
     const inHash = (h) => { let y = h; while (y && y.type === 'cast' && /^(?:ordered|hashtable|(?:system\.)?collections\.hashtable)$/i.test(y.to.name || '')) y = bare(y.child); return y; };
     const pairsOf = (x) => { const h = inHash(x); return (h && h.type === 'hash' ? h.pairs.map((p) => ({ name: literal(p.key), value: p.value ? only(p.value) : null })) : null); };
+    // $p.Clone() の $p
+    const copied = (y) => (y && y.type === 'call' && !y.static && !y.args.length && y.target.type === 'var' && !y.target.scope && /^clone$/i.test(nameOf(y.name) || '') ? y.target : null);
     // Set-Variable 名前 値。範囲が決まらないときや、ほかの引数があるときは、決まらないものとする
     const a0 = (v) => (v && bare(v).type === 'number' ? bare(v).text : '');
     function setter(x) {
@@ -114,6 +116,8 @@
           const more = x.op === '+=' && to === l && value && pairsOf(bare(value));
           if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more, fresh: true }); add(l.name, { node: null, at: x, plus: true }); continue; }
           const from = to === l && value && x.op === '=' ? bare(value) : null;
+          const twin = from && copied(from);
+          if (twin) same.push([l.name.toLowerCase(), twin.name.toLowerCase(), true]);
           if (from && from.type === 'var') { same.push([l.name.toLowerCase(), from.name.toLowerCase()]); plain.add(from); }
           add(l.name, { node: x.op === '=' && to === l ? value : null, at: x, wide: /^(?:script|global)$/i.test(l.scope) });
         }
@@ -242,18 +246,26 @@
     const followed = new Map();
     const follows = (e) => { if (!followed.has(e)) followed.set(e, sure(writes.get(e.name)[0].at, e.at, true)); return followed.get(e); };
     // $q = $p でつながった変数は、同じ中身を指すことがある。その組ごとに、使う所によらないことを、まとめておく
-    const roots = new Map();
-    const rootOf = (n) => { let r = n; while (roots.has(r)) r = roots.get(r); while (roots.has(n)) { const up = roots.get(n); roots.set(n, r); n = up; } return r; };
-    for (const [x, y] of same) { const [i, j] = [rootOf(x), rootOf(y)]; if (i !== j) roots.set(i, j); }
-    const members = new Map();
-    for (const n of new Set(same.flat())) { const r = rootOf(n); if (members.has(r)) members.get(r).add(n); else members.set(r, new Set([n])); }
-    const links = new Map();
-    for (const l of same) { const r = rootOf(l[0]); if (links.has(r)) links.get(r).push(l); else links.set(r, [l]); }
-    const groups = new Map();
-    function groupOf(low) {
-      const root = rootOf(low);
-      if (groups.has(root)) return groups.get(root);
-      const names = members.get(root) || new Set([low]);
+    function grouping(same) {
+      const roots = new Map();
+      const rootOf = (n) => { let r = n; while (roots.has(r)) r = roots.get(r); while (roots.has(n)) { const up = roots.get(n); roots.set(n, r); n = up; } return r; };
+      for (const [x, y] of same) { const [i, j] = [rootOf(x), rootOf(y)]; if (i !== j) roots.set(i, j); }
+      const members = new Map();
+      const links = new Map();
+      for (const l of same) {
+        const r = rootOf(l[0]);
+        if (!members.has(r)) { members.set(r, new Set()); links.set(r, []); }
+        members.get(r).add(l[0]).add(l[1]);
+        links.get(r).push(l);
+      }
+      const groups = new Map();
+      return (low) => { const root = rootOf(low); if (!groups.has(root)) groups.set(root, group(low, members.get(root), links.get(root))); return groups.get(root); };
+    }
+    const groupOf = grouping(same.filter(([, , copy]) => !copy));
+    // 写しも、同じ組に入れたもの。写しの中身を調べるときに使う
+    const familyOf = same.some(([, , copy]) => copy) ? grouping(same) : groupOf;
+    function group(low, linked, links) {
+      const names = linked || new Set([low]);
       const all = [...names];
       const own = all.flatMap((n) => writes.get(n) || []).sort((x, y) => x.at.start - y.at.start);
       const list = names.size > 1 ? edits.filter((e) => names.has(e.name)) : editsOf.get(low) || [];
@@ -263,7 +275,7 @@
         list,
         // 関数に渡していれば、関数の中で変えることもある
         lent: handed ? edits.filter((e) => names.has(e.name) || rooms(e.at).length) : null,
-        single: names.size > 1 && all.every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide) && links.get(root).every(([x, y]) => sure(writes.get(y)[0].at, writes.get(x)[0].at)), // どの名前にも 1 度しか入れていなくて、$q = $p は、$p に入れたあとにある
+        single: names.size > 1 && all.every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide) && links.every(([x, y, copy]) => !copy && sure(writes.get(y)[0].at, writes.get(x)[0].at)), // どの名前にも 1 度しか入れていなくて、$q = $p は、$p に入れたあとにある
         writes: own,
         loose: all.filter((n) => touched.has(n) || often.has(n)),
         flatWrites: own.every((w) => !gates(w.at).length),
@@ -272,7 +284,6 @@
         // 上から順に、必ず通る所だけで変えているか
         steady: own.every((w) => !gates(w.at).length && !w.wide) && !all.some((n) => often.has(n) || touched.has(n)),
       };
-      groups.set(root, g);
       return g;
     }
     // l は始まる順。v より前に始まるものの数と、そのうちいちばん後ろの終わり
@@ -300,6 +311,7 @@
       e.pairs.forEach(doubt);
     }
     // 変数がどの @{ } を指しているかを、上から順にたどる。使う所は上から順に調べるので、前の続きから進める
+    const copy = (box) => ({ ...box, now: new Map(box.now), maybe: new Map([...box.maybe].map(([k, l]) => [k, [...l]])) });
     function trace(g, v) {
       if (!g.events) g.events = [...g.writes.filter((w) => !w.plus), ...g.list].sort((x, y) => x.at.start - y.at.start);
       const { count, end } = before(g.events, v);
@@ -315,13 +327,15 @@
           if (e.fresh && e.pairs.some((p) => box.now.has(key(p)))) continue;
           if (e.fresh && e.pairs.some((p) => box.maybe.has(key(p)))) g.walk.lost = true;
           // $p += @{ } は、新しいものを作って入れ直す。$q = $p の $q は、もとのまま
-          if (e.at.type === 'assign' && e.fresh) { box = { now: new Map(box.now), maybe: new Map([...box.maybe].map(([k, l]) => [k, [...l]])) }; vars.set(e.name, box); }
+          if (e.at.type === 'assign' && e.fresh) { box = copy(box); vars.set(e.name, box); }
           change(box, e, true);
           continue;
         }
         const h = e.node && bare(e.node);
         const pairs = h && pairsOf(h);
-        const box = h && h.type === 'var' && !h.scope ? vars.get(h.name.toLowerCase()) : pairs && pairs.every((p) => p.name !== null && p.value) ? { now: new Map(pairs.map((p) => [key(p), p])), maybe: new Map() } : null;
+        // 写しは、別のもの。[ordered] のものは、写せずにエラーになる
+        const from = h && copied(h) && vars.get(copied(h).name.toLowerCase());
+        const box = from && !from.ordered ? copy(from) : h && h.type === 'var' && !h.scope ? vars.get(h.name.toLowerCase()) : pairs && pairs.every((p) => p.name !== null && p.value) ? { now: new Map(pairs.map((p) => [key(p), p])), maybe: new Map(), ordered: h.type === 'cast' && /^ordered$/i.test(h.to.name || '') } : null;
         vars.set(e.name, box || null);
       }
       return g.walk.lost ? undefined : vars.get(v.name.toLowerCase());
@@ -329,16 +343,16 @@
     function hashOf(v) {
       const low = v.name.toLowerCase();
       if (v.scope || often.has(low)) return null;
-      const g = groupOf(low);
+      let g = groupOf(low);
       // 書いてある順番のとおりに動く所か
       const plain = !loops(v).length && !jobs(v).length && !wild.length && parents.has(v);
-      if (plain && g.flat && g.steady) {
-        const box = trace(g, v);
+      for (const f of plain ? new Set([familyOf(low), g]) : []) {
+        const box = f.flat && f.steady && trace(f, v);
         if (box) return { sure: true, pairs: [...box.now.values()], maybe: [...box.maybe.values()].flat() };
       }
       let w = last(low, v);
       // $q = $p の $q は、$p の中身を見る
-      for (let k = 0; w && k < 5 && bare(w.node).type === 'var'; k++) { const y = bare(w.node); const next = !y.scope && !often.has(y.name.toLowerCase()) ? last(y.name.toLowerCase(), y) : null; w = next && { ...next, sure: next.sure && w.sure, from: y.name.toLowerCase() }; }
+      for (let k = 0; w && k < 5 && (bare(w.node).type === 'var' || copied(bare(w.node))); k++) { const twin = copied(bare(w.node)); if (twin) g = familyOf(low); const y = twin || bare(w.node); const next = !y.scope && !often.has(y.name.toLowerCase()) ? last(y.name.toLowerCase(), y) : null; w = next && { ...next, sure: next.sure && w.sure && !twin, from: y.name.toLowerCase() }; }
       if (!w) return null;
       const h = bare(w.node);
       const pairs = pairsOf(h);

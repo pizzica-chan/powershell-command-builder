@@ -505,6 +505,7 @@
     AppendText | c | {0} の終わりに、文字を書き足すために開く（なければ作る）
     OpenText | r | {0} を、文字として読むために開く
     OpenRead | r | {0} を読むために開く
+    Clone | r | {0} の写しを作る
     ToString | r | {0} を[1: {1} の形の]文字列にする
     ToUpper | r | {0} を大文字にする
     ToLower | r | {0} を小文字にする

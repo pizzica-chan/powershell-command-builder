@@ -275,6 +275,8 @@
         if (/^new$/i.test(name)) return { effect: 'r', text: `${typeOf(x) ? typeName(typeOf(x)) : noun(x.target)} を新しく作る` };
         return null;
       }
+      // 引数のある Clone は、写しを作るものとは限らない（リポジトリを取ってくるなど）
+      if (/^clone$/i.test(name) && x.args && x.args.length) return null;
       const m = Net.METHODS.get(name.toLowerCase());
       // (…).Where({ 条件 })
       if (/^where$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'scriptblock') return { effect: m[0], text: `${noun(x.target)} から、${cond(bare(x.args[0]).body)}ものを選ぶ` };
