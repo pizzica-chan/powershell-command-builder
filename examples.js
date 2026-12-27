@@ -46,7 +46,7 @@
       今日の日付を 20260131 の形で出す | Get-Date -Format yyyyMMdd
       日付の入ったファイル名を作る | "backup_$(Get-Date -Format yyyyMMdd_HHmmss).zip"
       2 つの日付の間の日数を調べる | (New-TimeSpan -Start 2026-01-01 -End 2026-12-31).Days
-      ランダムなパスワードを作る（PowerShell 7.4 から） | -join (33..126 | Get-SecureRandom -Count 16 | ForEach-Object { [char]$_ })
+      ランダムなパスワードを作る（PowerShell 7.4 から） | -join (1..16 | ForEach-Object { [char](Get-SecureRandom -Minimum 33 -Maximum 127) })
       コマンドにかかる時間を計る | Measure-Command { Get-ChildItem C:\work -Recurse }`,
     process: String.raw`
       起動してから CPU を多く使ったプロセスを 10 個出す | Get-Process | Sort-Object CPU -Descending | Select-Object -First 10

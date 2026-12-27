@@ -39,11 +39,12 @@
     + 'wait any repeat traceroute command hasmoredata append noelement asbytestream stream enabled group olderthan newerthan outputdirectory dependentservices requiredservices module startuptype delay newname '
     + 'filesystem newfilesystemlabel size usemaximumsize driveletter assigndriveletter certstorelocation standarddeviation allstats shuffle eventid entrytype source from smtpserver cc bcc attachments '
     + 'disabled passwordneverexpires fullname fullaccess changeaccess readaccess persistent skiplast nonewline readcount removedata partitionstyle dnsonly tcponly norestart includeallsubfeature includemanagementtools '
+    + 'encoding headers contenttype asarray enumsasstrings escapehandling noheader usequotes quotefields stable culture '
     + 'location friendlyname serialnumber filesystemlabel processname sessionid owningprocess clientcomputername clientusername includehidden sourceidentifier type').split(' '));
   const ITEMS = { file: 'ファイルやフォルダー', process: 'プロセス', service: 'サービス', tcp: '接続', event: 'イベントの記録', match: '見つかった行', group: 'まとめたもの', measure: '数えた結果', command: 'コマンド', web: '返ってきたもの', date: '日時', volume: 'ドライブ', adapter: 'ネットワークアダプター', user: 'ユーザー', error: '起きたエラー' };
 
   // 画面からそのまま貼り付けたときに付いてくる、PS C:\> のような印
-  const PROMPT = /^(?:PS(?: [^>\n]*)?>+ ?|(?<=^(?:PS[ >][^]*)?)>> )/gm;
+  const PROMPT = /^(?:PS(?: [^>\n]*)?>+ ?|>> )/gm;
   const fixPrompt = (s) => s.replace(PROMPT, '');
 
   function explain(input) {
@@ -128,7 +129,7 @@
           continue;
         }
         if (p && p.kind === 'b' && b.value && b.value.type === 'scriptblock') continue;
-        if (!p || p.common || !b.node || !EXTRA.has(p.name.toLowerCase()) || new RegExp(`\\b${p.name}\\b`).test(c.info.say)) continue;
+        if (!p || p.common || !(b.node || b.from) || !EXTRA.has(p.name.toLowerCase()) || new RegExp(`\\b${p.name}\\b`).test(c.info.say)) continue;
         if (p.sw ? !on(b) : !b.value) continue;
         const pair = p.name === 'Context' && bare(b.value).type === 'array' ? bare(b.value).items : null;
         if (pair && pair.length === 2) { more.push(`前の ${noun(pair[0])} 行と、後の ${noun(pair[1])} 行も出す`); continue; }
@@ -148,6 +149,8 @@
           if (!c.info) return byVerb(c.name) || `${q(c.name)} を動かす`;
           let t;
           if (c.help) return `${q(c.name)} の説明を出す`;
+          const foreign = cmdHint(c);
+          if (foreign) return `${q(foreign[0])} をする（${foreign[3] || 'cmd'} の書き方なので、このままでは動かない）`;
           const splat = c.bind.splat && c.bind.bound.length === 1;
           if (splat) return `${c.info.sum}（引数は ${code(c.bind.bound[0].value)} の中身）`;
           if (low === 'where-object') {
@@ -171,7 +174,13 @@
             else if (v && /^(?:HK\w+:|Registry::)/i.test(v)) t = t.replace('ファイルとフォルダー', 'レジストリのキー').replace('中のフォルダーの中も', '中のキーの中も');
             else if (v && /^Cert:/i.test(v)) t = t.replace('ファイルとフォルダー', '証明書');
             else if (v && /^WSMan:/i.test(v)) t = t.replace('ファイルとフォルダー', 'リモート操作（WinRM）の設定');
+            if (on(c.bind.get('File')) && on(c.bind.get('Directory'))) t = 'ファイルでもありフォルダーでもあるものを探す（そのようなものはないので、何も出ない）';
             if (b && b.value && /[*?][^\\/]*$/.test(v || (b.value.type === 'string' ? a.textOf(b.value).replace(/["']$/, '') : ''))) t = t.replace('の中にある', 'に合う');
+          }
+          // レジストリのキーは、どれもフォルダーと同じ扱いになる
+          if (low === 'test-path') {
+            const b = c.bind.get('Path') || c.bind.get('LiteralPath');
+            if (/^(?:HK\w+:|Registry::)/i.test((b && a.text(b.value)) || '')) t = t.replace(/ がファイルとしてあるかを調べる/, ' がファイルとしてあるかを調べる（レジストリのキーはフォルダーと同じ扱いなので、いつも False）').replace('フォルダーとしてあるか', 'レジストリのキーとしてあるか').replace(/ があるかを調べる/, ' というレジストリのキーがあるかを調べる');
           }
           // Env:PATH などは、ファイルではなく変数など
           if (low === 'get-item') {
@@ -197,7 +206,7 @@
           return on(w) ? `次のことを、実際にはせず、何が起きるかだけを出す: ${t}` : t;
         }
         case 'native': return native(c).text;
-        case 'function': return `この入力で作った関数 ${q(c.name)} を動かす`;
+        case 'function': return `この入力で作った関数 ${q(c.name)} を動かす${c.early ? '（まだ作っていないので、エラーになる）' : ''}`;
         case 'block': return '{ } の中を動かす';
         case 'file': {
           const n = noun(c.nameNode);
@@ -368,7 +377,7 @@
         const kids = inner(y);
         const b = bare(y);
         if (v && !(b.type === 'binary' && b.op === '..') && !(b.type === 'call' && P.noun(b).startsWith('今から')) && x.op === '=') {
-          const plus = b.type === 'binary' && /^[-+*/%]$/.test(b.op) && !/つなぐ$/.test(v);
+          const plus = b.type === 'binary' && /^[-+*/%]$/.test(b.op) && !b.right.missing && !/つなぐ$/.test(v);
           return [step(x, plus ? `${code(b)} を計算して、${name} に入れる${as}` : `${te(v)}、${name} に入れる${as}`, { kids })];
         }
         return [step(x, tidy(put(noun(y))), { kids })];
@@ -402,8 +411,8 @@
           return [step(x, '条件で分かれる', { kind: 'if', kids })];
         }
         case 'switch': {
-          const v = (x.flags || []).some((f) => /^f/i.test(f.name || '')) ? `${noun((x.flags.find((f) => /^f/i.test(f.name || '')) || {}).value) || cleanCond(x.value)} の 1 行ずつ` : cleanCond(x.value);
-          const how = (x.flags || []).map((f) => String(f.name || f).toLowerCase());
+          const v = switchOn(x);
+          const how = ['regex', 'wildcard'].filter((n) => (x.flags || []).some((f) => f.name && n.startsWith(f.name.toLowerCase())));
           const kids = x.cases.map((c) => {
             const t = c.test;
             const d = t.type === 'string' && t.kind === 'bare' && /^default$/i.test(t.value);
@@ -435,7 +444,7 @@
         }
         case 'function': {
           const params = (x.params || (x.body && x.body.params) || []).map((p) => p.name).filter(Boolean);
-          return [step(x, `${x.kind === 'filter' ? 'フィルター' : '関数'} ${q(x.name)} を作る${params.length ? `（受け取る引数は ${params.map((p) => code(p)).join('、')}）` : ''}`, { kind: 'def', kids: stepsOf(blockBody(x.body)) })];
+          return [step(x, `${{ filter: 'フィルター', configuration: '設定（DSC）', workflow: 'ワークフロー' }[x.kind] || '関数'} ${q(x.name)} を作る${params.length ? `（受け取る引数は ${params.map((p) => code(p)).join('、')}）` : ''}`, { kind: 'def', kids: stepsOf(blockBody(x.body)) })];
         }
         case 'try': {
           const kids = [step(x.body, 'まず、次のことをする', { kind: 'case', kids: body(x.body) })];
@@ -461,6 +470,8 @@
         default: return [step(x, `${code(x)} を動かす`)];
       }
     }
+    // switch が見る値。-File なら、ファイルの 1 行ずつ
+    const switchOn = (x) => (x.file ? `ファイル ${noun(x.file)} の 1 行ずつ` : cleanCond(x.value));
     const cleanCond = (v) => { if (!v) return '（まだ書いていない）'; const p = v.inner || v; const y = only(p); return y ? noun(y) : code(p); };
     function backWith(x, some, none) {
       if (!x.value) return [step(x, none)];
@@ -567,7 +578,7 @@
       const out = [];
       for (const b of c.bind.bound) {
         if (b.hidden) continue;
-        if (b.splat) { out.push(row(b.value, '変数に入れておいた引数を、まとめて渡す', { note: `${q('@')} を付けると、ハッシュテーブルの名前と値が、そのまま引数になる` })); continue; }
+        if (b.splat) { out.push(row(b.value, '変数に入れておいた引数を、まとめて渡す', { note: `${q('@')} を付けると、ハッシュテーブルの名前と値が、そのまま引数になる`, kids: c.bind.bound.filter((x) => x.from === b.value).map((x) => row(x.value, tidy((Dict.paramText(c.name, x.param.name) || `${q(`-${x.param.name}`)} を {v} にする`).replace(/\{v\}/g, () => P.value(x, c))), { src: `-${x.param.name}` })) })); continue; }
         const p = b.param;
         const v = b.value;
         const at = { start: b.node ? b.node.start : v.start, end: v ? v.end : b.node.end };
@@ -580,10 +591,12 @@
         let t = text ? tidy(text.replace(/\{v\}/g, () => (v ? cut : '…'))) : v ? tidy(`${q(`-${p.name}`)} を ${cut} にする（詳しい説明は、まだありません）`) : `${q(`-${p.name}`)} を付ける（詳しい説明は、まだありません）`;
         if (p.name === 'FilterScript' && v && v.type === 'scriptblock') t = tidy(`${cond(v.body)}ものを残す`);
         else if (p.kind === 'b' && v && v.type === 'scriptblock') t = (text || '{ } の中を動かす').replace(/\{v\}/g, '{ } の中');
-        if (p.sw && v && /^\$false$/i.test(a.textOf(v))) t = p.name === 'Confirm' ? '確かめずに行う' : !text ? `${q(`-${p.name}`)} をオフにする` : `「${t.replace(/（[^（）]*）$/, '')}」をオフにする`;
+        if (v && p.kind === 'h' && /^Filter/.test(p.name)) t = tidy(`${cut}ものに絞る${/（[^（）]*）$/.exec(text) ? /（[^（）]*）$/.exec(text)[0] : ''}`);
+        if (unsure(b)) t = `${noun(v)} が True なら、${t}`;
+        if (p.sw && v && a.truth(b) === false) t = p.name === 'Confirm' ? '確かめずに行う' : !text ? `${q(`-${p.name}`)} をオフにする` : `「${t.replace(/（[^（）]*）$/, '')}」をオフにする`;
         const note = v ? valueNote(b, c) : p.only === '7' && c.spec.five ? 'PowerShell 7 だけで使える' : p.only === '5' ? 'Windows PowerShell 5.1 だけで使える' : '';
         if (note) notes.push(note);
-        const kids = !v || (p.name === 'Filter' && v.type === 'scriptblock') ? [] : v.type === 'scriptblock' ? blockRows(v.body) : exprRows(v, { quiet: true, prop: /Property$|^GroupBy$/.test(p.name) ? c.getKind || ' ' : '' });
+        const kids = !v || (p.name === 'Filter' && v.type === 'scriptblock') ? [] : v.type === 'scriptblock' ? blockRows(v.body) : exprRows(v, { quiet: true, level: p.kind === 'h', prop: /Property$|^GroupBy$/.test(p.name) ? c.getKind || ' ' : '' });
         out.push(row(at, t, { kind: b.node ? 'opt' : 'arg', note: notes.join('。'), kids }));
       }
       for (const u of c.bind.unknown) {
@@ -671,7 +684,7 @@
           const sides = [x.left, x.right].flatMap((y) => { const z = bare(y); return (z.type === 'member' && P.isIt(bare(z.target))) || (z.type === 'var' && !/^_$/.test(z.name)) || z.type === 'string' || z.type === 'type' ? (z.type === 'string' ? go(z).flatMap((r) => r.kids) : []) : go(y); });
           const t = isRegex(op) ? literal(x.right.type === 'array' ? x.right.items[0] : x.right) : null;
           const l = /like$/.test(op) ? literal(x.right) : null;
-          return [row(x, isCmp ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? regexNote(t) : l ? wild(l) : '', kids: sides })];
+          return [row(x, isCmp ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? [regexNote(t), /^(?:not)?match$/.test(op) && /[a-z]/i.test(t.replace(/\\./g, '')) && !/^-?c/i.test(x.op) ? '大文字と小文字は区別しない' : '', op === 'match' && bare(x.left).type !== 'array' ? `見つかった部分は ${q('$Matches')} に入る` : ''].filter(Boolean).join('。') : l ? wild(l) : '', kids: sides })];
         }
         case 'unary': {
           if (LOGIC[x.op.toLowerCase()]) return [row({ start: x.start, end: x.child.start }, LOGIC[x.op.toLowerCase()], { kind: 'op' }), ...go(x.child)];
@@ -686,7 +699,7 @@
         case 'hash': return x.pairs.flatMap((p) => {
           const v = only(p.value);
           const k = literal(p.key);
-          return [row(p, `${code(p.key)} は ${v ? noun(v) : code(p.value)}`, { kids: v ? go(v).filter((r) => r.kids.length || r.kind === 'expand' || v.type === 'scriptblock') : rowsOf(p.value), hashKey: k })];
+          return [row(p, `${code(p.key)} は ${v ? noun(v) + (o.level ? P.levelOf(p.key, v) : '') : code(p.value)}`, { kids: v ? go(v).filter((r) => r.kids.length || r.kind === 'expand' || v.type === 'scriptblock') : rowsOf(p.value), hashKey: k })];
         });
         case 'scriptblock': return [row(x, 'あとで動かすコマンド', { kids: blockRows(x.body) })];
         case 'type': return [row(x, Net.typeText(x.name) ? `${Net.typeText(x.name)}の型` : '型')];
@@ -734,9 +747,15 @@
         case 'foreach': return [word(x, 'foreach', `${code(x.name)} に 1 つずつ入れて、{ } の中を繰り返す`, [...rowsOf(x.list), ...x.body.body.flatMap(rowsOf)])];
         case 'while': case 'dowhile': return [word(x, x.type === 'while' ? 'while' : 'do', KEY[x.type], [...condRows(x.cond.inner || x.cond), ...x.body.body.flatMap(rowsOf)])];
         case 'for': return [word(x, 'for', KEY.for, [...[x.init, x.cond, x.step].flatMap((y) => rowsOf(y)), ...x.body.body.flatMap(rowsOf)])];
-        case 'switch': return [word(x, 'switch', `${cleanCond(x.value)} の値で分かれる`, [...(x.value ? condRows(x.value.inner || x.value) : []), ...x.cases.flatMap((c) => [row(c.test, c.test.type === 'string' && c.test.kind === 'bare' && /^default$/i.test(c.test.value) ? 'どれでもないとき' : `${noun(c.test)} ${(x.flags || []).some((f) => /^r/i.test(String(f.name || f))) ? 'に合うとき' : (x.flags || []).some((f) => /^w/i.test(String(f.name || f))) ? 'の形に合うとき' : 'のとき'}`, { kind: 'op', kids: c.body.body.flatMap(rowsOf) })])])];
+        case 'switch': {
+          const has = (name) => (x.flags || []).some((f) => String(f.name || f) && name.startsWith(String(f.name || f).toLowerCase()));
+          const how = has('regex') ? 'に合うとき' : has('wildcard') ? 'の形に合うとき' : 'のとき';
+          const cases = [...x.cases.map((c) => row(c.test, c.test.type === 'scriptblock' ? ifText(c.test.body) : `${noun(c.test)} ${how}`, { kind: 'op', kids: c.body.body.flatMap(rowsOf) })),
+            ...(x.other ? [row({ start: x.other.start, end: x.other.start + 'default'.length }, 'どれでもないとき', { kind: 'op', kids: x.other.body.flatMap(rowsOf) })] : [])];
+          return [word(x, 'switch', `${switchOn(x)} の値で分かれる`, [...(x.value ? condRows(x.value.inner || x.value) : []), ...cases.sort((p, q) => p.start - q.start)])];
+        }
         case 'try': return [word(x, 'try', 'エラーが起きるかもしれないことを動かす', x.body.body.flatMap(rowsOf)), ...x.catches.map((c) => word(c, 'catch', 'エラーが起きたときに動かす', c.body.body.flatMap(rowsOf))), ...(x.final ? [row({ start: x.final.start, end: Math.min(x.final.start + 1, x.final.end) }, 'エラーがあってもなくても、最後に動かす', { kind: 'op', src: 'finally', kids: x.final.body.flatMap(rowsOf) })] : [])];
-        case 'function': return [row({ start: x.start, end: x.nameNode ? x.nameNode.end : x.end }, `関数 ${q(x.name)} を作る`, { kind: 'op', kids: [...paramRows(null, x.params && x.params.length ? x.params : x.body && x.body.params), ...(x.body ? blockRows({ ...x.body, params: [] }) : [])] })];
+        case 'function': return [row({ start: x.start, end: x.nameNode ? x.nameNode.end : x.end }, `${{ filter: 'フィルター', configuration: '設定（DSC）', workflow: 'ワークフロー' }[x.kind] || '関数'} ${q(x.name)} を作る`, { kind: 'op', kids: [...paramRows(null, x.params && x.params.length ? x.params : x.body && x.body.params), ...(x.body ? blockRows({ ...x.body, params: [] }) : [])] })];
         case 'return': case 'exit': case 'throw': return [word(x, x.type, KEY[x.type], x.value ? (x.value.type === 'pipeline' ? rowsOf(x.value) : exprRows(x.value)) : [])];
         case 'break': case 'continue': return [word(x, x.type, KEY[x.type], [])];
         case 'body': case 'block': return x.body.flatMap(rowsOf);
@@ -788,7 +807,7 @@
         else if (u.reason === 'extra' && c.spec.loose) continue;
         else if (u.reason === 'extra') say2(`${code(u.node)} を受け取る引数がありません。空白を含む値なら、${q('"')} か ${q("'")} で囲みます`, u.node);
       }
-      for (const b of c.bind.bound) if (b.param && b.param.sw && b.value && /^(?:string|number)$/.test((bare(b.value) || {}).type)) say2(`${q(`-${b.param.name}:`)} に書けるのは、${q('$true')} か ${q('$false')} です`, b.value);
+      for (const b of c.bind.bound) if (b.param && b.param.sw && b.value && !b.hidden && (bare(b.value) || {}).type === 'string') say2(`${q(`-${b.param.name}:`)} に書けるのは、${q('$true')} か ${q('$false')} です`, b.value);
       if (c.bind.clash) say2(`${q(c.name)} では、${c.bind.bound.filter((b) => b.param && !b.param.common && !b.param.sets.has('*')).map((b) => q(`-${b.param.name}`)).join(' と ')} を一緒に使えません`, c.node);
       for (const b of c.bind.bound) {
         if (!b.param || !b.value || b.hidden) continue;
@@ -876,7 +895,7 @@
     markSubs(steps, out.subs, 0);
     markSubs(rows, out.subs, 0);
     // 構文の誤りがあって、読めない所があれば、参照のみとは言い切れない
-    if (out.effect && out.effect.level === 'read' && a.tree.errors.length) out.effect = null;
+    if (out.effect && /^(?:read|shell)$/.test(out.effect.level) && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
     return out;
   }

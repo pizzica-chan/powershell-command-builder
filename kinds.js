@@ -34,11 +34,13 @@
             if (x.inv) add(x.start, x.start + 1, '記号', 'op', x.inv === '&' ? '文字列や変数に入った名前のコマンドを動かす' : 'スクリプトを、今の PowerShell の中で動かす');
             break;
           }
-          case 'param': add(x.start, x.nameEnd || x.end, '引数', 'opt', texts.get(x.start) || ''); break;
+          case 'param': add(x.start, x.nameEnd || x.end, parent && parent.type === 'command' && (a.byNode.get(parent) || {}).kind === 'native' ? 'オプション' : '引数', 'opt', texts.get(x.start) || ''); break;
           case 'dashdash': add(x.start, x.end, '引数', 'opt', 'ここから後ろは、そのまま渡す'); break;
           case 'string': {
             // コマンドや項目の名前は、別に塗る
             if (parent && (parent.name === x && /^(?:command|member|call)$/.test(parent.type))) break;
+            // ハッシュテーブルの、= の左
+            if (parent && parent.type === 'hash' && parent.pairs.some((p) => p.key === x)) { add(x.start, x.end, '名前', 'sub', '= の右の値に付ける名前'); break; }
             const c = x.kind === 'bare';
             add(x.start, x.end, x.here ? '何行にもわたる文字列' : c ? '値' : '文字列', 'val', c ? '' : x.kind === 'single' ? '書いたとおりの文字になる' : (x.parts || []).some((p) => p.type !== 'text') ? '中の変数などは、値に置き換わる' : '');
             break;

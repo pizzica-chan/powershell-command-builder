@@ -380,7 +380,7 @@
     guid::newguid | r | 重ならない ID を新しく作る
     guid::empty | r | 空の ID
     environment::getenvironmentvariable | r | 環境変数 {1} [2:（範囲は {2}）]の値を取り出す
-    environment::setenvironmentvariable | c | 環境変数 {1} を {2} にする[3:（範囲は {3}）][!3:（この PowerShell の中だけ）]
+    environment::setenvironmentvariable | c | 環境変数 {1} を[2=null:消す][!2=null: {2} にする][3:（範囲は {3}）][!3:（この PowerShell の中だけ）][2=null&!3:。PowerShell 7.5 からは消えずに、中身が空になる]
     environment::getfolderpath | r | 特別なフォルダー {1} の場所を調べる
     environment::newline | r | 改行
     runtime.interopservices.marshal::securestringtobstr | s | 暗号化した文字列 {1} を、読める形でメモリに置く
@@ -410,10 +410,10 @@
     io.file::readalllines | r | {1} の中身を、行ごとに読む
     io.file::readlines | r | {1} の中身を、1 行ずつ読む
     io.file::readallbytes | r | {1} の中身を、バイトの並びとして読む
-    io.file::writealltext | c | {1} に {2} を書き込む（もとの中身は消える）
-    io.file::writealllines | c | {1} に {2} を 1 行ずつ書き込む（もとの中身は消える）
+    io.file::writealltext | c | {1} に {2} を[3:、{3} で]書き込む（もとの中身は消える）
+    io.file::writealllines | c | {1} に {2} を[3:、{3} で] 1 行ずつ書き込む（もとの中身は消える）
     io.file::writeallbytes | c | {1} に、バイトの並びを書き込む（もとの中身は消える）
-    io.file::appendalltext | c | {1} の終わりに {2} を書き足す
+    io.file::appendalltext | c | {1} の終わりに {2} を[3:、{3} で]書き足す
     io.file::appendalllines | c | {1} の終わりに {2} を 1 行ずつ書き足す
     io.file::copy | c | {1} を {2} にコピーする
     io.file::move | c | {1} を {2} に移す
@@ -451,10 +451,10 @@
     regex::split | r | {1} を、正規表現 {2} に合う所で分ける
     regex::escape | r | {1} を、正規表現で文字のまま使えるようにする
     int::parse | r | {1} を整数にする
-    int::tryparse | r | {1} が整数として読めるかを調べる
+    int::tryparse | s | {1} が整数として読めるかを調べる[2:。読めたら、その数を {2} に入れる]
     int::maxvalue | r | 整数で表せる、いちばん大きな数
     double::parse | r | {1} を小数にする
-    console::writeline | r | {1} を画面に出す
+    console::writeline | r | [1:{1} を画面に出す][!1:空の行を画面に出す]
     console::write | r | {1} を、改行せずに画面に出す
     console::readline | r | キーボードからの入力を待つ
     console::readkey | r | キーが押されるのを待つ
@@ -508,8 +508,8 @@
     Substring | r | {0} の {1} 文字目（0 から数える）から[2: {2} 文字][!2:後ろ]を取り出す
     IndexOf | r | {0} の中で、{1} がはじめに出てくる位置を調べる
     LastIndexOf | r | {0} の中で、{1} が最後に出てくる位置を調べる
-    StartsWith | r | {0} が {1} で始まるかを調べる
-    EndsWith | r | {0} が {1} で終わるかを調べる
+    StartsWith | r | {0} が {1} で始まるかを調べる（大文字と小文字を区別する）
+    EndsWith | r | {0} が {1} で終わるかを調べる（大文字と小文字を区別する）
     Contains | r | {0} に {1} が入っているかを調べる
     ContainsKey | r | {0} に {1} という名前があるかを調べる
     ContainsValue | r | {0} に {1} という値があるかを調べる
@@ -536,7 +536,7 @@
     CompareTo | r | {0} を {1} と比べる
     GetEnumerator | r | {0} の中身を 1 つずつ取り出せるようにする
     ToArray | r | {0} を配列にする
-    GetHashCode | r | {0} を見分けるための数を求める
+    GetHashCode | r | {0} を見分けるための数を求める（文字列では、PowerShell 7 は動かすたびに違う数になる）
     GetBytes | r | {1} を、{0} のバイトの並びにする
     GetString | r | バイトの並び {1} を、{0} の文字に戻す
     Match | r | {1} から、{0} に合う所を探す

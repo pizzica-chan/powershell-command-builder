@@ -25,7 +25,7 @@
   const ENCODINGS7 = ['utf8BOM', 'utf8NoBOM', 'ansi', 'BigEndianUTF32'];
   const ENCODINGS = ['UTF8', ...ENCODINGS7.slice(0, 2), 'Default', ENCODINGS7[2], 'ASCII', 'Unicode', 'BigEndianUnicode', 'UTF32', 'BigEndianUTF32', 'OEM', 'UTF7'];
   // 7 では、文字コードの名前（shift_jis など）も書ける
-  const ENCODING_NAME = /^(?:shift_?jis|sjis|x-sjis|csshiftjis|shift-jis|euc-jp|latin1|iso8859-\d+|unicodefffe|iso-[\w-]+|windows-\d+|us-ascii|utf-\w+|gb\w+|big5|ks_\w+)$/i;
+  const ENCODING_NAME = /^(?:shift_?jis|sjis|x-sjis|csshiftjis|shift-jis|euc-jp|latin1|iso8859-\d+|unicodefffe|iso-[\w-]+|windows-\d+|us-ascii|utf-\w+|gb\w+|big5|ks_\w+|\d{3,5})$/i;
 
   const specs = new Map();
   const byLower = new Map(Object.keys(DATA).map((k) => [k.toLowerCase(), k]));
@@ -48,13 +48,16 @@
 
   const aliases = new Map(root.CmdletAliases.split(',').map((x) => { const [k, to, only] = x.split(' '); return [k, { to, only: only || '' }]; }));
 
+  const DYNAMIC = /^(?:Attributes|Directory|File|Hidden|ReadOnly|System|FollowSymlink|Delimiter|Wait|Raw|Encoding|Stream|AsByteStream|CodeSigningCert|DocumentEncryptionCert|SSLServerAuthentication|DnsName|Eku|ExpiringInDays|NoNewline)$/;
   // 名前（途中まででもよい）に合う引数。2 つ以上に合えば、その一覧
   function find(spec, name) {
     const low = name.toLowerCase();
     const exact = spec.params.filter((p) => p.name.toLowerCase() === low || p.aliases.some((a) => a.toLowerCase() === low));
     if (exact.length) return [exact.find((p) => p.name.toLowerCase() === low) || exact[0]];
     const own = spec.params.filter((p) => p.name.toLowerCase().startsWith(low) || p.aliases.some((a) => a.toLowerCase().startsWith(low)));
-    return own;
+    // -File や -FollowSymlink のように、場所の種類で増える引数は、もとからある引数に合わないときだけ調べる。-Fo は -Force になる
+    const fixed = own.length > 1 && /^(?:Get|Set|Add|Clear)-(?:ChildItem|Item|Content)$/.test(spec.name) ? own.filter((p) => !DYNAMIC.test(p.name)) : [];
+    return fixed.length ? fixed : own;
   }
 
   const isScript = (v) => v && v.type === 'scriptblock';
@@ -71,19 +74,28 @@
 
   /**
    * command の引数を割り当てる。
+   * splatted は、@p の中身を { sure, pairs } で返す関数。中身が決まっていれば、書いたのと同じように割り当てる（hidden と from が付く）
+   * maybe   @p で付くかもしれない引数の名前と値。$p の中身が決まらないときのもの
    * bound   { param, value（なければ null）, node（名前を書いた所。順番で決まったものは null）, arg }
    * unknown 当てはまる引数がないもの { node, reason: 'name' | 'many' | 'extra' | 'value', near }
    */
-  function bind(spec, args) {
+  function bind(spec, args, splatted = null) {
     const bound = [];
     const unknown = [];
     const loose = [];
     let splat = false;
+    const spread = [];
+    const maybe = [];
     let rest = false;
     for (let k = 0; k < args.length; k++) {
       const a = args[k];
       if (a.type === 'dashdash') { rest = true; continue; }
-      if (a.type === 'var' && a.splat) { splat = true; bound.push({ param: null, splat: true, value: a, node: null, arg: a }); continue; }
+      if (a.type === 'var' && a.splat) {
+        const p = splatted && splatted(a);
+        if (p && p.sure) spread.push([a, p.pairs]); else { splat = true; if (p) maybe.push(...p.pairs); }
+        bound.push({ param: null, splat: true, value: a, node: null, arg: a });
+        continue;
+      }
       if (a.type !== 'param' || rest) { loose.push(a); continue; }
       const hits = find(spec, a.name);
       if (hits.length !== 1) {
@@ -101,6 +113,11 @@
       if (next && next.type !== 'param' && next.type !== 'dashdash' && !(next.type === 'var' && next.splat)) { bound.push({ param: p, value: next, node: a, arg: a }); k++; } else if (next && next.type === 'param' && /^(?:\d|\.)/.test(next.name)) { bound.push({ param: p, value: next, node: a, arg: a }); k++; } else { bound.push({ param: p, value: null, node: a, arg: a }); unknown.push({ node: a, reason: 'value', near: [p.name] }); }
     }
 
+    // コマンドに書いた引数のほうが、@p の中身より強い
+    for (const [arg, pairs] of spread) for (const { name, value } of pairs) {
+      const [p, more] = find(spec, name);
+      if (p && !more && !bound.some((b) => b.param === p)) bound.push({ param: p, value, node: null, arg, hidden: true, from: arg });
+    }
     // 書いた名前から、使える引数の組を絞る
     const all = spec.sets.length ? spec.sets : ['*'];
     const allows = (p, s) => p.sets.has('*') || p.sets.has(s);
@@ -144,7 +161,7 @@
     for (const v of best.left) unknown.push({ node: v, reason: 'extra', near: [] });
     bound.sort((a, b) => a.arg.start - b.arg.start);
     const get = (name) => bound.find((b) => b.param && b.param.name === name) || null;
-    return { spec, bound, unknown, splat, set: best.s, need: splat || clash ? [] : best.need, clash, get };
+    return { spec, bound, unknown, splat, maybe: maybe.flatMap(({ name, value }) => { const [p, more] = find(spec, name); return p && !more && !get(p.name) ? [{ param: p, value }] : []; }), set: best.s, need: splat || clash ? [] : best.need, clash, get };
   }
 
   // 打ち間違いとみられる名前の候補
@@ -156,7 +173,9 @@
   }
   function closest(name, list) {
     const low = name.toLowerCase();
-    return list.map((x) => [x, distance(low, x.toLowerCase())]).filter(([, k]) => k <= Math.max(1, Math.floor(low.length / 4))).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([x]) => x);
+    const most = Math.max(1, Math.floor(low.length / 4));
+    // 長さの差が大きいものは、比べるまでもない
+    return list.filter((x) => Math.abs(x.length - low.length) <= most).map((x) => [x, distance(low, x.toLowerCase())]).filter(([, k]) => k <= most).sort((a, b) => a[1] - b[1]).slice(0, 2).map(([x]) => x);
   }
   const nearest = (spec, name) => closest(name, spec.params.map((p) => p.name));
 

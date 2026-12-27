@@ -191,6 +191,17 @@
     return html + (src.endsWith('\n') ? ' ' : '');
   }
 
+  // 解析し直す前に、打った文字だけを先に出すときの印。変わった所の前と後ろは、前の印をそのまま使う
+  /** @param {string[]} marks @param {string} old marks を作ったときの文字 @param {string} src @returns {string[]} */
+  function shiftMarks(marks, old, src) {
+    const most = Math.min(src.length, old.length);
+    let a = 0;
+    while (a < most && src[a] === old[a]) a++;
+    let b = 0;
+    while (b < most - a && src[src.length - 1 - b] === old[old.length - 1 - b]) b++;
+    return [...marks.slice(0, a), ...new Array(src.length - a - b).fill(marks[a - 1] || ''), ...marks.slice(old.length - b)];
+  }
+
   // ---------- 説明の一覧 ----------
 
   // link は、項目と入力欄の対応する範囲をつなぐ関数。badge は、項目に付ける印を作る関数
@@ -228,5 +239,5 @@
     });
   }
 
-  window.Dom = { paintText, stepList, rowList, alertEls, esc, rich, h, isTouch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
+  window.Dom = { paintText, shiftMarks, stepList, rowList, alertEls, esc, rich, h, isTouch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
 })();

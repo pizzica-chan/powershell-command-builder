@@ -14,6 +14,7 @@
   const { literal, only, bare } = root.CmdletAnalyze;
 
   const q = (s) => `\u0001${s}\u0002`;
+  const LEVELS = { 1: '重大', 2: 'エラー', 3: '警告', 4: '情報', 5: '詳細' };
   const MAX = 60;
   const codeOf = (text) => {
     const s = text.replace(/\s*\n\s*/g, ' ').trim();
@@ -22,9 +23,10 @@
   // 日本語どうしの間と、かっこや読点のそばの空白を取る
   const JA = '\\u3000-\\u30ff\\u4e00-\\u9fff\\uff01-\\uff60々';
   // コードと日本語の間には、空白を 1 つ置く。かっこや読点のそばには置かない
+  const JA_GAP = new RegExp(`([${JA}]) +(?=[${JA}])`, 'g');
   const smooth = (s) => s.replace(/ {2,}/g, ' ')
     .replace(/\u0002(?=[\u3041-\u30ff\u4e00-\u9fff])/g, '\u0002 ').replace(/([\u3041-\u30ff\u4e00-\u9fff])\u0001/g, '$1 \u0001')
-    .replace(new RegExp(`([${JA}]) +(?=[${JA}])`, 'g'), '$1')
+    .replace(JA_GAP, '$1')
     .replace(/ +(?=[（）、。」])/g, '').replace(/([（、。「）]) +/g, '$1').replace(/）（/g, '。').trim();
   // `…` の中は、書いたとおりに残す
   const tidy = (s) => {
@@ -203,7 +205,7 @@
     // METHODS と STATIC の文の形に、値を当てはめる
     function fill(text, target, args) {
       let s = text;
-      for (let k = 0; k < 3; k++) s = s.replace(/\[(!?)(\d):([^[\]]*)\]/g, (_, not, n, t) => (Boolean(args[n - 1]) !== Boolean(not) ? t : ''));
+      for (let k = 0; k < 3; k++) s = s.replace(/\[(!?)(\d)(=null)?(?:&!(\d))?:([^[\]]*)\]/g, (_, not, n, nul, no, t) => (Boolean(nul ? args[n - 1] && isNull(bare(args[n - 1])) : args[n - 1]) !== Boolean(not) && !(no && args[no - 1]) ? t : ''));
       return tidy(s.replace(/\{(\d|\*|2\+)\}/g, (_, n) => (n === '2+' ? list(args.slice(1)) || '…' : n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
     }
     function methodOf(x) {
@@ -211,7 +213,13 @@
       if (name === null) return null;
       if (x.static) {
         const s = Net.staticOf(typeOf(x), name);
-        if (s) return { effect: s[0], text: fill(s[1], '', x.args || []) };
+        // 2 つ目より後ろが \ や C: から始まると、Combine はその前を捨てる
+        let args = x.args || [];
+        // [ref]$null は、読めた数を捨てる
+        if (/^tryparse$/i.test(name) && args[1] && bare(args[1]).type === 'cast') args = isNull(bare(bare(args[1]).child)) ? [args[0]] : [args[0], bare(args[1]).child];
+        const cut = /^combine$/i.test(name) && args.length > 1 ? args.reduce((k, v, i) => (i && /^(?:[\\/]|[A-Za-z]:)/.test(a.text(v) || '') ? i : k), 0) : 0;
+        if (cut) return { effect: s[0], text: `${noun(args[cut])} が${/^[\\/]/.test(a.text(args[cut])) ? ` ${q(a.text(args[cut])[0])} ` : 'ドライブ'}から始まるので、その前は捨てて、${cut < args.length - 1 ? `${args.slice(cut).map(noun).join('、')} をつなぐ` : 'そのまま使う'}` };
+        if (s) return { effect: s[0], text: fill(s[1], '', args) };
         if (/^new$/i.test(name)) return { effect: 'r', text: `${typeOf(x) ? typeName(typeOf(x)) : noun(x.target)} を新しく作る` };
         return null;
       }
@@ -220,7 +228,9 @@
       if (/^where$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'scriptblock') return { effect: m[0], text: `${noun(x.target)} から、${cond(bare(x.args[0]).body)}ものを選ぶ` };
       // 文字列の Remove は、位置で取り除く
       if (/^remove$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'number' && (x.args[1] ? bare(x.args[1]).type === 'number' : bare(x.target).type === 'string')) return { effect: 'r', text: `${noun(x.target)} の ${noun(x.args[0])} 文字目（0 から数える）から${x.args[1] ? ` ${noun(x.args[1])} 文字` : '後ろ'}を取り除く` };
-      return m ? { effect: m[0], text: fill(m[1], noun(x.target), x.args || []) } : null;
+      // 文字列の Contains は大文字と小文字を区別する。-like や -match とは違う
+      const strict = /^contains$/i.test(name) && x.args && x.args[0] && /[a-z]/i.test(literal(bare(x.args[0])) || '') && (stringy(x.target) || bare(x.target).type === 'member' || typeof a.text(x.target) === 'string');
+      return m ? { effect: m[0], text: fill(m[1], noun(x.target), x.args || []) + (strict ? '（大文字と小文字を区別する）' : '') } : null;
     }
     const typeName = (name) => { const t = Net.typeText(name || ''); return t ? `${t}（\u0001[${name}]\u0002）` : `\u0001${name}\u0002`; };
 
@@ -246,7 +256,13 @@
             const chained = first.type === 'binary' && base(first.op) === 'replace' && verb(first).replace(/(置き換え|取り除い?)[くる](（[^（）]*）)?$/, (_, w, n) => `${w === '取り除' ? '取り除い' : w}て${n || ''}`);
             return `${chained ? `${chained}、さらに` : `${l} の`}、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
           }
-          case 'split': return `${l} を、正規表現 ${noun(y.right.type === 'array' ? y.right.items[0] : y.right)} に合う所で分ける${y.right.type === 'array' && y.right.items[1] && a.textOf(y.right.items[1]) !== '0' ? `（多くても ${noun(y.right.items[1])} 個まで）` : ''}${cs}`;
+          case 'split': {
+            // 右は、区切り、多くても何個か、読み方の順
+            const [by, max, how] = y.right.type === 'array' ? y.right.items : [y.right];
+            const plain = how && /simplematch/i.test(literal(how) || '');
+            const word = max && literal(max) !== null && !/^\d+$/.test(a.textOf(max)) && !/^-?\d+$/.test(literal(max));
+            return `${l} を、${bare(by).type === 'scriptblock' ? '{ } の条件に合う文字' : plain ? `文字 ${noun(by)}` : `正規表現 ${noun(by)} に合う所`}${plain || bare(by).type === 'scriptblock' ? 'の所' : ''}で分ける${word ? `（2 つ目には個数を書くので、${noun(max)} ではエラーになる）` : max && a.textOf(max) !== '0' ? `（多くても ${noun(max)} 個まで）` : ''}${cs}`;
+          }
           case 'join': return `${l} を ${r} でつないで、1 つの文字列にする`;
           case 'f': {
             const n = y.right.type === 'array' ? y.right.items.length : 1;
@@ -256,8 +272,9 @@
           }
           case 'as': return `${l} を ${r} にする（できなければ空になる）`;
           // 左が数なら、右が文字列でも足し算になる
-          case '+': return stringy(y.left) || (stringy(y.right) && bare(y.left).type !== 'number') ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
+          case '+': if (y.right.missing) return `${l} と、${r}を計算する`; return stringy(y.left) || (stringy(y.right) && bare(y.left).type !== 'number') ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
           case '-': case '*': case '/': case '%':
+            if (y.right.missing) return `${l} と、${r}を計算する`;
             return `${code(y)} を計算する${op === '%' ? '（% は割った余り）' : ''}`;
           case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': return `${code(y)} をビットごとに計算する`;
           case '??': return `${l} が空（\u0001$null\u0002）なら ${r} を、そうでなければ ${l} を使う`;
@@ -410,6 +427,8 @@
       return { name: n && literal(only(n)), order: down === null && up === null ? '' : down || up === false ? '大きい' : '小さい', expr: of(/^e/i) && only(of(/^e/i)), format: of(/^f/i) };
     }
     // b は bind の 1 つ。c はコマンド
+    // イベントログの記録の重さは、番号で書く
+    const levelOf = (key, v) => { const t = /^level$/i.test(literal(key) || '') && LEVELS[a.textOf(only(v) || v)]; return t ? `（${t}）` : ''; };
     function value(b, c) {
       const p = b.param;
       const v = b.value;
@@ -421,7 +440,7 @@
       if (p.kind === 'h' && /^Filter/.test(p.name)) {
         const h = bare(v);
         if (h.type !== 'hash' || !h.pairs.length) return `${noun(v)} に合う`;
-        const one = (x) => { const y = bare(only(x.value) || x.value) || {}; return `${code(x.key)} が ${y.type === 'array' && y.items.length <= 4 ? y.items.map(noun).join(' か ') : x.value ? noun(x.value) : '（まだ書いていない値）'}`; };
+        const one = (x) => { const y = bare(only(x.value) || x.value) || {}; const say = (z) => noun(z) + levelOf(x.key, z); return `${code(x.key)} が ${y.type === 'array' && y.items.length <= 4 ? y.items.map(say).join(' か ') : x.value ? say(x.value) : '（まだ書いていない値）'}`; };
         return h.pairs.length <= 4 ? `${h.pairs.map(one).join('、')} の` : `${h.pairs.slice(0, 3).map(one).join('、')} など、${h.pairs.length} 個の条件に合う`;
       }
       if (PROPS.test(p.name)) {
@@ -444,7 +463,7 @@
         };
         return list(items, f);
       }
-      if (b.hidden) return codeOf(v.value);
+      if (b.hidden && !b.from) return codeOf(v.value);
       // 残りの値をすべて受け取る引数（Write-Host a b）に、空白で区切って並べた値
       const more = p.kind === 'b' ? [] : c.bind.bound.filter((x) => x.param === p && x !== b);
       if (more.length && c.bind.bound.find((x) => x.param === p) === b) return list([v, ...more.map((x) => x.value)], noun);
@@ -453,7 +472,7 @@
       return noun(v);
     }
 
-    return { code, noun, verb, cond, member, propName, propText, methodOf, value, calc, isNow, tidy, list, typeName, isIt, hash };
+    return { code, noun, verb, cond, member, propName, propText, methodOf, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
   }
 
   root.CmdletPhrase = { make, codeOf, tidy, base };

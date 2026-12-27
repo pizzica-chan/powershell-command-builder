@@ -8,6 +8,8 @@
    * @param {{ pick: (el: HTMLElement, s: any) => void, open: (text: string) => void }} act
    */
   function draw(now, act) {
+    const placesOf = (w) => [w, ...w.also];
+    const shown = new Set(); // 図の中に出した注意の場所
     const text = (s) => h('span', { html: `${s.link ? `<span class="step-link">${rich(s.link)}</span>` : ''}${rich(s.text)}` });
     const code = (s) => {
       const src = now.src.slice(s.start, s.end);
@@ -38,7 +40,8 @@
     function box(g) {
       const change = g.steps.some((s) => levels(s).includes('change'));
       const end = g.steps.some((s) => /^(?:ここを抜けて|スクリプトを終える)|終了コードにして終わる|を返して、ここを抜ける|止める$/.test(s.text) && !s.cmd);
-      const warn = now.warnings.filter((w) => w.level !== 'pitfall' && w.start >= g.start && w.end <= g.end);
+      const warn = now.warnings.filter((w) => w.level !== 'pitfall' && placesOf(w).some((x) => x.start >= g.start && x.end <= g.end));
+      for (const w of warn) for (const x of placesOf(w)) if (x.start >= g.start && x.end <= g.end) shown.add(x);
       const el = h('div', { class: `node box${change ? ' change' : ''}${end ? ' ends' : ''}` },
         h('div', { class: 'say' }, stepList(g.steps, (x) => x, badge)), g.steps[0].kind === 'note' && !g.pipe ? null : code(g),
         ...warn.map((w) => h('div', { class: `alert ${w.level}` }, h('span', { class: 'alert-label', text: window.Dom.LEVELS[w.level] }), h('div', { html: rich(w.text) }))));
@@ -61,12 +64,15 @@
         case 'loop':
           return h('div', { class: 'node area loop' }, pickable(h('div', { class: 'loop-head' }, h('span', { class: 'mark', text: '↻' }), text(s)), { start: s.start, end: s.end }), flow(s.kids));
         case 'def':
-          return h('details', { class: 'node func', open: false }, h('summary', {}, text(s)), s.kids.length ? flow(s.kids) : null);
+          return h('details', { class: 'node func', open: false }, h('summary', {}, text(s), ' ', h('button', { type: 'button', class: 'link-button', text: '場所を見る', onclick: (e) => { e.preventDefault(); act.pick(e.target.closest('.func'), { start: s.start, end: s.start + 1 }); } })), s.kids.length ? flow(s.kids) : null);
         default:
-          return h('div', { class: 'node area' }, h('p', { class: 'area-head', html: rich(s.text) }), flow(s.kids));
+          return h('div', { class: 'node area' }, pickable(h('p', { class: 'area-head', html: rich(s.text) }), { start: s.start, end: s.start + 1 }), flow(s.kids));
       }
     }
-    return h('div', {}, h('div', { class: 'flow-start', text: 'はじめ' }), flow(now.steps), h('div', { class: 'flow-end', text: 'おわり' }));
+    const body = flow(now.steps);
+    // 条件の中や、いくつもの箱にまたがる注意は、どの箱にも入らないので、図の前に出す
+    const rest = now.warnings.filter((w) => w.level !== 'pitfall').flatMap((w) => placesOf(w).filter((x) => !shown.has(x)).map((x) => ({ level: w.level, text: w.text, start: x.start, end: x.end })));
+    return h('div', {}, ...rest.map((w) => pickable(h('div', { class: `alert ${w.level}` }, h('span', { class: 'alert-label', text: window.Dom.LEVELS[w.level] }), h('div', { html: rich(w.text) })), w)), h('div', { class: 'flow-start', text: 'はじめ' }), body, h('div', { class: 'flow-end', text: 'おわり' }));
   }
 
   window.FlowApp = { draw };

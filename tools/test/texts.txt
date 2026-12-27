@@ -85,10 +85,12 @@ danger: フォルダーの中のものも、すべて消します。ごみ箱に
 # Compress-Archive -Path C:\work\* -DestinationPath D:\work.zip
 [change]
 - `C:\work\*` を `D:\work.zip` に zip で圧縮する
+pitfall: 同じ名前の zip がもうあると、エラーで止まります。作り直すなら `-Force`、足すなら `-Update` を付けます
 
 # Expand-Archive -Path .\data.zip -DestinationPath .\data
 [change]
 - `.\data.zip` を `.\data` に展開する
+pitfall: 展開する所に同じ名前のファイルがあると、エラーになります。上書きしてよければ `-Force` を付けます
 
 # Unblock-File -Path .\tool.ps1
 [change]
@@ -96,7 +98,7 @@ danger: フォルダーの中のものも、すべて消します。ごみ箱に
 
 # Get-Content .\app.log -Encoding UTF8
 [read]
-- `.\app.log` の中身を読む
+- `.\app.log` の中身を読む（文字コードは `UTF8`）
 
 # Get-Content .\app.log -Tail 20 -Wait
 [read]
@@ -115,23 +117,23 @@ danger: フォルダーの中のものも、すべて消します。ごみ箱に
 [change]
 - `(Get-Content .\config.txt)` の、正規表現 `'localhost'` に合う所を `'db01'` に置き換えて、次に渡す
   - 先に、`.\config.txt` の中身を読む
-- `.\config.new.txt` に受け取ったものを書き込む（もとの中身は消える）
+- `.\config.new.txt` に受け取ったものを書き込む（もとの中身は消える。文字コードは `UTF8`）
 
 # Add-Content -Path .\memo.txt -Value '終わりました' -Encoding UTF8
 [change]
-- `.\memo.txt` の終わりに `'終わりました'` を書き足す
+- `.\memo.txt` の終わりに `'終わりました'` を書き足す（文字コードは `UTF8`）
 
 # Import-Csv .\users.csv | Where-Object { $_.Department -eq '営業' }
 [read]
 - `.\users.csv` を CSV として読み、1 行ずつデータにする
 - 受け取ったものから、`$_.Department` が `'営業'` と同じものだけを残す
-pitfall: UTF-8 のファイルとして読みます。Excel で保存した CSV などの Shift_JIS のファイルは文字化けするので、Windows PowerShell 5.1 では `-Encoding Default`、PowerShell 7.4 からは `-Encoding ansi` を付けます
+pitfall: UTF-8 のファイルとして読みます。Excel で保存した CSV などの Shift_JIS のファイルは文字化けするので、Windows PowerShell 5.1 では `-Encoding Default`、PowerShell 7 では `-Encoding 932` を付けます
 
 # Get-Service | Select-Object Name, Status, StartType | Export-Csv .\services.csv -NoTypeInformation -Encoding UTF8
 [change]
 - すべてのサービスの状態を出す
 - 受け取ったものから、サービスの名前（`Name`）、状態（`Status`）、始まり方（`StartType`）だけを取り出す
-- 受け取ったものを CSV にして `.\services.csv` に書き込む
+- 受け取ったものを CSV にして `.\services.csv` に書き込む（文字コードは `UTF8`）
 pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日本語が文字化けすることがあります。Excel で開くなら、7 では `utf8BOM` と書きます
 
 # (Get-Content .\package.json -Raw | ConvertFrom-Json).version
@@ -191,13 +193,13 @@ pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日�
 - `(New-TimeSpan -Start 2026-01-01 -End 2026-12-31).Days` を出す
   - 先に、`2026-01-01` から `2026-12-31` までの長さを求める
 
-# -join (33..126 | Get-SecureRandom -Count 16 | ForEach-Object { [char]$_ })
+# -join (1..16 | ForEach-Object { [char](Get-SecureRandom -Minimum 33 -Maximum 127) })
 [read]
-- `(33..126 | Get-SecureRandom -Count 16 | ForEach-Object { [c…` を、間に何も入れずにつないで、1 つの文字列にして、結果を出す
-  - 先に、`33` から `126` までの数を順に作る
-  - 受け取ったものから、推測されにくい乱数で選ぶ（`16` 個）
+- `(1..16 | ForEach-Object { [char](Get-SecureRandom -Minimum …` を、間に何も入れずにつないで、1 つの文字列にして、結果を出す
+  - 先に、`1` から `16` までの数を順に作る
   - 受け取ったものを 1 つずつ処理する
-    - `$_`（1 文字として）を出す
+    - `(Get-SecureRandom -Minimum 33 -Maximum 127)`（1 文字として）を出す
+      - 先に、`33` 以上 `127` 未満の、推測されにくい乱数を作る
 pitfall: `Get-SecureRandom` は PowerShell 7 だけのコマンドです。Windows PowerShell 5.1 では動きません
 
 # Measure-Command { Get-ChildItem C:\work -Recurse }
@@ -244,6 +246,7 @@ caution: このサービスを使っているアプリや人に影響します
 # Start-Process powershell -Verb RunAs
 [maybe]
 - `powershell` を管理者として動かす
+caution: 管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください
 
 # Get-ComputerInfo -Property WindowsProductName, OsVersion
 [read]
@@ -272,7 +275,7 @@ caution: このサービスを使っているアプリや人に影響します
 
 # Get-WinEvent -FilterHashtable @{ LogName = 'System'; Level = 2 } -MaxEvents 20
 [read]
-- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2` のものを、新しい順に `20` 件取り出す
+- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2`（エラー）のものを、新しい順に `20` 件取り出す
 
 # Get-HotFix | Sort-Object InstalledOn -Descending
 [read]
@@ -319,7 +322,7 @@ caution: 保存していない作業は消えます
 
 # Invoke-RestMethod -Uri https://api.example.com/users -Method Post -Body (@{ name = 'taro' } | ConvertTo-Json) -ContentType 'application/json'
 [maybe]
-- `https://api.example.com/users` に `Post` の要求を、`(@{ name = 'taro' } | ConvertTo-Json)` を付けて送り、返ってきた JSON などをデータにする
+- `https://api.example.com/users` に `Post` の要求を、`(@{ name = 'taro' } | ConvertTo-Json)` を付けて送り、返ってきた JSON などをデータにする（送る中身の種類は `'application/json'`）
   - 先に、名前と値の組（`name`）を次に渡す
   - 受け取ったものを JSON の文字にする（入れ子は 2 段まで）
 
@@ -398,6 +401,7 @@ caution: ごみ箱の中のものは、元に戻せなくなります
 # Install-Module -Name Pester -Scope CurrentUser
 [change]
 - モジュール `Pester` を入れる（`CurrentUser` 用に）
+pitfall: 信頼済みにしていない取得先（はじめは PSGallery も）から入れるときは、続けるかを聞かれて、そこで止まります
 
 # Get-Module -ListAvailable
 [read]
@@ -443,6 +447,7 @@ caution: ごみ箱の中のものは、元に戻せなくなります
     - エラーとして `"途中で止まりました: $_"` を出す
     - `1` を終了コードにして終わる
 caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: 同じ名前の zip がもうあると、エラーで止まります。作り直すなら `-Force`、足すなら `-Update` を付けます
 
 # # 止まっているサービスを見つけたら、始め直す
 [change]
@@ -461,7 +466,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
           - 変数 `$text` に `"$name を始めました"` を入れる
         - エラーが起きたら
           - 変数 `$text` に `"$name を始められませんでした: $_"` を入れる
-      - `.\service.log` の終わりに `"$(Get-Date) $text"` を書き足す
+      - `.\service.log` の終わりに `"$(Get-Date) $text"` を書き足す（文字コードは `UTF8`）
     - そうではないとき
       - `"$name は動いています"` を画面に出す
 
@@ -480,7 +485,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
 - 受け取ったものを 1 つずつ処理する
   - 次の項目を持つデータ（`サイズ`、`更新日時`、`場所`）を出す
     - 先に、この入力で作った関数 `Get-SizeText` を動かす
-- 受け取ったものを CSV にして `.\big-files.csv` に書き込む
+- 受け取ったものを CSV にして `.\big-files.csv` に書き込む（文字コードは `UTF8`）
 pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日本語が文字化けすることがあります。Excel で開くなら、7 では `utf8BOM` と書きます
 
 # param([string]$Server = 'db01', [int]$Port = 3306)
@@ -690,7 +695,7 @@ pitfall: `$a?` までが変数の名前として読まれます。空かもし�
 [read]
 - `a.csv` を CSV として読み、1 行ずつデータにする
 - 受け取ったものから、`$_.n` が `5` より大きいものだけを残す
-pitfall: UTF-8 のファイルとして読みます。Excel で保存した CSV などの Shift_JIS のファイルは文字化けするので、Windows PowerShell 5.1 では `-Encoding Default`、PowerShell 7.4 からは `-Encoding ansi` を付けます
+pitfall: UTF-8 のファイルとして読みます。Excel で保存した CSV などの Shift_JIS のファイルは文字化けするので、Windows PowerShell 5.1 では `-Encoding Default`、PowerShell 7 では `-Encoding 932` を付けます
 pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく、文字の順で比べます（`9` は `10` より大きくなる）。数として比べるなら `{ [int]$_.n -gt … }` のように書きます
 
 # #Requires -Version 7.0 -RunAsAdministrator
@@ -721,12 +726,12 @@ pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく�
 
 # Get-Content a.txt -Encoding utf8NoBOM
 [read]
-- `a.txt` の中身を読む
+- `a.txt` の中身を読む（文字コードは `utf8NoBOM`）
 pitfall: 文字コードの `utf8NoBOM` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
 # Set-Content a.txt 'x' -Encoding Default
 [change]
-- `a.txt` に `'x'` を書き込む（もとの中身は消える）
+- `a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `Default`）
 pitfall: 文字コードの `Default` は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります
 
 # $home = 'C:\a'
@@ -757,18 +762,18 @@ pitfall: `-AdditionalChildPath` は PowerShell 7 だけで使えます。Windows
 
 # dir /s /b
 [read]
-- `/s` の中にある `/b` に合うファイルとフォルダーの一覧を出す
+- `dir /s /b` をする（cmd の書き方なので、このままでは動かない）
 誤り: `dir /s /b` は cmd の書き方です。PowerShell では `Get-ChildItem -Recurse -Name` です
 
 # kill -9 12
 [change]
-- プロセス `-9` を止める
+- `kill -9` をする（Linux の書き方なので、このままでは動かない）
 誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
 caution: そのアプリで保存していない作業は消えます
 
 # set A=1
 [shell]
-- 変数 `A=1` がなければ、空で作る
+- `set A=1` をする（cmd の書き方なので、このままでは動かない）
 誤り: `set A=1` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:A = '1'` です
 
 # echo %PATH%
@@ -823,7 +828,6 @@ danger: ファイアウォールが切れて、外からの通信を防げなく
 # Remove-Item C:\ -Recurse -WhatIf:0
 [change]
 - `C:\` を消す（中のものも、すべて）
-誤り: `-WhatIf:` に書けるのは、`$true` か `$false` です
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
 
 # Remove-Item C:\ -Recurse -WhatIf:$null
@@ -850,7 +854,6 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 # Remove-Item file.txt -Recurse:0
 [change]
 - `file.txt` を消す
-誤り: `-Recurse:` に書けるのは、`$true` か `$false` です
 caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
 
 # cmd /c del /s /q C:\Windows*
@@ -885,16 +888,19 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
   - Windows PowerShell 5.1 で、次のコマンドを動かす
     - `C:\` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+caution: 管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください
 
 # Start-Process cmd -ArgumentList "/c del /s /q C:*" -Verb RunAs
 [change]
 - `cmd` を `"/c del /s /q C:*"` を付けて管理者として動かす
   - コマンドプロンプト（cmd）で `del /s /q C:*` を動かす（`C:*` を、中のフォルダーのものまで消す）
 danger: フォルダーの中のファイルを、中のフォルダーのものまで消します。ごみ箱には入らず、元に戻せません
+caution: 管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください
 
 # Start-Process pwsh "-File `"$PSCommandPath`"" -Verb RunAs
 [maybe]
 - `pwsh` を `"-File `"$PSCommandPath`""` を付けて管理者として動かす
+caution: 管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください
 
 # $cmd="Remove-Item"; & $cmd C:\ -Recurse
 [change]
@@ -964,7 +970,7 @@ caution: そのアプリで保存していない作業は消えます
 # $sb = { Remove-Item C:\ -Recurse }
 [shell]
 - 変数 `$sb` に `{ Remove-Item C:\ -Recurse }` を入れる
-danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（{ } の中を動かしたときの注意です。この入力では、まだ動きません）
 
 # $sb = { Remove-Item C:\ -Recurse }; & $sb
 [change]
@@ -974,21 +980,21 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 
 # Foo; function Foo { Remove-Item C:\ -Recurse }
 [shell]
-- この入力で作った関数 `Foo` を動かす
+- この入力で作った関数 `Foo` を動かす（まだ作っていないので、エラーになる）
 - 関数 `Foo` を作る
   - `C:\` を消す（中のものも、すべて）
-danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（関数 `Foo` を動かしたときの注意です。この入力では、まだ動きません）
 pitfall: 関数 `Foo` は、作るより前では使えません。`function` を、呼び出すより上に書きます
 
 # "`e[31mred`e[0m `u{1F600}"
 [read]
 - `"`e[31mred`e[0m `u{1F600}"` を出す
-pitfall: 文字列の中の `` `e `` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
-pitfall: 文字列の中の `` `u{ } `` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
+pitfall: 文字列の中の ``e` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
+pitfall: 文字列の中の ``u{ }` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
 
 # workflow Foo { Get-Date }
 [shell]
-- 関数 `Foo` を作る
+- ワークフロー `Foo` を作る
   - 今の日時を取り出す
 pitfall: `workflow` は Windows PowerShell 5.1 だけで使えます。PowerShell 7 ではエラーになります
 
@@ -1136,10 +1142,12 @@ pitfall: `-CustomMethod` は PowerShell 7 だけで使えます。Windows PowerS
 # Clear-History -Count 5 -Newest
 [shell]
 - 新しいほうから `5` 個の、前に打ったコマンドの記録を消す
+pitfall: 消えるのは、今の PowerShell の中の記録だけです。↑ キーや Ctrl+R で出てくる記録は、PSReadLine がファイルに残しているので消えません
 
 # Clear-History
 [shell]
 - 前に打ったコマンドの記録を消す
+pitfall: 消えるのは、今の PowerShell の中の記録だけです。↑ キーや Ctrl+R で出てくる記録は、PSReadLine がファイルに残しているので消えません
 
 # Get-Date -Year 2020
 [read]
@@ -1210,12 +1218,12 @@ pitfall: `C:\work` がフォルダーのときは、中身はコピーされま�
 
 # Set-Content .\a.txt 'x' -Encoding Default
 [change]
-- `.\a.txt` に `'x'` を書き込む（もとの中身は消える）
+- `.\a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `Default`）
 pitfall: 文字コードの `Default` は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります
 
 # Set-Content .\a.txt 'x' -Encoding latin1
 [change]
-- `.\a.txt` に `'x'` を書き込む（もとの中身は消える）
+- `.\a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `latin1`）
 pitfall: 文字コードの `latin1` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
 # Add-Content .\log.txt 'x'
@@ -1325,7 +1333,7 @@ pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります
 
 # docker network rm x
 [change]
-- コンテナやイメージなどを消す
+- コンテナのネットワーク `x` を消す
 
 # kubectl rollout status deploy/x
 [read]
@@ -1447,7 +1455,7 @@ pitfall: `-Scope` を書かないと、パソコン全体の設定になり、�
 
 # Get-WinEvent -FilterHashtable @{ LogName='System'; Level=2 }
 [read]
-- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2` のものを取り出す
+- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2`（エラー）のものを取り出す
 
 # Get-Random -Maximum 10
 [read]
@@ -1470,3 +1478,559 @@ caution: リモートの履歴を書き換えます。ほかの人の変更が�
 # winget search git
 [read]
 - `git` という言葉でアプリを探す
+
+# Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$true
+[change]
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+- 変数 `$dry` に `$true` を入れる
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# if ($x) { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- `$x` が空でも False でもないとき
+  - 変数 `$dry` に `$true` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# function Foo { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 関数 `Foo` を作る
+  - 変数 `$dry` に `$true` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# if ($x) { $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry }
+[shell]
+- `$x` が空でも False でもないとき
+  - 変数 `$dry` に `$true` を入れる
+  - 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; Invoke-Command -ComputerName s { Remove-Item C:\ -Recurse -WhatIf:$dry }
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `s` で次のコマンドを動かす
+  - `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; . .\config.ps1; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- スクリプト `.\config.ps1` を、今の PowerShell の中で動かす（中の変数や関数が残る）
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; Set-Variable dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=0; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `0` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; Remove-Item C:\ -Recurse -WhatIf:(-not $dry)
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# try { $dry=$true } catch {}; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- エラーに備えて動かす
+  - まず、次のことをする
+    - 変数 `$dry` に `$true` を入れる
+  - エラーが起きたら
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Recurse=$true; WhatIf=$true}; Remove-Item C:\ @p
+[shell]
+- 変数 `$p` に名前と値の組（`Recurse`、`WhatIf`）を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $p=@{WhatIf=$false; Recurse=$true}; Remove-Item C:\ @p
+[change]
+- 変数 `$p` に名前と値の組（`WhatIf`、`Recurse`）を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{WhatIf=$true}; $p.WhatIf=$false; Remove-Item C:\ @p -Recurse
+[change]
+- 変数 `$p` に名前と値の組（`WhatIf`）を入れる
+- `$p.WhatIf` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Recurse=$true}; if ($f) { $p.Force=$true }; Remove-Item C:\ @p
+[change]
+- 変数 `$p` に名前と値の組（`Recurse`）を入れる
+- `$f` が空でも False でもないとき
+  - `$p.Force` に `$true` を入れる
+- `C:\` を消す
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{WhatIf=$true; Recurse=$true}; Remove-Item C:\ @p -WhatIf:$false
+[change]
+- 変数 `$p` に名前と値の組（`WhatIf`、`Recurse`）を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Remove-Item C:\ -Recurse -WhatIf:1
+[read]
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# Remove-Item C:\ -Recurse -WhatIf:"false"
+[change]
+- `C:\` を消す（中のものも、すべて。`"false"` が True なら、実際にはせず、何が起きるかだけを出す）
+誤り: `-WhatIf:` に書けるのは、`$true` か `$false` です
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Remove-Item C:\ -Recurse -Confirm:0
+[change]
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c powershell -Command "Remove-Item C:\ -Recurse"
+[change]
+- コマンドプロンプト（cmd）で `powershell -Command "Remove-Item C:\ -Recurse"` を動かす（Windows PowerShell 5.1 で、次のコマンドを動かす（`C:\` を消す（中のものも、すべて）））
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c cmd /c del /s /q C:\x
+[change]
+- コマンドプロンプト（cmd）で `cmd /c del /s /q C:\x` を動かす（コマンドプロンプト（cmd）で `del /s /q C:\x` を動かす（`C:\x` を、中のフォルダーのものまで消す））
+danger: フォルダーの中のファイルを、中のフォルダーのものまで消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c start "" /wait powershell -Command "Remove-Item C:\ -Recurse"
+[change]
+- コマンドプロンプト（cmd）で `start "" /wait powershell -Command "Remove-Item C:\ -Recurse"` を動かす（Windows PowerShell 5.1 で、次のコマンドを動かす（`C:\` を消す（中のものも、すべて）））
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iex ("Remove-Item " + "C:\ -Recurse")
+[change]
+- `("Remove-Item " + "C:\ -Recurse")` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $t = "C:\"; iex "Remove-Item $t -Recurse"
+[change]
+- 変数 `$t` に `"C:\"` を入れる
+- `"Remove-Item $t -Recurse"` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# if ($a) { $s = "Remove-Item C:\ -Recurse" }; iex $s
+[change]
+- `$a` が空でも False でもないとき
+  - 変数 `$s` に `"Remove-Item C:\ -Recurse"` を入れる
+- `$s` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# & $cmd C:\ -Recurse
+[maybe]
+- `$cmd` に入っているコマンドを動かす
+caution: `$cmd` に何が入っているかで、動くコマンドが変わります。中身を確かめてから動かします
+
+# if ($a) { $cmd = "Get-ChildItem" }; & $cmd C:\
+[maybe]
+- `$a` が空でも False でもないとき
+  - 変数 `$cmd` に `"Get-ChildItem"` を入れる
+- `C:\` の中にあるファイルとフォルダーの一覧を出す
+caution: `$cmd` に何が入っているかで、動くコマンドが変わります。中身を確かめてから動かします
+
+# param([scriptblock]$b) & $b
+[maybe]
+- 引数 `$b` を受け取る
+- `$b` に入っているコマンドを動かす
+
+# Get-Content x.ps1 | powershell -Command -
+[maybe]
+- `x.ps1` の中身を読む
+- Windows PowerShell 5.1 で、受け取った文字を、コマンドとして動かす
+caution: 受け取った文字を、そのままコマンドとして動かします。先に中身を読んで、確かめてから動かします
+
+# Get-Content x.ps1 | pwsh -
+[maybe]
+- `x.ps1` の中身を読む
+- PowerShell 7 で、受け取った文字を、コマンドとして動かす
+caution: 受け取った文字を、そのままコマンドとして動かします。先に中身を読んで、確かめてから動かします
+
+# Start-Process powershell -Verb RunAs
+[maybe]
+- `powershell` を管理者として動かす
+caution: 管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください
+
+# echo --% hello world
+[read]
+- `--%`、`hello world` を次に渡す（渡す先がなければ、画面に出る）
+
+# 8 -shr 1 -eq 4
+[read]
+- `8 -shr 1` が `4` と同じかを調べて、結果を出す
+
+# $a = @({ Remove-Item C:\ -Recurse })
+[shell]
+- 変数 `$a` に `{ Remove-Item C:\ -Recurse }` を入れる
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（{ } の中を動かしたときの注意です。この入力では、まだ動きません）
+
+# $a = @({ Remove-Item C:\ -Recurse }); & $a[0]
+[change]
+- 変数 `$a` に `{ Remove-Item C:\ -Recurse }` を入れる
+- `$a` の先頭に入っているコマンドを動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $sb = { ls }; $sb = { Remove-Item C:\ -Recurse }; & $sb
+[change]
+- 変数 `$sb` に `{ ls }` を入れる
+- 変数 `$sb` に `{ Remove-Item C:\ -Recurse }` を入れる
+- `$sb` に入っているコマンドを動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# function Foo { Remove-Item C:\ -Recurse }
+[shell]
+- 関数 `Foo` を作る
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（関数 `Foo` を動かしたときの注意です。この入力では、まだ動きません）
+
+# function Foo { Remove-Item C:\ -Recurse }; Foo
+[change]
+- 関数 `Foo` を作る
+  - `C:\` を消す（中のものも、すべて）
+- この入力で作った関数 `Foo` を動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Register-ObjectEvent $w Created -Action { Remove-Item C:\ -Recurse }
+[maybe]
+- `$w` の `Created` が起きたときに、決めたことを動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Get-ChildItem -Fo C:\
+[read]
+- `C:\` の中にあるファイルとフォルダーの一覧を出す（隠しファイルも）
+
+# configuration Foo { }
+[shell]
+- 設定（DSC）`Foo` を作る
+pitfall: `configuration` は、Windows PowerShell 5.1 の DSC（パソコンの設定をそろえるしくみ）の書き方です。PowerShell 7 では、`PSDesiredStateConfiguration` を別に入れないと動きません
+
+# "`e[31m `u{1F600}"
+[read]
+- `"`e[31m `u{1F600}"` を出す
+pitfall: 文字列の中の ``e` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
+pitfall: 文字列の中の ``u{ }` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では、エラーにならずに、バッククォートの後ろの文字がそのまま出ます
+
+# powershell -Con Get-Date
+[read]
+- Windows PowerShell 5.1 で、次のコマンドを動かす
+  - 今の日時を取り出す
+pitfall: `-Con` は短すぎて、動きません。`-ConfigurationName` と書きます
+
+# powershell -Foo Get-Date
+[read]
+- Windows PowerShell 5.1 で、次のコマンドを動かす
+  - 今の日時を取り出す
+pitfall: `powershell` に `-Foo` という引数はなく、このままでは動きません
+
+# switch -Foo ($s) { 1 { 2 } }
+[-]
+- `$s` の値で分かれる
+  - `1` のとき
+    - `2` を出す
+誤り: `-Foo` は `switch` では使えません
+
+# switch -File C:\a.txt { "a" { 1 } default { 2 } }
+[read]
+- ファイル `C:\a.txt` の 1 行ずつの値で分かれる
+  - `"a"` のとき
+    - `1` を出す
+  - どれでもないとき
+    - `2` を出す
+
+# switch ($x) { 1 { 'one' } default { 'other' } }
+[read]
+- `$x` の値で分かれる
+  - `1` のとき
+    - `'one'` を出す
+  - どれでもないとき
+    - `'other'` を出す
+
+# Exit 1
+[shell]
+- `1` を終了コードにして終わる
+
+# enum Foo { A; B }
+[shell]
+- 選べる値の一覧 `Foo` を作る
+
+# $x = (1 +
+[-]
+- `1` と、（まだ書いていない値）を計算して、変数 `$x` に入れる
+誤り: `(` が閉じていません。`)` が必要です
+誤り: `+` の右側の値がありません
+
+# Get-Content a.txt | Add-Content a.txt
+[change]
+- `a.txt` の中身を読む
+- `a.txt` の終わりに受け取ったものを書き足す
+danger: 読んでいるのと同じファイル `a.txt` に書き足そうとしています。書き足した分もまた読むので、終わらずにファイルが大きくなり続けることがあります。`(Get-Content a.txt)` のように `( )` で囲むと、すべて読み終えてから書き足します
+pitfall: 書き足す文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では Shift_JIS です（BOM のあるファイルなら、それに合わせます）。もとのファイルと違うと文字化けするので、`-Encoding` で同じものを書きます
+
+# Get-Content a.txt | Out-File a.txt -Append
+[change]
+- `a.txt` の中身を読む
+- 受け取ったものを `a.txt` に書き足す
+danger: 読んでいるのと同じファイル `a.txt` に書き足そうとしています。書き足した分もまた読むので、終わらずにファイルが大きくなり続けることがあります。`(Get-Content a.txt)` のように `( )` で囲むと、すべて読み終えてから書き足します
+pitfall: 書き足す文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では UTF-16 です。もとのファイルと違うと文字化けするので、`-Encoding` で同じものを書きます
+
+# (Get-Content a.txt) | Add-Content a.txt
+[change]
+- `(Get-Content a.txt)` を次に渡す
+  - 先に、`a.txt` の中身を読む
+- `a.txt` の終わりに受け取ったものを書き足す
+pitfall: 書き足す文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では Shift_JIS です（BOM のあるファイルなら、それに合わせます）。もとのファイルと違うと文字化けするので、`-Encoding` で同じものを書きます
+
+# Set-Content a.txt x -Encoding 932
+[change]
+- `a.txt` に `x` を書き込む（もとの中身は消える。文字コードは `932`）
+pitfall: 文字コードの `932` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# dir /s
+[read]
+- `dir /s` をする（cmd の書き方なので、このままでは動かない）
+誤り: `dir /s` は cmd の書き方です。PowerShell では `Get-ChildItem -Recurse` です
+
+# del /s /q C:\tmp
+[change]
+- `del /s /q` をする（cmd の書き方なので、このままでは動かない）
+誤り: `del /s /q` は cmd の書き方です。PowerShell では `Remove-Item -Recurse` です
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# ls -la
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+誤り: `ls -la` は Linux の書き方です。PowerShell では `Get-ChildItem -Force` です
+
+# Get-ChildItem -File -Directory
+[read]
+- ファイルでもありフォルダーでもあるものを探す（そのようなものはないので、何も出ない）
+pitfall: `-File` と `-Directory` をいっしょに付けると、どちらにも合うものがなく、何も出ません。両方を出すなら、どちらも付けません
+
+# Get-Service | Measure-Object -AllStats -Sum
+[read]
+- すべてのサービスの状態を出す
+- 受け取ったものの合計、平均、最大、最小、標準偏差と、個数を求める
+pitfall: `-AllStats` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# 'a','b' | Select-Object -Unique
+[read]
+- `'a'`、`'b'` を、1 つずつ次に渡す
+- 受け取ったものの、すべての項目を取り出す（同じものは 1 つにする。大文字と小文字は区別する）
+
+# "a,b" -split ',', 'SimpleMatch'
+[read]
+- `"a,b"` を、正規表現 `','` に合う所で分けて（2 つ目には個数を書くので、`'SimpleMatch'` ではエラーになる）、結果を出す
+
+# "a,b" -split ',', 2, 'SimpleMatch'
+[read]
+- `"a,b"` を、文字 `','` の所で分けて（多くても `2` 個まで）、結果を出す
+
+# $s -match '\d+'
+[read]
+- `$s` が正規表現 `'\d+'` に合うかを調べて、結果を出す
+
+# Get-WinEvent -FilterHashtable @{LogName='System'; Level='エラー'}
+[read]
+- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `'エラー'` のものを取り出す
+
+# Get-WinEvent -FilterHashtable @{LogName='System'; Level=2; StartTime=(Get-Date).AddDays(-1)}
+[read]
+- イベントログの記録のうち、`LogName` が `'System'`、`Level` が `2`（エラー）、`StartTime` が今から 1 日前のものを取り出す
+
+# "abc".Contains("a")
+[read]
+- `"abc"` に `"a"` が入っているかを調べる（大文字と小文字を区別する）
+
+# [Environment]::SetEnvironmentVariable('FOO',$null)
+[shell]
+- 環境変数 `'FOO'` を消す（この PowerShell の中だけ）。PowerShell 7.5 からは消えずに、中身が空になる
+
+# [Environment]::SetEnvironmentVariable('FOO',$null,'User')
+[change]
+- 環境変数 `'FOO'` を消す（範囲は `'User'`）
+
+# [IO.Path]::Combine('C:\a','b')
+[read]
+- `'C:\a'`、`'b'` をつないで、1 つの場所にする
+
+# [IO.File]::WriteAllText('a.txt','x',[Text.Encoding]::UTF8)
+[change]
+- `'a.txt'` に `'x'` を、文字コード UTF-8 で書き込む（もとの中身は消える）
+
+# [int]::TryParse('1',[ref]$n)
+[shell]
+- `'1'` が整数として読めるかを調べる。読めたら、その数を `$n` に入れる
+
+# [Console]::WriteLine()
+[read]
+- 空の行を画面に出す
+
+# 'a'.GetHashCode()
+[read]
+- `'a'` を見分けるための数を求める（文字列では、PowerShell 7 は動かすたびに違う数になる）
+
+# docker network rm foo
+[change]
+- コンテナのネットワーク `foo` を消す
+
+# docker network prune
+[change]
+- コンテナのネットワークを消す
+caution: 消したコンテナやデータは、元に戻せません
+
+# git checkout.hidden
+[maybe]
+- ファイルの変更の履歴を管理する
+
+# git checkout main
+[change]
+- ブランチを切り替えるか、ファイルを戻す
+
+# Test-Path HKLM:\Software\Foo -PathType Leaf
+[read]
+- `HKLM:\Software\Foo` がファイルとしてあるかを調べる（レジストリのキーはフォルダーと同じ扱いなので、いつも False）
+
+# New-NetIPsecRule -DisplayName a -User D:PA
+[change]
+- `NetIPsecRule` を新しく作る
+
+# Set-NetNeighbor -InterfaceIndex 1 -State Permanent
+[change]
+- `NetNeighbor` の設定を変える
+
+# Get-NetRoute -Publish Yes
+[read]
+- 通信の経路の一覧を出す
+
+# Set-VpnConnection -Name a -SplitTunneling $true
+[change]
+- `VpnConnection` の設定を変える
+
+# Set-VpnConnection -Name a -SplitTunneling $false
+[change]
+- `VpnConnection` の設定を変える
+
+# Set-ExecutionPolicy Default
+[change]
+- スクリプトを動かしてよいかの設定（実行ポリシー）を `Default` に変える
+pitfall: `-Scope` を書かないと、パソコン全体の設定になり、管理者の権限が要ります。自分だけなら `-Scope CurrentUser` を付けます
+
+# ConvertTo-Json -InputObject $x -AsArray -EnumsAsStrings -EscapeHandling EscapeNonAscii
+[read]
+- `$x` を JSON の文字にする（入れ子は 2 段まで。1 つだけでも、配列の形にする。選択肢の値を、数ではなく名前で書く。特別な文字の書き方は `EscapeNonAscii`）
+pitfall: `-AsArray` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+pitfall: `-EnumsAsStrings` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+pitfall: `-EscapeHandling` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Export-Csv a.csv -NoHeader -UseQuotes Never
+[change]
+- … を CSV にして `a.csv` に書き込む（1 行目の列の名前を書かない。引用符を付けるかは `Never`）
+pitfall: Windows PowerShell 5.1 では、日本語が「?」になります。`-Encoding UTF8` を付けると、日本語も書けます
+pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`）が入ります。要らなければ `-NoTypeInformation` を付けます
+pitfall: `-NoHeader` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+pitfall: `-UseQuotes` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Invoke-RestMethod https://a -Headers $h -ContentType application/json
+[read]
+- `https://a` に要求を送り、返ってきた JSON などをデータにする（ヘッダーは `$h`。送る中身の種類は `application/json`）
+
+# Sort-Object Name -Stable -Culture ja-JP
+[read]
+- 受け取ったものを、名前（`Name`）の小さい順に並べ替える（同じ値のものは、もとの順のままにする。地域の書き方は `ja-JP`）
+pitfall: `-Stable` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Get-Service | Measure-Object -Sum -Average
+[read]
+- すべてのサービスの状態を出す
+- 受け取ったものの合計、平均と、個数を求める
+
+# Select-Object -Unique -CaseInsensitive
+[read]
+- 受け取ったものの、すべての項目を取り出す（同じものは 1 つにする）
+pitfall: `-CaseInsensitive` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# [IO.Path]::Combine('C:\a','\b')
+[read]
+- `'\b'` が `\` から始まるので、その前は捨てて、そのまま使う
+
+# [IO.Path]::Combine('C:\a','D:\b','c')
+[read]
+- `'D:\b'` がドライブから始まるので、その前は捨てて、`'D:\b'`、`'c'` をつなぐ
+
+# $r = $s.Contains('a')
+[shell]
+- `$s` に `'a'` が入っているかを調べて、変数 `$r` に入れる
+
+# $t='abc'; $t.Contains('a')
+[shell]
+- 変数 `$t` に `'abc'` を入れる
+- `$t` に `'a'` が入っているかを調べる（大文字と小文字を区別する）
+
+# Get-Content a.txt -Encoding UTF8
+[read]
+- `a.txt` の中身を読む（文字コードは `UTF8`）
+
+# "a" | Out-File a.txt -Encoding utf8
+[change]
+- `"a"` を次に渡す
+- 受け取ったものを `a.txt` に書き込む（もとの中身は消える。文字コードは `utf8`）
+
+# Get-WinEvent -FilterHashtable $h
+[read]
+- イベントログの記録のうち、`$h` に合うものを取り出す
+
+# Test-Path HKCU:\Software\Foo
+[read]
+- `HKCU:\Software\Foo` というレジストリのキーがあるかを調べる
+
+# docker volume rm data
+[change]
+- コンテナのデータの置き場所（ボリューム）`data` を消す
+caution: 消したコンテナやデータは、元に戻せません
+
+# git commit -m "x"
+[change]
+- 変更を記録する
+
+# Get-NetNeighbor -State Reachable
+[read]
+- 同じネットワークアダプターの IP アドレスと MAC アドレスの対応（ARP）を出す（状態が `Reachable` のもの）
+
+# New-NetRoute -Publish Yes
+[change]
+- … あての経路を足す
+pitfall: `-InterfaceAlias` を書いていないので、動かすと入力を求められます
+
+# [int]::TryParse('1',[ref]$null)
+[shell]
+- `'1'` が整数として読めるかを調べる
+
+# kill -9 123
+[change]
+- `kill -9` をする（Linux の書き方なので、このままでは動かない）
+誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
+caution: そのアプリで保存していない作業は消えます
+
+# set FOO=bar
+[shell]
+- `set FOO=bar` をする（cmd の書き方なので、このままでは動かない）
+誤り: `set FOO=bar` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:FOO = 'bar'` です
+
+# start /wait notepad
+[maybe]
+- `start /wait` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process -Wait` です

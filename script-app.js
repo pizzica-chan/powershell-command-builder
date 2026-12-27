@@ -3,7 +3,7 @@
   'use strict';
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
-  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, setSubs, subMarks } = window.Dom;
+  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, shiftMarks, setSubs, subMarks } = window.Dom;
   const { explain, fixPrompt } = window.CmdletExplain;
   const STORE = 'powershell-command-builder-script';
 
@@ -30,12 +30,7 @@
   // 解析し直す前に、打った文字だけを先に出す。色は、変わった所の前と後ろのものをそのまま使う
   function paintSoon() {
     const src = input.value;
-    const most = Math.min(src.length, painted.length);
-    let a = 0;
-    while (a < most && src[a] === painted[a]) a++;
-    let b = 0;
-    while (b < most - a && src[src.length - 1 - b] === painted[painted.length - 1 - b]) b++;
-    marks = [...marks.slice(0, a), ...new Array(src.length - a - b).fill(marks[a - 1] || ''), ...marks.slice(painted.length - b)];
+    marks = shiftMarks(marks, painted, src);
     painted = src;
     chosen = null;
     lines(src);
@@ -48,8 +43,23 @@
       const hl = chosen && chosen.start < at && from < chosen.end;
       return `<div class="ln${hl ? ' hl' : ''}">${l ? paintText(l, (i) => marks[from + i]) : esc(' ')}</div>`;
     }).join('');
+    // 高さを測るあいだに欄が短くなると、表示が先頭へ動くので、見ていた所に戻す
+    const pane = $('script-editors');
+    const [top, y] = [pane.scrollTop, window.scrollY];
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight + 2}px`;
+    if (pane.scrollTop !== top) pane.scrollTop = top;
+    if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
+  }
+  // 打っている行が、欄の外に出ないようにする。欄の高さが伸びる前に、ブラウザが合わせた位置では足りないことがある
+  function follow() {
+    if (document.activeElement !== input || input.selectionStart !== input.selectionEnd) return;
+    const pane = $('script-editors');
+    const line = view.children[lineOf(input.selectionStart) - 1];
+    if (!line || line.offsetHeight > pane.clientHeight) return;
+    const GAP = 8; // 入力欄の内側の余白
+    if (line.offsetTop + line.offsetHeight + GAP > pane.scrollTop + pane.clientHeight) pane.scrollTop = line.offsetTop + line.offsetHeight + GAP - pane.clientHeight;
+    else if (line.offsetTop < pane.scrollTop) pane.scrollTop = line.offsetTop;
   }
   const lineOf = (i) => input.value.slice(0, i).split('\n').length;
   // スクリプトの中の場所を見せる
@@ -71,14 +81,15 @@
     const e = now.effect;
     const params = a.ast.params || [];
     const changes = a.commands.filter((c) => a.effect.own(c).level === 'change').map((c) => ({ start: c.start, end: c.end, text: a.effect.own(c).what[0] || '' }));
-    const line = (w) => ({ start: w.start, end: w.end, text: w.text });
+    // 同じ注意が何か所にもあるときは、すべての場所を出す
+    const places = (level) => now.warnings.filter((w) => w.level === level).flatMap((w) => [w, ...w.also].map((x) => ({ start: x.start, end: x.end, text: w.text }))).sort((x, y) => x.start - y.start);
     $('script-summary').replaceChildren(
       h('h2', { text: 'まとめ' }),
       e ? h('div', { class: 'effect' }, effectBadge(e.level), h('span', { text: EFFECTS[e.level][1] })) : '',
       h('dl', {}, ...(params.length ? [h('dt', { text: '受け取る引数' }), h('dd', { html: params.map((p) => `<code>${esc(a.textOf(p.name))}</code>`).join('、') })] : []),
         ...(a.funcs.size ? [h('dt', { text: '作っている関数' }), h('dd', { html: [...a.funcs.values()].map((f) => `<code>${esc(f.name)}</code>`).join('、') })] : []),
         h('dt', { text: '使っているコマンド' }), h('dd', { text: `${new Set(a.commands.map((c) => c.name).filter(Boolean)).size} 種類` })),
-      ...[facts('危険な操作', 'danger', now.warnings.filter((w) => w.level === 'danger').map(line)), facts('注意', 'caution', now.warnings.filter((w) => w.level === 'caution').map(line)), facts('変更する所', 'change', changes), facts('書き方で気を付けること', '', now.warnings.filter((w) => w.level === 'pitfall').map(line))].filter(Boolean));
+      ...[facts('危険な操作', 'danger', places('danger')), facts('注意', 'caution', places('caution')), facts('変更する所', 'change', changes), facts('書き方で気を付けること', '', places('pitfall'))].filter(Boolean));
   }
 
   function render() {
@@ -144,6 +155,7 @@
         paintSoon();
         timer = window.setTimeout(render, 300);
       } else render();
+      follow();
     });
     for (const id of ['script-examples', 'script-examples-empty']) $(id).append(...window.ScriptExamples.map((x) => h('button', { type: 'button', class: 'chip', style: 'font-family: inherit', text: x.name, onclick: () => set(x.text, '例を入れました') })));
     $('script-open').addEventListener('click', () => $('script-file').click());

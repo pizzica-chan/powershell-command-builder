@@ -130,3 +130,108 @@ Get-SecureRandom -Maximum 10
 git push --force-with-lease
 git checkout .hidden
 winget search git
+Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$true
+if ($x) { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+function Foo { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+if ($x) { $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry }
+$dry=$true; Invoke-Command -ComputerName s { Remove-Item C:\ -Recurse -WhatIf:$dry }
+$dry=$true; . .\config.ps1; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; Set-Variable dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=0; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; Remove-Item C:\ -Recurse -WhatIf:(-not $dry)
+try { $dry=$true } catch {}; Remove-Item C:\ -Recurse -WhatIf:$dry
+$p=@{Recurse=$true; WhatIf=$true}; Remove-Item C:\ @p
+$p=@{WhatIf=$false; Recurse=$true}; Remove-Item C:\ @p
+$p=@{WhatIf=$true}; $p.WhatIf=$false; Remove-Item C:\ @p -Recurse
+$p=@{Recurse=$true}; if ($f) { $p.Force=$true }; Remove-Item C:\ @p
+$p=@{WhatIf=$true; Recurse=$true}; Remove-Item C:\ @p -WhatIf:$false
+Remove-Item C:\ -Recurse -WhatIf:1
+Remove-Item C:\ -Recurse -WhatIf:"false"
+Remove-Item C:\ -Recurse -Confirm:0
+cmd /c powershell -Command "Remove-Item C:\ -Recurse"
+cmd /c cmd /c del /s /q C:\x
+cmd /c start "" /wait powershell -Command "Remove-Item C:\ -Recurse"
+iex ("Remove-Item " + "C:\ -Recurse")
+$t = "C:\"; iex "Remove-Item $t -Recurse"
+if ($a) { $s = "Remove-Item C:\ -Recurse" }; iex $s
+& $cmd C:\ -Recurse
+if ($a) { $cmd = "Get-ChildItem" }; & $cmd C:\
+param([scriptblock]$b) & $b
+Get-Content x.ps1 | powershell -Command -
+Get-Content x.ps1 | pwsh -
+Start-Process powershell -Verb RunAs
+echo --% hello world
+8 -shr 1 -eq 4
+$a = @({ Remove-Item C:\ -Recurse })
+$a = @({ Remove-Item C:\ -Recurse }); & $a[0]
+$sb = { ls }; $sb = { Remove-Item C:\ -Recurse }; & $sb
+function Foo { Remove-Item C:\ -Recurse }
+function Foo { Remove-Item C:\ -Recurse }; Foo
+Register-ObjectEvent $w Created -Action { Remove-Item C:\ -Recurse }
+Get-ChildItem -Fo C:\
+configuration Foo { }
+"`e[31m `u{1F600}"
+powershell -Con Get-Date
+powershell -Foo Get-Date
+switch -Foo ($s) { 1 { 2 } }
+switch -File C:\a.txt { "a" { 1 } default { 2 } }
+switch ($x) { 1 { 'one' } default { 'other' } }
+Exit 1
+enum Foo { A; B }
+$x = (1 +
+Get-Content a.txt | Add-Content a.txt
+Get-Content a.txt | Out-File a.txt -Append
+(Get-Content a.txt) | Add-Content a.txt
+Set-Content a.txt x -Encoding 932
+dir /s
+del /s /q C:\tmp
+ls -la
+Get-ChildItem -File -Directory
+Get-Service | Measure-Object -AllStats -Sum
+'a','b' | Select-Object -Unique
+"a,b" -split ',', 'SimpleMatch'
+"a,b" -split ',', 2, 'SimpleMatch'
+$s -match '\d+'
+Get-WinEvent -FilterHashtable @{LogName='System'; Level='エラー'}
+Get-WinEvent -FilterHashtable @{LogName='System'; Level=2; StartTime=(Get-Date).AddDays(-1)}
+"abc".Contains("a")
+[Environment]::SetEnvironmentVariable('FOO',$null)
+[Environment]::SetEnvironmentVariable('FOO',$null,'User')
+[IO.Path]::Combine('C:\a','b')
+[IO.File]::WriteAllText('a.txt','x',[Text.Encoding]::UTF8)
+[int]::TryParse('1',[ref]$n)
+[Console]::WriteLine()
+'a'.GetHashCode()
+docker network rm foo
+docker network prune
+git checkout.hidden
+git checkout main
+Test-Path HKLM:\Software\Foo -PathType Leaf
+New-NetIPsecRule -DisplayName a -User D:PA
+Set-NetNeighbor -InterfaceIndex 1 -State Permanent
+Get-NetRoute -Publish Yes
+Set-VpnConnection -Name a -SplitTunneling $true
+Set-VpnConnection -Name a -SplitTunneling $false
+Set-ExecutionPolicy Default
+ConvertTo-Json -InputObject $x -AsArray -EnumsAsStrings -EscapeHandling EscapeNonAscii
+Export-Csv a.csv -NoHeader -UseQuotes Never
+Invoke-RestMethod https://a -Headers $h -ContentType application/json
+Sort-Object Name -Stable -Culture ja-JP
+Get-Service | Measure-Object -Sum -Average
+Select-Object -Unique -CaseInsensitive
+[IO.Path]::Combine('C:\a','\b')
+[IO.Path]::Combine('C:\a','D:\b','c')
+$r = $s.Contains('a')
+$t='abc'; $t.Contains('a')
+Get-Content a.txt -Encoding UTF8
+"a" | Out-File a.txt -Encoding utf8
+Get-WinEvent -FilterHashtable $h
+Test-Path HKCU:\Software\Foo
+docker volume rm data
+git commit -m "x"
+Get-NetNeighbor -State Reachable
+New-NetRoute -Publish Yes
+[int]::TryParse('1',[ref]$null)
+kill -9 123
+set FOO=bar
+start /wait notepad

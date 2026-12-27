@@ -73,7 +73,14 @@
   }
   const infoOf = (name) => INFO.get(name.toLowerCase()) || null;
   // 引数の説明。なければ空
-  const paramText = (cmd, name) => OWN.get(`${cmd}.${name}`.toLowerCase()) || PARAMS.get(name.toLowerCase()) || '';
+  // 調べるコマンドでは絞り込みになる名前も、作るコマンドでは付ける名前、ほかのコマンドでは対象を選ぶ名前になる
+  function paramText(cmd, name) {
+    const own = OWN.get(`${cmd}.${name}`.toLowerCase());
+    if (own) return own;
+    const t = PARAMS.get(name.toLowerCase()) || '';
+    if (t !== '名前を {v} に絞る' || /^(?:Get|Find|Search|Test|Resolve|Show|Measure)-/i.test(cmd)) return t;
+    return /^(?:New|Register)-/i.test(cmd) ? '名前を {v} にする' : '名前が {v} のものを対象にする';
+  }
 
   root.CmdletDict = { CATEGORIES, INFO, PARAMS, OWN, add, params, infoOf, paramText, NATIVE: new Map() };
 }(typeof window === 'undefined' ? globalThis : window));

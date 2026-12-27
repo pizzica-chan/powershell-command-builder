@@ -30,6 +30,11 @@
 
     // コマンド 1 つ。{ level, what: 変わることの文 }
     function own(c) {
+      const r = known(c);
+      // 変数の中身がまだ決まっていないかもしれないときは、変更なしとは言い切れない
+      return c.vague && /^(?:read|shell)$/.test(r.level) && c.kind !== 'block' ? { level: 'maybe', what: [say(c)] } : r;
+    }
+    function known(c) {
       const out = (level, text) => ({ level, what: text && level !== 'read' ? [text] : [] });
       switch (c.kind) {
         case 'cmdlet': {
@@ -58,7 +63,7 @@
           const run = root.CmdletShellCall.ofText(c, a);
           if (run) {
             const e = run.inner.effect;
-            return !e ? out('maybe', say(c)) : { level: e.level === 'read' || e.level === 'shell' ? e.level : e.level, what: e.level === 'read' ? [] : e.what.length ? [e.what.join('、')] : [say(c)] };
+            return !e ? out('maybe', say(c)) : { level: e.level, what: e.level === 'read' ? [] : e.what.length ? [e.what.join('、')] : [say(c)] };
           }
           if (low === 'new-object' && get('ComObject')) return out('maybe', say(c));
           if (low === 'remove-psdrive' || low === 'new-psdrive') return isOn(get('Persist')) ? out('change', say(c)) : out('shell', say(c));
@@ -90,11 +95,14 @@
       }
     }
 
+    const entered = new Set(); // 中身が動くと分かった、関数と、変数に入れた { }
     // コマンドではない所（書き込み、.NET の呼び出し、変数）の変更
     function parts(x, out, inFunc) {
+      // 変数に入れた { } は、入れただけでは中身が動かない。& $sb のように、変数を使ったときに数える
+      if (x.type === 'scriptblock' && a.stored.has(x) && !inFunc.has(x)) return;
       if (x.type === 'function' || x.type === 'class') {
         // 関数は、作るだけでは中身が動かない
-        out.push({ level: 'shell', text: x.kind === 'class' ? '' : `関数 \u0001${x.name}\u0002 を作る` });
+        out.push({ level: 'shell', text: x.kind === 'class' ? '' : `${{ filter: 'フィルター', configuration: '設定（DSC）', workflow: 'ワークフロー' }[x.kind] || '関数'} \u0001${x.name}\u0002 を作る`.replace('） ', '）') });
         return;
       }
       if (x.type === 'command') {
@@ -103,22 +111,31 @@
           const r = own(c);
           out.push({ level: r.level, text: r.what[0] || '', c });
           // 作る前に呼び出した関数は、動かない
-          if (c.func && !c.early && !inFunc.has(c.func)) parts(c.func.body, out, new Set([...inFunc, c.func]));
+          if (c.func && !c.early && !inFunc.has(c.func)) { entered.add(c.func); parts(c.func.body, out, new Set([...inFunc, c.func])); }
         }
       }
       if (x.type === 'redir' && x.op.startsWith('>') && x.op !== '>&') {
         const t = bare(x.target);
         if (!(t && t.type === 'var' && /^null$/i.test(t.name))) out.push({ level: 'change', text: !x.target ? 'ファイルに書き込む' : x.op === '>>' ? `${P.noun(x.target)} の終わりに書き足す` : `${P.noun(x.target)} に書き込む（もとの中身は消える）` });
       }
-      // $sb = { … } は、入れただけでは中身が動かない。& $sb のように使ったときに数える
-      if (x.type === 'var' && !x.scope && a.blocks.has(x.name.toLowerCase())) {
-        const b = a.blocks.get(x.name.toLowerCase());
-        if (!inFunc.has(b)) for (const k of kidsOf(b)) parts(k, out, new Set([...inFunc, b]));
+      if (x.type === 'var' && x.scope.toLowerCase() !== 'env' && !a.left.has(x) && a.stores.has(x.name.toLowerCase())) {
+        for (const b of a.stores.get(x.name.toLowerCase())) if (!inFunc.has(b)) { entered.add(b); for (const k of kidsOf(b)) parts(k, out, new Set([...inFunc, b])); }
         return;
       }
+      // 出来事が起きたときに動く { }
+      if (x.type === 'command') {
+        const c = a.byNode.get(x);
+        const act = c && /^Register-\w+Event$/.test(c.name) && c.bind.get('Action');
+        if (act && act.value && act.value.type === 'scriptblock') {
+          const inner = [];
+          for (const k of kidsOf(act.value)) parts(k, inner, inFunc);
+          out.push(...inner.map((p) => (p.level === 'change' ? { ...p, level: 'maybe', text: p.text && `出来事が起きるたびに、${p.text}` } : p)));
+          for (const k of kidsOf(x)) if (k !== act.value && !(k.type === 'param' && k.value === act.value)) parts(k, out, inFunc);
+          return;
+        }
+      }
+      if (x.type === 'enum' || x.type === 'exit') out.push({ level: 'shell', text: '', quiet: true });
       if (x.type === 'assign') {
-        const y = x.right && x.right.type === 'pipeline' && bare(only(x.right));
-        if (y && y.type === 'scriptblock') { out.push({ level: 'shell', text: '', quiet: true }); return; }
         let left = x.left;
         while (left && left.type === 'cast') left = left.child;
         const v = left && left.type === 'var';
@@ -159,7 +176,7 @@
       parts(x, out, new Set());
       return total(out);
     }
-    return { summary, of, own };
+    return { summary, of, own, entered };
   }
 
   root.CmdletEffect = { make, worst, ORDER };

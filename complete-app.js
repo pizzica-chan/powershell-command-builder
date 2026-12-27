@@ -4,7 +4,7 @@
 
   const { h, rich, isTouch } = window.Dom;
   const { complete } = window.CommandComplete;
-  // 一度に並べる数。これより多いときは、続けて打って絞ってもらう
+  // 一度に並べる数。残りは、一覧の終わりまで動いたときに足す
   const MAX = 200;
 
   /** @param {{ input: HTMLTextAreaElement, button: HTMLElement }} options */
@@ -36,10 +36,10 @@
     /** @param {any} r @param {number} at */
     function show(r, at) {
       open = { r, at, pick: -1 };
-      const items = r.items.slice(0, MAX);
-      count.textContent = items.length ? `候補 ${r.items.length} 件${r.items.length > MAX ? `（はじめの ${MAX} 件。続けて打つと絞れます）` : ''}` : r.note;
-      list.replaceChildren(...items.map((x, k) => h('li', { id: `complete-${k}`, role: 'option', 'aria-selected': 'false', onclick: () => choose(k) },
-        h('code', { text: x.show }), h('span', { html: rich(x.desc) }))));
+      const { items } = r;
+      count.textContent = items.length ? `候補 ${items.length} 件${items.length > MAX ? '（続けて打つと絞れます）' : ''}` : r.note;
+      list.replaceChildren();
+      more();
       list.hidden = !items.length;
       list.scrollTop = 0;
       foot.textContent = `${items.length && r.note ? `${r.note}。` : ''}${isTouch() ? (items.length ? '押すと入ります' : '') : items.length ? 'Tab か ↑↓ で選んで、Enter で入れます。Esc で閉じます' : 'Esc を押してから Tab を押すと、次の欄へ移れます'}`;
@@ -48,11 +48,20 @@
       input.removeAttribute('aria-activedescendant');
     }
 
+    // 続きの候補を、一覧の終わりに足す
+    function more() {
+      const from = list.children.length;
+      list.append(...open.r.items.slice(from, from + MAX).map((x, k) => h('li', { id: `complete-${from + k}`, role: 'option', 'aria-selected': 'false', 'aria-setsize': open.r.items.length, 'aria-posinset': from + k + 1, onclick: () => choose(from + k) },
+        h('code', { text: x.show }), h('span', { html: rich(x.desc) }))));
+    }
+    list.addEventListener('scroll', () => { if (open && list.scrollTop + list.clientHeight > list.scrollHeight - 200) more(); });
+
     /** @param {number} step */
     function move(step) {
       const rows = list.children;
       if (!rows.length) return;
       if (open.pick >= 0) rows[open.pick].setAttribute('aria-selected', 'false');
+      if (step > 0 && open.pick === rows.length - 1) more();
       open.pick = open.pick < 0 ? (step > 0 ? 0 : rows.length - 1) : (open.pick + step + rows.length) % rows.length;
       const row = rows[open.pick];
       row.setAttribute('aria-selected', 'true');

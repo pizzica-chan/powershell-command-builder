@@ -480,6 +480,7 @@ code {
 .option-name { font-family: var(--mono); font-size: 0.85rem; color: var(--accent); margin-right: 8px; }
 .option-desc { font-size: 0.92rem; }
 .option .field-row { margin: 4px 0 4px 24px; }
+.option .waiting { margin: 0 0 4px 24px; }
 .option .field-row .value-name { font-size: 0.85rem; color: var(--muted); flex-shrink: 0; }
 
 details.more { margin-top: 8px; }
@@ -751,7 +752,7 @@ body.wide .site-header { max-width: 1500px; }
   .head-tools > .head-button, .now-tools button { padding: 5px 12px; }
   .option { padding: 8px 6px; }
   .option-head input { width: 18px; height: 18px; transform: translateY(3px); }
-  .option .field-row { margin-left: 28px; }
+  .option .field-row, .option .waiting { margin-left: 28px; }
   .pick { padding: 9px 8px; }
   details.more > summary { padding: 8px 0; }
   .icon-button { padding: 4px 12px; }

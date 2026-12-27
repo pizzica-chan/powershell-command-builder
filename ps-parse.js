@@ -41,7 +41,7 @@
   level(5, 'is isnot as join shl shr');
   level(12, 'f');
   const UNARY = new Set(['not', 'bnot', 'join', 'split', 'isplit', 'csplit']);
-  const SEVEN = { '&&': '`&&` と `||` でのつなぎ', '?:': '`条件 ? 値 : 値` の書き方', '??': '`??` と `??=`', '?.': '`?.` と `?[]`', back: '最後の `&`（裏で動かす）', esc: '文字列の中の `` `e ``', uni: '文字列の中の `` `u{ } ``', clean: '`clean` のブロック' };
+  const SEVEN = { '&&': '`&&` と `||` でのつなぎ', '?:': '`条件 ? 値 : 値` の書き方', '??': '`??` と `??=`', '?.': '`?.` と `?[]`', back: '最後の `&`（裏で動かす）', esc: '文字列の中の `\u0060e`', uni: '文字列の中の `\u0060u{ }`', clean: '`clean` のブロック' };
 
   const MAX_DEPTH = 200;
   const dash = (c) => c !== '' && DASH.test(c);
@@ -1313,6 +1313,7 @@
           const f = functionRule(w);
           inWorkflow = outer;
           if (w === 'workflow') traps.push({ start, end: start + w.length, text: `${code('workflow')} は Windows PowerShell 5.1 だけで使えます。PowerShell 7 ではエラーになります` });
+          if (w === 'configuration') traps.push({ start, end: start + w.length, text: `${code('configuration')} は、Windows PowerShell 5.1 の DSC（パソコンの設定をそろえるしくみ）の書き方です。PowerShell 7 では、${code('PSDesiredStateConfiguration')} を別に入れないと動きません` });
           return f;
         }
         case 'function': case 'filter': return functionRule(w);
@@ -1578,7 +1579,7 @@
     ast.start = 0;
     ast.end = n;
     errors.sort((a, b) => a.start - b.start);
-    return { ast, errors, traps, comments, keywords, operators, seven: [...seven].map(([key, x]) => ({ ...x, plain: key === 'esc' || key === 'uni', text: x.text.replace(/`([^`]+)`/g, (_, t) => code(t)) })) };
+    return { ast, errors, traps, comments, keywords, operators, seven: [...seven].map(([key, x]) => ({ ...x, plain: key === 'esc' || key === 'uni', text: x.text.replace(/`(`?[^`]+)`/g, (_, t) => code(t)) })) };
   }
 
   // ---------- 木をたどる ----------

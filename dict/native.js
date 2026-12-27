@@ -286,7 +286,10 @@
     > ^(?:container\\s+)?stop\\b | c | コンテナを止める
     > ^(?:container\\s+)?(?:start|restart)\\b | c | コンテナを動かす
     > ^(?:ps|images|logs|inspect|stats|top|version|info|port|history|search|container\\s+ls|image\\s+ls|volume\\s+ls|network\\s+ls|compose\\s+(?:ps|logs|config))\\b | r | コンテナやイメージの情報を出す
-    > ^(?:rm|rmi|network\\s+(?:rm|prune)|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
+    > ^network\\s+rm\\s+(\\S+)$ | c | コンテナのネットワーク {1} を消す
+    > ^network\\s+(?:rm|prune)\\b | c | コンテナのネットワークを消す
+    > ^volume\\s+rm\\s+(\\S+)$ | c | コンテナのデータの置き場所（ボリューム）{1} を消す
+    > ^(?:rm|rmi|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
     > ^(?:run|start|stop|restart|kill|pull|push|build|exec|compose|cp|tag|create|load|save)\\b | c | コンテナを動かすなどの操作をする
     kubectl | m | Kubernetes を操作する
     > ^(?:apply|create|replace|patch|edit|scale|set|label|annotate|rollout\\s+(?:restart|undo))\\b | c | Kubernetes の中身を変える
@@ -451,7 +454,8 @@
     if (l.startsWith('> ')) {
       const m = /^> (.+) \| ([rcms]) \| (.+)$/.exec(l);
       if (!m) throw new Error(`書き方が違います: ${l}`);
-      last.forms.push({ re: new RegExp(m[1], 'i'), effect: m[2], text: m[3] });
+      // checkout.hidden や checkout-index は、checkout ではない
+      last.forms.push({ re: new RegExp(m[1].startsWith('^') ? m[1].replace(/(?<=[a-z)])\\b/g, '(?![\\w.-])') : m[1], 'i'), effect: m[2], text: m[3] });
       continue;
     }
     const [name, effect, sum] = l.split(' | ');

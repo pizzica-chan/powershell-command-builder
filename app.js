@@ -13,7 +13,7 @@
   const Net = window.NetText;
   const B = window.CommandBuilder;
   const EXAMPLES = window.CommandExamples;
-  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
+  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, shiftMarks, stepList, rowList, alertEls } = window.Dom;
   const { CATEGORIES } = Dict;
 
   const inputEl = $('command');
@@ -83,15 +83,40 @@
     const bad = badMarks(now.errors, n);
     const sub = subMarks(now.subs, n);
     const name = current && current.nameNode && now.commands.length > 1 ? current.nameNode : null;
-    viewEl.innerHTML = paintText(src, (i) => [
-      kind[i] && `tok-${kind[i]}`,
+    marks = kind.map((k, i) => [
+      k && `tok-${k}`,
       sub[i],
       hover && i >= hover[0] && i < hover[1] && 'hl',
       name && i >= name.start && i < name.end && 'sel',
       bad[i] && 'err',
     ].filter(Boolean).join(' '));
+    painted = src;
+    viewEl.innerHTML = paintText(src, (i) => marks[i]);
+  }
+  // 1 文字ごとの色の名前。painted は、それを作ったときのコマンド
+  let marks = [];
+  let painted = '';
+  // 長いコマンドでは、打つたびに全部を解析し直すと重いので、文字だけを先に出し、手が止まってから解析する
+  const LONG = 4000;
+  let later = 0;
+  function paintSoon() {
+    marks = shiftMarks(marks, painted, inputEl.value);
+    painted = inputEl.value;
+    viewEl.innerHTML = paintText(painted, (i) => marks[i]);
+    autosize();
+    clearTimeout(later);
+    later = window.setTimeout(typed, 300);
+  }
+  // まだ解析していなければ、すぐにする。古い解析の結果で、コマンドを書き換えないようにする
+  function flush() { if (later) typed(); }
+  function typed() {
+    update();
+    selectAt(inputEl.selectionStart);
+    renderView();
+    renderBuild();
   }
   function setHover(range) {
+    if (later) return;
     hover = range;
     renderView();
   }
@@ -222,6 +247,8 @@
   function update(typing = false) {
     // 前の知らせの「元に戻す」が残っていると、何を戻すのかが分からなくなる。同じ欄で打ち続けている間は残す
     if (!typing) for (const b of document.querySelectorAll('.toast button')) b.parentElement.remove();
+    clearTimeout(later);
+    later = 0;
     const k = current ? now.commands.indexOf(current) : -1;
     now = read(inputEl.value);
     setSubs('command', [now]);
@@ -247,17 +274,24 @@
   // typing は組み立てる欄の入力欄で文字を打っているとき。打っている入力欄を作り直すと、変換中の文字が消えるので、欄は描き直さない
   /** @param {any} result @param {{ typing?: boolean, select?: number }} [options] */
   function commit(result, { typing = false, select } = {}) {
-    const before = past.i;
     write(result.text, result.at === undefined ? result.text.length : result.at);
-    remember(result.text, inputEl.selectionStart, typing ? 'form' : '');
-    update(typing);
+    // 知らせを出す書き換えは、続けて打った分とまとめない。知らせの「元に戻す」で、それだけを戻せるようにする
+    const back = backTo();
+    remember(result.text, inputEl.selectionStart, typing && !result.note ? 'form' : '');
+    const field = typing && document.activeElement ? /** @type {HTMLElement} */ (document.activeElement).dataset.key : '';
+    update(typing && field === noted);
     if (select !== undefined) selectAt(select);
     renderView();
-    if (typing) dirty = true;
+    if (typing) { dirty = true; syncChecks(); }
     else renderBuild();
     // 描き直すと前の知らせが消えるので、最後に出す
-    const to = past.i === before ? before - 1 : before;
-    if (result.note) toast(result.note, () => travel(to - past.i));
+    if (result.note) { toast(result.note, back); noted = field; }
+  }
+  let noted = ''; // 知らせを出したときに打っていた欄。別の欄で打ち始めたら、知らせは消す
+  // 今の状態に戻す関数
+  function backTo() {
+    const goal = past.list[past.i];
+    return () => { const k = past.list.indexOf(goal); if (k >= 0) travel(k - past.i); };
   }
 
   // ---------- 組み立てる ----------
@@ -283,6 +317,7 @@
   const moreProps = new Set(); // すべて出してある、項目の一覧
   let filter = { text: '', prop: '', op: '-eq', value: '' }; // 「条件を作る」に入れてあるもの
   let last = '';
+  let turn = 0; // コマンドを丸ごと入れ替えた回数。同じ名前のコマンドでも、前の欄の状態を持ち越さない
 
   // 描き直す前に選んでいた入力欄を、描き直したあとも選んだままにする
   function renderBuild() {
@@ -291,11 +326,25 @@
     const a = document.activeElement;
     const key = a && buildEl.contains(a) ? a.dataset.key : null;
     const range = key && a.matches('input[type="text"], input[type="search"], textarea') ? [a.selectionStart, a.selectionEnd] : null;
-    const id = current ? `${now.commands.indexOf(current)} ${current.name}` : '';
+    const id = current ? `${turn} ${now.commands.indexOf(current)} ${current.name}` : '';
     if (id !== last) { for (const x of [waiting, custom, moreOpen, moreQuery, moreProps]) x.clear(); filter = { text: '', prop: '', op: '-eq', value: '' }; last = id; }
     const list = editableCommands();
     buildEl.replaceChildren(...(picker || !list.length ? [pickerPanel(list)] : [chainPanel(list), commandPanel(current), linkPanel(current)]).filter(Boolean));
     if (key) focusKey(key, range);
+  }
+  // 打っているあいだに外れた引数の、チェックを外して、値の欄を片付ける。打っている欄は、そのままにする
+  function syncChecks() {
+    for (const el of /** @type {NodeListOf<HTMLInputElement>} */ (buildEl.querySelectorAll('.option input[type="checkbox"]'))) {
+      const key = el.dataset.key;
+      const box = el.closest('.option');
+      const on = Boolean(current && current.bind && bindNow({ name: key.slice('param '.length) }));
+      box.classList.toggle('on', on);
+      const note = /** @type {HTMLElement} */ (box.querySelector('.waiting'));
+      if (note) note.hidden = on;
+      if (box.contains(document.activeElement) || on || waiting.has(key)) continue;
+      el.checked = false;
+      for (const x of box.querySelectorAll('.field-row, .prop-chips, .waiting')) x.remove();
+    }
   }
   function focusKey(key, range) {
     const el = [...buildEl.querySelectorAll('[data-key]')].find((x) => x.dataset.key === key);
@@ -368,7 +417,7 @@
     const common = [];
     for (const p of spec.params) {
       const text = short(Dict.paramText(c.name, p.name));
-      if (c.bind.bound.some((b) => b.hidden && b.param === p)) continue; // mkdir の -ItemType のように、決まっているもの
+      if (c.bind.bound.some((b) => b.hidden && !b.from && b.param === p)) continue; // mkdir の -ItemType のように、決まっているもの
       if (p.common) common.push(p);
       else if (p.name === 'InputObject' && c.piped) continue;
       else if (main.has(p.name) || pos(p) === 0 || must(p) || (spec.params.length < 12 && text)) usual.push(p);
@@ -434,7 +483,7 @@
           },
         }),
         h('span', {}, h('span', { class: 'option-name', text: `-${p.name}` }), h('span', { class: 'option-desc', html: rich(`${text}${only}`) }), must ? h('span', { class: 'tag', text: '必須' }) : null, !b0 && other.length ? h('span', { class: 'tag', text: `選ぶと ${other.map((x) => `-${x.param.name}`).join('、')} は外れる` }) : null)));
-    if (open && !p.sw) box.append(h('div', { class: 'field-row' }, valueInput(c, p, b0, key)), ...propChips(c, p, b0));
+    if (open && !p.sw) box.append(h('div', { class: 'field-row' }, valueInput(c, p, b0, key)), b0 ? '' : h('p', { class: 'hint waiting', text: '値を入れると、コマンドに入ります' }), ...propChips(c, p, b0));
     return box;
   }
   // 一緒に使えない引数があれば、代わりに外してから足す
@@ -472,6 +521,16 @@
       spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off',
       oninput: (e) => { if (e.target.value === before) return; before = e.target.value; apply(p, before, true); },
       onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing && !long) settle(e.target); },
+      // 1 行の欄に何行かを貼ると、改行が消えて 1 行につながるので、値として入れてから、何行も書ける欄に替える
+      onpaste: (e) => {
+        const text = (e.clipboardData ? e.clipboardData.getData('text/plain') : '').replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+        if (long || !text.includes('\n')) return;
+        e.preventDefault();
+        const el = e.target;
+        // 値を並べられる引数では、1 行を 1 つの値にする
+        const put = p.list && p.kind !== 'b' ? text.split('\n').filter((x) => x.trim()).map((x) => (/,/.test(x) ? `'${x.trim().replace(/'/g, "''")}'` : x.trim())).join(', ') : text;
+        apply(p, el.value.slice(0, el.selectionStart) + put + el.value.slice(el.selectionEnd), false);
+      },
     });
   }
   // 打ち終わったので、欄を描き直す。スマートフォンでは、キーボードを閉じる
@@ -615,8 +674,15 @@
   function wordsOf(query) {
     return norm(query).split(/\s+/).filter(Boolean).map((w) => [w, ...SYNONYMS.filter((g) => g.includes(w)).flat().filter((x) => x !== w)]);
   }
-  function score(words, name, main, more) {
+  // 「フォルダーを削除したい」のように続けて書いたものを、助詞などの所で分ける
+  function looseWords(query) {
+    return norm(query).split(/\s+|(?:したい|する|して|した|たい|から|まで|など|ための|[をにがはへでとのや、。？?])+/).filter(Boolean)
+      .map((w) => [w, ...SYNONYMS.filter((g) => g.some((x) => x.startsWith(w))).flat().filter((x) => x !== w)]);
+  }
+  // loose なら、半分より多く合えばよい
+  function score(words, name, main, more, loose = false) {
     let total = 0;
+    let miss = 0;
     for (const alts of words) {
       let best = 0;
       for (const w of alts) {
@@ -626,10 +692,11 @@
         if (main.includes(w)) best = Math.max(best, 30);
         else if (more && more.includes(w)) best = Math.max(best, 5);
       }
-      if (!best) return 0;
+      if (!best && !loose) return 0;
+      if (!best) miss++;
       total += best;
     }
-    return total;
+    return miss * 2 >= words.length ? 0 : total;
   }
   const infos = [...Dict.INFO.values()];
   const shortNames = new Map();
@@ -641,12 +708,15 @@
     return moreText.get(i);
   }
   function search(query) {
-    const words = wordsOf(query);
     const q = norm(query.trim());
+    const found = find(q, wordsOf(query), false);
+    return found.commands.length || found.examples.length ? found : find(q, looseWords(query), true);
+  }
+  function find(q, words, loose) {
     // 同じくらい合うものは、よく使うコマンドを先に出す
     const usual = (i) => (POPULAR.includes(i.name) || FILTERS.includes(i.name) ? 4 : 0) + ((shortNames.get(i.name) || []).includes(q) ? 100 : 0);
-    const commands = infos.map((i) => { const p = score(words, norm(i.name), norm(i.sum), moreOf(i)); return { i, p: p && p + usual(i) }; }).filter((x) => x.p).sort((a, b) => b.p - a.p).map((x) => x.i);
-    const examples = EXAMPLES.map((x) => ({ x, p: score(words, norm(x.cmd.split(' ')[0]), norm(x.name), norm(x.cmd)) })).filter((x) => x.p).sort((a, b) => b.p - a.p).map((x) => x.x);
+    const commands = infos.map((i) => { const p = score(words, norm(i.name), norm(i.sum), moreOf(i), loose); return { i, p: p && p + usual(i) }; }).filter((x) => x.p).sort((a, b) => b.p - a.p).map((x) => x.i);
+    const examples = EXAMPLES.map((x) => ({ x, p: score(words, norm(x.cmd.split(' ')[0]), norm(x.name), norm(x.cmd), loose) })).filter((x) => x.p).sort((a, b) => b.p - a.p).map((x) => x.x);
     // grep などの Linux のコマンドの名前でも、同じことのできるコマンドを出す
     const unix = window.CmdletExplain.UNIX[q];
     const same = unix ? [...unix[0].matchAll(/[A-Z][a-z]+-[A-Z]\w+/g)].map((m) => Dict.infoOf(m[0])).filter(Boolean) : [];
@@ -670,13 +740,16 @@
     focusKey('replace');
   }
   function chooseExample(x) {
-    const before = past.i;
+    const back = backTo();
     picker = null;
+    turn++;
     closeExamples();
     commit({ text: x.cmd, at: 0 }, { select: 0 });
     setView('meaning');
     showBuildTop();
-    toast(`「${x.name}」の例を入れました`, () => travel(before - past.i));
+    // 押したボタンはなくなるので、続けてキーで操作できるように、入れたコマンドを選ぶ
+    if (!isTouch()) inputEl.focus({ preventScroll: true });
+    toast(`「${x.name}」の例を入れました`, back);
   }
 
   const LEVEL = { r: 'read', s: 'shell', c: 'change', m: 'maybe', i: 'maybe' };
@@ -812,6 +885,7 @@
     showTab('command');
     $('back-to-script').hidden = false;
     picker = null;
+    turn++;
     commit({ text, at: 0 });
     setView('meaning');
     window.scrollTo(0, 0);
@@ -832,11 +906,10 @@
       // 補完で入れた分は、手で打った分とは別に戻せるようにする
       remember(inputEl.value, inputEl.selectionStart, e.detail === 'complete' ? '' : 'type');
       picker = null;
-      update();
-      selectAt(inputEl.selectionStart);
-      renderView();
-      renderBuild();
+      if (inputEl.value.length > LONG) paintSoon(); else typed();
     });
+    document.addEventListener('pointerdown', (e) => { if (e.target !== inputEl) flush(); }, true);
+    window.addEventListener('pagehide', flush);
     // 画面からコピーしたときの、行の先頭の PS C:\> を外す
     inputEl.addEventListener('paste', (e) => {
       const raw = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
@@ -869,14 +942,14 @@
     });
     // カーソルを動かしたら、その位置のコマンドを組み立てる欄に出す
     document.addEventListener('selectionchange', () => {
-      if (document.activeElement !== inputEl) return;
+      if (document.activeElement !== inputEl || later) return;
       markCurrentRow();
       if (picker) return;
       const before = current;
       selectAt(inputEl.selectionStart);
       if (current !== before) { renderView(); renderBuild(); }
     });
-    inputEl.addEventListener('blur', markCurrentRow);
+    inputEl.addEventListener('blur', () => { flush(); markCurrentRow(); });
     if (window.ResizeObserver) {
       let width = 0;
       new ResizeObserver(() => { if (inputEl.clientWidth !== width) { width = inputEl.clientWidth; autosize(); } }).observe(inputEl);
@@ -914,11 +987,12 @@
     });
     $('clear').addEventListener('click', () => {
       if (!inputEl.value) return;
-      const before = past.i;
+      const back = backTo();
       picker = null;
+      turn++;
       commit({ text: '', at: 0 });
       setView('build');
-      toast('コマンドを消しました', () => travel(before - past.i));
+      toast('コマンドを消しました', back);
     });
     $('effect-badge').addEventListener('click', () => { setView('meaning'); $('effect').scrollIntoView({ block: 'center' }); });
     $('alert-badge').addEventListener('click', () => { setView('meaning'); $('alerts').scrollIntoView({ block: 'center' }); });
@@ -946,6 +1020,7 @@
     past.i = 0;
     showPast();
     picker = null;
+    turn++;
     update();
     renderBuild();
   }

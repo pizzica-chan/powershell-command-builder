@@ -576,7 +576,7 @@
     Get-Acl.Audit | 監査の設定も取り出す
     Get-Credential.Message | 聞く画面に {v} と出す
     Set-ExecutionPolicy.ExecutionPolicy | 実行ポリシーを {v} にする
-    Set-ExecutionPolicy,Get-ExecutionPolicy.Scope | 決める範囲を {v} にする（Process は今の画面だけ、CurrentUser は自分だけ、LocalMachine はパソコン全体）
+    Set-ExecutionPolicy,Get-ExecutionPolicy.Scope | 決める範囲を {v} にする（Process は今の画面と、そこから動かした PowerShell だけ、CurrentUser は自分だけ、LocalMachine はパソコン全体）
     New-SelfSignedCertificate.NotAfter | 期限を {v} にする
     New-SelfSignedCertificate.FriendlyName | 分かりやすい名前を {v} にする
 
@@ -785,8 +785,8 @@
 
     ValidLifetime | 使える期間が {v} のものにする
     PreferredLifetime | 優先して使う期間が {v} のものにする
-    New-NetIPAddress,New-NetRoute.ValidLifetime | 使える期間を {v} にする
-    New-NetIPAddress,New-NetRoute.PreferredLifetime | 優先して使う期間を {v} にする
+    New-NetIPAddress,New-NetRoute,Set-NetIPAddress,Set-NetRoute.ValidLifetime | 使える期間を {v} にする
+    New-NetIPAddress,New-NetRoute,Set-NetIPAddress,Set-NetRoute.PreferredLifetime | 優先して使う期間を {v} にする
     IncludeAllCompartments | 既定ではないネットワークの区画（コンパートメント）も対象にする
     Get-NetIPConfiguration.AllCompartments | すべてのネットワークの区画（コンパートメント）を対象にする
     CompartmentId | ネットワークの区画（コンパートメント）の番号を {v} にする
@@ -798,8 +798,11 @@
     Get-NetRoute,Remove-NetRoute.InterfaceMetric | ネットワークアダプターの優先度の値が {v} のものにする
     Set-NetIPInterface.InterfaceMetric | ネットワークアダプターの優先度の値を {v} にする（小さいほうを先に使う）
     RouteMetric | 経路の優先度の値が {v} のものにする
-    New-NetRoute.RouteMetric | 経路の優先度の値を {v} にする（小さいほうを先に使う）
-    Get-NetRoute,New-NetRoute,Remove-NetRoute.Publish | 経路をほかの機器に知らせるかを {v} にする
+    New-NetRoute,Set-NetRoute,Add-VpnConnectionRoute.RouteMetric | 経路の優先度の値を {v} にする（小さいほうを先に使う）
+    New-NetRoute,Set-NetRoute.Publish | 経路をほかの機器に知らせるかを {v} にする
+    Get-NetRoute,Remove-NetRoute.Publish | 経路をほかの機器に知らせるかが {v} のものにする
+    New-NetNeighbor,Set-NetNeighbor.State | 状態を {v} にする
+    New-NetIPsecRule,Set-NetIPsecRule.User | 通信するユーザーが {v} のときに当てはまる規則にする
     Get-NetNeighbor.LinkLayerAddress | MAC アドレスが {v} のものにする
     Get-NetTCPConnection.AppliedSetting | TCP の設定の組が {v} のものにする
     Get-NetTCPConnection.OffloadState | 処理をネットワークアダプターに任せているかが {v} のものにする
@@ -1688,7 +1691,8 @@
     ServerAddress | 相手の場所を {v} にする
     TunnelType | VPN の種類を {v} にする
     RememberCredential | ユーザー名とパスワードを覚えておく
-    SplitTunneling | 社内などへの通信だけを VPN に通す
+    Add-VpnConnection.SplitTunneling | 社内などへの通信だけを VPN に通す
+    SplitTunneling | 社内などへの通信だけを VPN に通すかを {v} にする（$false なら、すべての通信を通す）
     L2tpPsk | L2TP で使う、前もって決めたかぎを {v} にする
     UseWinlogonCredential | Windows にサインインしたときのユーザーでつなぐ
     ServerList | 相手の候補を {v} にする
@@ -1720,6 +1724,7 @@
     NewFileSystemLabel | ドライブの名前を {v} にする
     DedupMode | 重複をまとめる使い方を {v} にする
     Get-VirtualDisk.Usage | 使い道が {v} のものにする
+    New-StoragePool,New-StorageSubsystemVirtualDisk,New-VirtualDisk,Set-StoragePool,Set-VirtualDisk.OtherUsageDescription | 使い道の説明を {v} にする
     OtherUsageDescription | 使い道の説明が {v} のものにする
     IsSnapshot | スナップショットかを {v} にする
     PhysicalDisk | 物理ディスク {v} を使うものにする
@@ -1941,7 +1946,11 @@
     Clear-History.Newest | 古いほうからではなく、新しいほうから消す
     Clear-History.Count | {v} 個だけ消す（ふつうは古いほうから）
     Enable-BitLocker.Service | このパソコンのサービスのアカウントで開けられるようにする
-    New-Service,New-CimSession,Add-Printer,New-NetFirewallRule,New-SmbShare,Add-VpnConnection,Add-Member,Register-ScheduledJob,New-PSSession,Register-PSSessionConfiguration,Register-PSRepository,Register-PSResourceRepository,Register-PackageSource,New-Module,Add-Type.Name | 名前を {v} にする
+    New-Service,New-CimSession,Add-Printer,New-NetFirewallRule,New-SmbShare,Add-VpnConnection,Add-Member,Register-ScheduledJob,New-PSSession,Register-PSSessionConfiguration,Register-PSRepository,Register-PSResourceRepository,Register-PackageSource,New-Module,Add-Type,Add-PrinterPort,Add-WindowsImage.Name | 名前を {v} にする
+    New-NetAdapterAdvancedProperty.Name | 名前が {v} のものを対象にする
+    Add-PrinterDriver,Add-WindowsCapability,Import-PackageProvider.Name | 対象は {v}
+    Invoke-WmiMethod.Name | メソッド {v} を動かす
+    Resolve-DnsName.Name | 調べるのは {v}
     Set-TimeZone.Name | タイムゾーンの名前を {v} にする
     Set-NetConnectionProfile,Set-NetFirewallRule,Set-NetFirewallProfile,Rename-NetAdapter,Set-SmbShare,Set-LocalUser,Rename-LocalUser,Add-LocalGroupMember,Set-LocalGroup,Rename-LocalGroup,Set-ScheduledJob,Add-JobTrigger,Set-PSSessionConfiguration,Set-PSRepository,Set-TraceSource.Name | 名前が {v} のものを対象にする
     Install-WindowsFeature,Install-Script,Publish-Module,Install-PSResource,Install-Package,Install-PackageProvider,Save-Package,Add-PSSnapin.Name | 対象は {v}
@@ -1965,10 +1974,10 @@
 
   root.CmdletDict.CHOICES = {
     ActionPreference: { SilentlyContinue: 'メッセージを出さずに続ける', Stop: 'そこで止める（try / catch で受け取れる）', Continue: 'メッセージを出して続ける（ふつうの動き）', Inquire: '続けるかを聞く', Ignore: 'なかったことにして続ける（記録にも残さない）', Suspend: 'いったん止める（ワークフローだけ）', Break: 'デバッガーで止める' },
-    ExecutionPolicy: { RemoteSigned: '自分で作ったものは動く。インターネットから入手したものは、署名か、ブロックの解除（Unblock-File）が要る', Unrestricted: 'すべて動く。インターネットから入手したものは、動かす前に聞かれる', Restricted: 'スクリプトを動かせない（1 つずつ打つコマンドは動く）', AllSigned: '自分で作ったものにも、署名が要る', Bypass: '何も聞かれずに、すべて動く', Undefined: 'この範囲の設定を消す（ほかの範囲の設定か、既定が使われる）', Default: '既定に戻す（Windows では Restricted、Windows Server では RemoteSigned）' },
+    ExecutionPolicy: { RemoteSigned: '自分で作ったものは動く。インターネットから入手したものは、署名か、ブロックの解除（Unblock-File）が要る', Unrestricted: 'すべて動く。インターネットから入手したものは、動かす前に聞かれる', Restricted: 'スクリプトを動かせない（1 つずつ打つコマンドは動く）', AllSigned: '自分で作ったものにも、署名が要る', Bypass: '何も聞かれずに、すべて動く', Undefined: 'この範囲の設定を消す（ほかの範囲の設定か、既定が使われる）', Default: 'Restricted と同じ値で、スクリプトを動かせなくなる' },
     e: { UTF8: 'UTF-8（Windows PowerShell 5.1 では BOM という印が付き、PowerShell 7 では付かない）', String: 'UTF-16（Unicode と同じ）', Unknown: 'UTF-16（Unicode と同じ）', utf8BOM: 'UTF-8 で、BOM という印を付ける。Excel で開く CSV に向く（PowerShell 7 だけ）', utf8NoBOM: 'UTF-8 で、BOM という印を付けない（PowerShell 7 だけ）', Default: 'Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8', ansi: 'Windows の昔からの文字コード（日本語では Shift_JIS。PowerShell 7.4 から）', ASCII: '半角の英数字と記号だけ（日本語は ? になる）', Unicode: 'UTF-16', BigEndianUnicode: 'UTF-16（ビッグエンディアン）', UTF32: 'UTF-32', BigEndianUTF32: 'UTF-32（ビッグエンディアン）', OEM: 'コマンドプロンプトの文字コード（日本語では Shift_JIS）', UTF7: 'UTF-7（古い形）', Byte: 'バイトのまま（Windows PowerShell 5.1 だけ）' },
     ItemType: { Directory: 'フォルダー', File: 'ファイル', SymbolicLink: 'シンボリックリンク', Junction: 'ジャンクション（フォルダーへのリンク）', HardLink: 'ハードリンク' },
-    PathType: { Leaf: 'ファイル（レジストリでは値）', Container: 'フォルダー（レジストリではキー）', Any: 'どちらでも' },
+    PathType: { Leaf: 'ファイル（レジストリのキーには、いつも当てはまらない）', Container: 'フォルダー（レジストリではキー）', Any: 'どちらでも' },
     StartupType: { Automatic: '自動で始まる', AutomaticDelayedStart: '自動で始まる（少し遅れて）', Manual: '自分で始めるか、ほかのサービスやアプリに呼ばれたときに始まる', Disabled: '始められない' },
   };
 }(typeof window === 'undefined' ? globalThis : window));
