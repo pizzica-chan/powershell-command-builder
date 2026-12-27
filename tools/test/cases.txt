@@ -690,3 +690,11 @@ Save-Script Get-Foo C:\work
 BackupToAAD-BitLockerKeyProtector C: '{A1}'
 ('x' + $b) -replace 'a','b' -creplace 'c'
 if ($a -and $b -or $c -and -not $d) { 1 }
+ls Cert:\LocalMachine\My | Test-Certificate -Policy SSL
+Get-SecureBootUEFI PK
+Move-AppxPackage $p F:\
+Get-AppxPackage *WinJS* | Get-AppxPackageManifest
+Get-AppxPackageManifest $p
+Set-AppxDefaultVolume F:\
+Set-WinAcceptLanguageFromLanguageListOptOut $true
+Find-Command Get-Foo

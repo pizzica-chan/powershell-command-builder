@@ -4606,3 +4606,37 @@ caution: 消した外し方では、ドライブを開けなくなります。�
 [read]
 - 「「`$a` が空でも False でもない、かつ、`$b` が空でも False でもない」という、または、`$c` が空でも False でもない」という、かつ、`$d` が空か False のとき
   - `1` を出す
+
+# ls Cert:\LocalMachine\My | Test-Certificate -Policy SSL
+[read]
+- `Cert:\LocalMachine\My` の中にある証明書の一覧を出す
+- 証明書（受け取ったもの）が正しいかを調べる
+
+# Get-SecureBootUEFI PK
+[read]
+- セキュアブートの設定 `PK` を、パソコンの UEFI から読む
+
+# Move-AppxPackage $p F:\
+[change]
+- ストアアプリ `$p` を、別のドライブ（`F:\`）に移す
+
+# Get-AppxPackage *WinJS* | Get-AppxPackageManifest
+[read]
+- 自分のストアアプリ `*WinJS*` の一覧を出す
+- ストアアプリ（受け取ったもの）の説明ファイル（マニフェスト）を読む
+
+# Get-AppxPackageManifest $p
+[read]
+- ストアアプリ `$p` の説明ファイル（マニフェスト）を読む
+
+# Set-AppxDefaultVolume F:\
+[change]
+- ストアアプリを入れる、いつものドライブを `F:\` に変える
+
+# Set-WinAcceptLanguageFromLanguageListOptOut $true
+[change]
+- Web サイトに伝える言語を、言語の一覧に合わせないかを `$true` にする
+
+# Find-Command Get-Foo
+[read]
+- 公開されているモジュールから、コマンド `Get-Foo` を探す
