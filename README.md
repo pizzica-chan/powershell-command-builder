@@ -62,7 +62,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 
 コマンドの説明は `dict/cmdlets.js` の 1 行です。書き方は `dict/base.js` の冒頭にあります。引数の説明は `dict/params.js` に書きます。
 
-直したあとに、次を実行します。Node.js のほかに必要なものはありません。
+直したあとに、次を実行します。`ui-script.js` のほかは、Node.js だけで動きます。
 
 ```
 node tools/test/texts.js
