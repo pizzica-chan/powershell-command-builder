@@ -50,8 +50,17 @@
 
   const DYNAMIC = /^(?:Attributes|Directory|File|Hidden|ReadOnly|System|FollowSymlink|Delimiter|Wait|Raw|Encoding|Stream|AsByteStream|CodeSigningCert|DocumentEncryptionCert|SSLServerAuthentication|DnsName|Eku|ExpiringInDays|NoNewline)$/;
   // 名前（途中まででもよい）に合う引数。2 つ以上に合えば、その一覧
+  const found = new WeakMap(); // spec → 調べた名前 → 結果
   function find(spec, name) {
     const low = name.toLowerCase();
+    if (!found.has(spec)) found.set(spec, new Map());
+    const done = found.get(spec);
+    // 打つたびに増え続けないようにする
+    if (done.size > 1000) done.clear();
+    if (!done.has(low)) done.set(low, lookup(spec, low));
+    return done.get(low);
+  }
+  function lookup(spec, low) {
     const exact = spec.params.filter((p) => p.name.toLowerCase() === low || p.aliases.some((a) => a.toLowerCase() === low));
     if (exact.length) return [exact.find((p) => p.name.toLowerCase() === low) || exact[0]];
     const own = spec.params.filter((p) => p.name.toLowerCase().startsWith(low) || p.aliases.some((a) => a.toLowerCase().startsWith(low)));
@@ -60,6 +69,7 @@
     return fixed.length ? fixed : own;
   }
 
+  const FEW = 5; // 1 つのコマンドで、@p の中の当てはまらない名前を知らせる数
   const isScript = (v) => v && v.type === 'scriptblock';
   // 値が、その型として受け取れるかの見当。決められないものは、受け取れるとみなす
   function fits(p, v) {
@@ -119,7 +129,7 @@
     for (const [arg, pairs] of spread) for (const { name, value } of pairs) {
       const [p, more] = find(spec, name);
       if (p && !more && !bound.some((b) => b.param === p)) bound.push({ param: p, value, node: null, arg, hidden: true, from: arg });
-      else if (!p || more) unknown.push({ node: arg, reason: 'splat', near: p ? [] : nearest(spec, name), name });
+      else if ((!p || more) && unknown.filter((u) => u.reason === 'splat').length < FEW) unknown.push({ node: arg, reason: 'splat', near: p ? [] : nearest(spec, name), name });
     }
     // 書いた名前から、使える引数の組を絞る
     const all = spec.sets.length ? spec.sets : ['*'];

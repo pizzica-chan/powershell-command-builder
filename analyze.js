@@ -73,7 +73,7 @@
     const left = new Set(); // 値を入れる側に書いてある変数
     const plain = new Set(); // 中身を変えないと分かっている使い方
     const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
-    const add = (name, w) => { const low = name.toLowerCase(); writes.set(low, [...(writes.get(low) || []), w]); };
+    const add = (name, w) => { const low = name.toLowerCase(); const l = writes.get(low); if (l) l.push(w); else writes.set(low, [w]); };
     const nameOf = (v) => { const y = v && bare(v); return y && y.type === 'string' ? literal(y) : null; };
     // [ordered]@{ } の中の @{ }
     const inHash = (h) => { let y = h; while (y && y.type === 'cast' && /^(?:ordered|hashtable|(?:system\.)?collections\.hashtable)$/i.test(y.to.name || '')) y = bare(y.child); return y; };
@@ -226,11 +226,15 @@
       if (v.scope || often.has(low)) return null;
       const w = last(low, v);
       if (!w || (writes.get(low) || []).some((x) => x.plus)) return null;
-      return { node: w.node, sure: w.sure && !(inHash(bare(w.node)).type === 'hash' && (touched.has(low) || edits.some((e) => e.name === low))) };
+      return { node: w.node, sure: w.sure && !(inHash(bare(w.node)).type === 'hash' && (touched.has(low) || editsOf.has(low))) };
     }
+    const editsOf = new Map(); // 変数の名前 → edits のうち、その変数のもの
+    for (const e of edits) { const l = editsOf.get(e.name); if (l) l.push(e); else editsOf.set(e.name, [e]); }
     // 同じ中身を指すことがある、ほかの変数
+    const linked = new Set(same.flat());
     function twins(low) {
       const out = new Set([low]);
+      if (!linked.has(low)) return new Set();
       for (let k = 0; k < 5; k++) for (const [x, y] of same) if (out.has(x) || out.has(y)) { out.add(x); out.add(y); }
       out.delete(low);
       return out;
@@ -255,34 +259,34 @@
       const handed = [...names].some((n) => passed.has(n));
       // どの名前にも 1 度しか入れていなければ、$q = $p のあとは、どれも同じ中身を指す
       const one = names.size > 1 && [...names].every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide && sure(writes.get(n)[0].at, v));
-      let now = pairs;
-      let maybe = [];
-      const has = (list, n) => list.some((p) => p.name.toLowerCase() === n);
-      for (const e of edits) {
+      const key = (p) => p.name.toLowerCase();
+      const now = new Map(pairs.map((p) => [key(p), p])); // 必ず入っているもの
+      const maybe = new Map(); // 入っているかもしれないもの。名前 → 値の一覧
+      const doubt = (p) => { const l = maybe.get(key(p)); if (l) l.push(p); else maybe.set(key(p), [p]); };
+      const remade = new Map([...names].map((n) => [n, (writes.get(n) || []).some((x) => local(x.at, v))]));
+      // 関数に渡していれば、関数の中で変えることもある
+      const list = handed ? edits.filter((e) => names.has(e.name) || local(e.at, v)) : names.size > 1 ? edits.filter((e) => names.has(e.name)) : editsOf.get(low) || [];
+      for (const e of list) {
         const own = e.name === low && !w.from;
-        // 関数に渡していれば、関数の中で変えることもある
-        const lent = handed && !names.has(e.name) && local(e.at, v);
-        if (!own && !names.has(e.name) && !lent) continue;
-        // & { } の中で同じ名前の変数を作り直していれば、別のもの
-        const hidden = (writes.get(e.name) || []).some((x) => local(x.at, v));
-        const shared = own || (one && names.has(e.name) && sure(writes.get(e.name)[0].at, e.at, true));
-        const away = lent || (apart(e.at, v) && (hidden || !sure(e.at, v, true)));
+        const passes = sure(e.at, v, true);
+        const away = !names.has(e.name) || ((!passes || remade.get(e.name)) && apart(e.at, v));
         if (own && !away && e.at.end <= w.at.start) continue;
         if (!away && e.at.start >= v.end && !again(e.at, v, w.at)) continue;
-        const real = shared && !away && sure(e.at, v, true);
+        // & { } の中で同じ名前の変数を作り直していれば、別のもの
+        const real = passes && !away && (own || (one && sure(writes.get(e.name)[0].at, e.at, true)));
+        const hit = e.gone === '*' ? [...now.keys()] : [...(e.gone ? [e.gone] : []), ...e.pairs.map(key)];
         if (real) {
-          now = now.filter((p) => e.gone !== '*' && p.name.toLowerCase() !== e.gone && !has(e.pairs, p.name.toLowerCase()));
-          maybe = maybe.filter((p) => e.gone !== '*' && p.name.toLowerCase() !== e.gone && !has(e.pairs, p.name.toLowerCase()));
-          for (const p of e.pairs) if (p.value) now = [...now, p]; else maybe.push(p);
+          if (e.gone === '*') maybe.clear();
+          for (const n of hit) { now.delete(n); maybe.delete(n); }
+          for (const p of e.pairs) if (p.value) now.set(key(p), p); else doubt(p);
           continue;
         }
         // 変わるかもしれないものは、もとの値も、変えたあとの値も、入っているかもしれないものにする
-        const hit = (p) => e.gone === '*' || p.name.toLowerCase() === e.gone || has(e.pairs, p.name.toLowerCase());
-        maybe.push(...now.filter(hit), ...e.pairs);
-        now = now.filter((p) => !hit(p));
+        for (const n of hit) if (now.has(n)) { doubt(now.get(n)); now.delete(n); }
+        e.pairs.forEach(doubt);
       }
       const loose = !w.sure || touched.has(low) || [...others].some((n) => touched.has(n) || often.has(n));
-      return { sure: !loose, pairs: now, maybe };
+      return { sure: !loose, pairs: [...now.values()], maybe: [...maybe.values()].flat() };
     }
     // 同じ所を何度も調べるので、結果を覚えておく
     const once = (f) => { const done = new Map(); return (v) => { if (!done.has(v)) done.set(v, f(v)); return done.get(v); }; };
