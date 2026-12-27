@@ -208,10 +208,29 @@
       for (let k = 0; k < 3; k++) s = s.replace(/\[(!?)(\d)(=null)?(?:&!(\d))?:([^[\]]*)\]/g, (_, not, n, nul, no, t) => (Boolean(nul ? args[n - 1] && isNull(bare(args[n - 1])) : args[n - 1]) !== Boolean(not) && !(no && args[no - 1]) ? t : ''));
       return tidy(s.replace(/\{(\d|\*|2\+)\}/g, (_, n) => (n === '2+' ? list(args.slice(1)) || '…' : n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
     }
+    // ファイルを書き込むために開くもの。over は、もとの中身が消えるか
+    function opening(typeName0, name, args) {
+      const type = String(typeName0 || '').replace(/^System\./i, '').toLowerCase();
+      if (!args.length) return null;
+      const file = noun(args[0]);
+      if (type === 'io.streamwriter' && name === 'new') {
+        const more = args[1] && a.truth({ value: args[1] });
+        return more === true ? { effect: 'c', over: false, text: `${file} の終わりに書き足すために開く` } : { effect: 'c', over: true, text: `${file} を、書き込むために開く（もとの中身は消える）` };
+      }
+      if (!(type === 'io.filestream' && name === 'new') && !(type === 'io.file' && name === 'open')) return null;
+      const word = (v) => { const y = v && bare(v); return y ? (y.type === 'member' && y.static ? literal(y.name) : a.text(y)) || '' : ''; };
+      const mode = word(args[1]).toLowerCase();
+      if (/^(?:create|truncate)$/.test(mode)) return { effect: 'c', over: true, text: `${file} を、書き込むために開く（もとの中身は消える）` };
+      if (mode === 'append') return { effect: 'c', over: false, text: `${file} の終わりに書き足すために開く` };
+      if (/^(?:createnew|openorcreate)$/.test(mode)) return { effect: 'c', over: false, text: mode === 'createnew' ? `ファイル ${file} を新しく作って開く（もうあればエラーになる）` : `${file} を開く（なければ作る）` };
+      return { effect: /^read$/i.test(word(args[2])) ? 'r' : 'm', over: false, text: `${file} を開く` };
+    }
     function methodOf(x) {
       const name = x.name.type === 'string' ? x.name.value : null;
       if (name === null) return null;
       if (x.static) {
+        const o = opening(typeOf(x), name.toLowerCase(), x.args || []);
+        if (o) return o;
         const s = Net.staticOf(typeOf(x), name);
         // 2 つ目より後ろが \ や C: から始まると、Combine はその前を捨てる
         let args = x.args || [];
@@ -479,7 +498,7 @@
       return noun(v);
     }
 
-    return { code, noun, verb, cond, member, propName, propText, methodOf, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
+    return { code, noun, verb, cond, member, propName, propText, methodOf, opening, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
   }
 
   root.CmdletPhrase = { make, codeOf, tidy, base };

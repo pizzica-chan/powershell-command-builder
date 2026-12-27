@@ -44,6 +44,7 @@ foreach ($name in $names) {
         } catch {
             $text = "$name を始められませんでした: $_"
         }
+        # PowerShell 7 と Windows PowerShell 5.1 のどちらで動かしても、同じ文字コードで書き足す
         Add-Content -Path .\service.log -Value "$(Get-Date) $text" -Encoding UTF8
     } else {
         Write-Host "$name は動いています"
@@ -62,6 +63,7 @@ if (-not (Test-Path $target -PathType Container)) {
 }
 
 # 見る権利のないフォルダーは、飛ばして続ける
+# できた CSV を Excel で開くと文字化けするときは、PowerShell 7 では最後を -Encoding utf8BOM にする
 Get-ChildItem -Path $target -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object Length -Descending |
     Select-Object -First 20 |

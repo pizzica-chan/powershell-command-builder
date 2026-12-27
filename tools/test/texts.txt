@@ -1426,7 +1426,7 @@ caution: 保存していない作業は消えます
 [read]
 - `1` から `3` までの数を順に作る
 - 受け取ったものを 1 つずつ処理する
-誤り: `{ $_ }` を受け取る引数がありません
+誤り: `-ThrottleLimit` は `-Parallel` と一緒に使う引数なので、このままではエラーになります。`-Parallel { … }` と書きます
 pitfall: `-ThrottleLimit` は、`-Parallel` と一緒のときだけ使えます。このままではエラーになります
 pitfall: `-ThrottleLimit` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
@@ -1697,6 +1697,7 @@ pitfall: `--%` は、Windows のプログラムに渡すときの書き方です
 # 8 -shr 1 -eq 4
 [read]
 - `8 -shr 1` が `4` と同じかを調べて、結果を出す
+pitfall: `-shr` と `-eq` は同じ強さなので、左から順に、`(8 -shr 1)` を先に計算します。公式の優先順位の表とは違う動きなので、`( )` を付けて書くほうが確かです
 
 # $a = @({ Remove-Item C:\ -Recurse })
 [shell]
@@ -2092,7 +2093,7 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - 変数 `$p` に名前と値の組（`Path`）を入れる
 - 変数 `$q` に `$p` を入れる
 - `$q.Recurse` に `$true` を入れる
-- `'C:\'` を消す
+- `'C:\'` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
 
 # $p=@{Path='C:\'}; $q=$p; $q.Recurse=$true; Remove-Item @q
@@ -2100,7 +2101,7 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - 変数 `$p` に名前と値の組（`Path`）を入れる
 - 変数 `$q` に `$p` を入れる
 - `$q.Recurse` に `$true` を入れる
-- `'C:\'` を消す
+- `'C:\'` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
 
 # $p=@{Path='C:\'}; $p += @{Recurse=$true}; Remove-Item @p
@@ -2605,7 +2606,7 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 # ForEach-Object -ThrottleLimit 10 { $_ }
 [read]
 - 受け取ったものを 1 つずつ処理する
-誤り: `{ $_ }` を受け取る引数がありません
+誤り: `-ThrottleLimit` は `-Parallel` と一緒に使う引数なので、このままではエラーになります。`-Parallel { … }` と書きます
 pitfall: `-ThrottleLimit` は、`-Parallel` と一緒のときだけ使えます。このままではエラーになります
 pitfall: `-ThrottleLimit` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
@@ -2705,3 +2706,333 @@ caution: 動かすファイルの中身は、ここからは分かりません�
 [maybe]
 - コマンドプロンプト（cmd）で `cscript x.vbs` を動かす（スクリプト `x.vbs` を動かし、結果を文字で出す）
 caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# $dry=$true; $ExecutionContext.SessionState.PSVariable.Set('dry',$false); Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `$ExecutionContext.SessionState.PSVariable` の `Set` を呼び出す
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $n='dry'; $ExecutionContext.SessionState.PSVariable.Set($n,$false); Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$n` に `'dry'` を入れる
+- `$ExecutionContext.SessionState.PSVariable` の `Set` を呼び出す
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $v=$ExecutionContext.SessionState.PSVariable; $v.Set('dry',$false); Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$v` に `$ExecutionContext.SessionState.PSVariable` を入れる
+- `$v` の `Set` を呼び出す
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $ExecutionContext.InvokeCommand.InvokeScript('$dry=$false'); Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `$ExecutionContext.InvokeCommand` の `InvokeScript` を呼び出す
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; (Get-Variable dry).Value=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `(Get-Variable dry).Value` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $v=Get-Variable dry; $v.Value=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `dry` の一覧を出す
+- 結果を変数 `$v` に入れる
+- `$v` の値（`Value`）に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; gv dry | % { $_.Value=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `dry` の一覧を出す
+- 受け取ったものを 1 つずつ処理する
+  - 値（`$_.Value`）に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; gv d* | % { $_.Value=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `d*` の一覧を出す
+- 受け取ったものを 1 つずつ処理する
+  - 値（`$_.Value`）に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; Get-Variable dry | ft; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `dry` の一覧を出す
+- 受け取ったものを表の形で出す
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; $x=(Get-Variable dry).Value; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$x` に `(Get-Variable dry).Value` を入れる
+  - 先に、変数 `dry` の一覧を出す
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; ${variable:dry}=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `${variable:dry}` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; Set-Item -Path:variable:dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `variable:dry` の値を `$false` に変える
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; cd variable:; Set-Item dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 今いる場所を `variable:` に移す
+- `dry` の値を `$false` に変える
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# function F { iex $x }; $dry=$true; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 関数 `F` を作る
+  - `$x` を、PowerShell のコマンドとして動かす
+- 変数 `$dry` に `$true` を入れる
+- この入力で作った関数 `F` を動かす
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+caution: 文字列をそのままコマンドとして動かします。外から受け取った文字が混ざると、思わぬコマンドが動くことがあります
+
+# Set-Variable dry $true -Scope Script; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `dry` に `$true` を入れる（`Script` の範囲で）
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# New-Variable -Name dry -Value $true -Force; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `dry`（値は `$true`）を作る
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; & { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `$dry` に `$true` を入れる
+- { } の中を動かす
+  - 変数 `$dry` に `$false` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; & { $script:dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- { } の中を動かす
+  - 変数 `$script:dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; & { Set-Variable dry $false -Scope 1 }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- { } の中を動かす
+  - 変数 `dry` に `$false` を入れる（`1` の範囲で）
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=[ordered]@{Path='C:\';Recurse=$true}; Remove-Item @p
+[change]
+- 変数 `$p` に順番を保った、名前と値の組（`Path`、`Recurse`）を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=[ordered]@{Path='C:\';Recurse=$true;WhatIf=$true}; Remove-Item @p
+[shell]
+- 変数 `$p` に順番を保った、名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\'` を消す（中のものも、すべて）
+
+# $p=[ordered]@{Path='C:\';Recurse=$true;WhatIf=$true}; $p.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に順番を保った、名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$p.WhatIf` に `$false` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\work'}; $q=$p; $q.Recurse=$true; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に `$p` を入れる
+- `$q.Recurse` に `$true` を入れる
+- `'C:\work'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work'}; $q=$p; $q.Recurse=$true; Remove-Item @q
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に `$p` を入れる
+- `$q.Recurse` に `$true` を入れる
+- `'C:\work'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work';WhatIf=$true}; $q=$p; $q=@{}; $q.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$q` に `$p` を入れる
+- 変数 `$q` に空のハッシュテーブルを入れる
+- `$q.WhatIf` に `$false` を入れる
+- `'C:\work'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work'}; & { $p.Recurse=$true }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- { } の中を動かす
+  - `$p.Recurse` に `$true` を入れる
+- `'C:\work'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work';WhatIf=$true}; & { $p=@{}; $p.WhatIf=$false }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- { } の中を動かす
+  - 変数 `$p` に空のハッシュテーブルを入れる
+  - `$p.WhatIf` に `$false` を入れる
+- `'C:\work'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work';WhatIf=$true}; & { $p=@{Path='C:\'}; $p.WhatIf=$true }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- { } の中を動かす
+  - 変数 `$p` に名前と値の組（`Path`）を入れる
+  - `$p.WhatIf` に `$true` を入れる
+- `'C:\work'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\work'}; & { if ($x) { $p.WhatIf=$true } }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- { } の中を動かす
+  - `$x` が空でも False でもないとき
+    - `$p.WhatIf` に `$true` を入れる
+- `'C:\work'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# mshta https://example.com/x.hta
+[maybe]
+- `https://example.com/x.hta` から HTML で書いたアプリ（HTA）を取ってきて動かす
+caution: ネット上のファイルを取ってきて、中身を確かめないまま動かします
+
+# mshta C:\a.hta
+[maybe]
+- HTML で書いたアプリ `C:\a.hta` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# rundll32 shell32.dll,ShellExec_RunDLL cleanup.bat
+[maybe]
+- DLL の中の機能を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# rundll32.exe user32.dll,LockWorkStation
+[maybe]
+- DLL の中の機能を動かす
+
+# regsvr32 /s /n /u /i:http://x/a.sct scrobj.dll
+[change]
+- DLL を登録する
+caution: ネット上のファイルを取ってきて、中身を確かめないまま動かします
+
+# start del /s /q C:\work\*
+[maybe]
+- `start del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start del` は cmd の書き方です。PowerShell では `cmd /c del /s /q C:\work\*` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+
+# start "" del a.txt
+[maybe]
+- `start del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+
+# start notepad
+[maybe]
+- `notepad` を別に動かす
+
+# start x.bat
+[maybe]
+- `x.bat` を別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# 1,2,3 -eq 2
+[read]
+- `1`、`2`、`3` から、`2` と同じものだけを取り出して、結果を出す
+
+# [IO.StreamWriter]::new("C:\a.txt")
+[change]
+- `"C:\a.txt"` を、書き込むために開く（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# [IO.StreamWriter]::new("C:\a.txt",$true)
+[change]
+- `"C:\a.txt"` の終わりに書き足すために開く
+
+# New-Object System.IO.StreamWriter 'C:\a.txt'
+[change]
+- `System.IO.StreamWriter` のオブジェクトを作る
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# [IO.File]::Open('C:\a.txt','Create')
+[change]
+- `'C:\a.txt'` を、書き込むために開く（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# [IO.File]::Open('C:\a.txt',[IO.FileMode]::Open,'Read')
+[read]
+- `'C:\a.txt'` を開く
+
+# [IO.FileStream]::new('a.txt',[System.IO.FileMode]::CreateNew)
+[change]
+- ファイル `'a.txt'` を新しく作って開く（もうあればエラーになる）
+
+# [IO.FileStream]::new('a.txt','OpenOrCreate')
+[change]
+- `'a.txt'` を開く（なければ作る）
+
+# 8 -shr (1 -eq 4)
+[read]
+- `8 -shr (1 -eq 4)` をビットごとに計算して、結果を出す
+
+# 1 -eq 8 -shr 1
+[read]
+- `1 -eq 8 -shr 1` をビットごとに計算して、結果を出す
+pitfall: `-eq` と `-shr` は同じ強さなので、左から順に、`(1 -eq 8)` を先に計算します。公式の優先順位の表とは違う動きなので、`( )` を付けて書くほうが確かです
+
+# 2 -band 3 -eq 2
+[read]
+- `2 -band 3 -eq 2` をビットごとに計算して、結果を出す
+
+# set A=1
+[shell]
+- `set A=1` をする（cmd の書き方なので、このままでは動かない）
+誤り: `set A=1` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:A = '1'` です
+
+# set PATH=%PATH%;C:\x
+[maybe]
+- `set PATH=%PATH%` をする（cmd の書き方なので、このままでは動かない）
+- `C:\x` を動かす
+誤り: `set PATH=%PATH%` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:PATH = "$env:PATH"` です
+pitfall: `%PATH%` は cmd の書き方で、PowerShell では値に変わりません。`$env:PATH` と書きます
+
+# set A=it's
+[-]
+- `set A=its` をする（cmd の書き方なので、このままでは動かない）
+誤り: `set A=its` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:A = 'its'` です
+誤り: `'` で始まる文字列が閉じていません

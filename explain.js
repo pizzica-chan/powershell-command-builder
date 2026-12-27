@@ -580,7 +580,7 @@
       const out = [];
       const foreign = cmdHint(c);
       const odd = (foreign && foreign[5]) || [];
-      const oddRow = (x) => row(x, odd.includes(x) ? 'cmd の書き方のオプション。PowerShell では使えない' : '渡す値', { kind: odd.includes(x) ? 'unknown' : 'arg' });
+      const oddRow = (x) => row(x, odd.includes(x) ? `${foreign[3] || 'cmd'} の書き方${a.textOf(x).includes('=') ? '' : 'のオプション'}。PowerShell では使えない` : '渡す値', { kind: odd.includes(x) ? 'unknown' : 'arg' });
       for (const b of c.bind.bound) {
         if (b.hidden) continue;
         if (odd.length && !b.node) { out.push(oddRow(b.value)); continue; }
@@ -691,7 +691,7 @@
           const sides = [x.left, x.right].flatMap((y) => { const z = bare(y); return (z.type === 'member' && P.isIt(bare(z.target))) || (z.type === 'var' && !/^_$/.test(z.name)) || z.type === 'string' || z.type === 'type' ? (z.type === 'string' ? go(z).flatMap((r) => r.kids) : []) : go(y); });
           const t = isRegex(op) ? literal(x.right.type === 'array' ? x.right.items[0] : x.right) : null;
           const l = /like$/.test(op) ? literal(x.right) : null;
-          return [row(x, isCmp ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? [regexNote(t), /^(?:not)?match$/.test(op) && /[a-z]/i.test(t.replace(/\\./g, '')) && !/^-?c/i.test(x.op) ? '大文字と小文字は区別しない' : '', op === 'match' && bare(x.left).type !== 'array' ? `見つかった部分は ${q('$Matches')} に入る` : ''].filter(Boolean).join('。') : l ? wild(l) : '', kids: sides })];
+          return [row(x, isCmp && !/から、.*ものだけを取り出す$/.test(verb(x)) ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? [regexNote(t), /^(?:not)?match$/.test(op) && /[a-z]/i.test(t.replace(/\\./g, '')) && !/^-?c/i.test(x.op) ? '大文字と小文字は区別しない' : '', op === 'match' && bare(x.left).type !== 'array' ? `見つかった部分は ${q('$Matches')} に入る` : ''].filter(Boolean).join('。') : l ? wild(l) : '', kids: sides })];
         }
         case 'unary': {
           if (LOGIC[x.op.toLowerCase()]) return [row({ start: x.start, end: x.child.start }, LOGIC[x.op.toLowerCase()], { kind: 'op' }), ...go(x.child)];
@@ -813,6 +813,10 @@
         else if (u.reason === 'value') say2(`${q(`-${u.near[0]}`)} のあとに、値が要ります`, u.node, { incomplete: last || /^\s*$/.test(src.slice(u.node.end)) });
         else if (u.reason === 'splat') { if (u.name) say2(`${code(u.node)} の中の ${q(u.name)} は、${q(c.name)} の引数にありません${u.near.length ? `。${u.near.map(q).join(' か ')} ではありませんか` : ''}`, u.node); else say2(`${code(u.node)} の中の ${code(u.value)} を受け取る引数がありません`, u.node); }
         else if (u.reason === 'extra' && c.spec.loose) continue;
+        else if (u.reason === 'extra' && u.node.type === 'scriptblock' && c.name === 'ForEach-Object' && !c.bind.get('Parallel') && ['ThrottleLimit', 'TimeoutSeconds', 'AsJob'].some((n) => c.bind.get(n))) {
+          const names = ['ThrottleLimit', 'TimeoutSeconds', 'AsJob'].filter((n) => c.bind.get(n)).map((n) => q(`-${n}`)).join('、');
+          say2(`${names} は ${q('-Parallel')} と一緒に使う引数なので、このままではエラーになります。${q('-Parallel { … }')} と書きます`, u.node);
+        }
         else if (u.reason === 'extra') say2(`${code(u.node)} を受け取る引数がありません${u.node.type === 'string' ? `。空白を含む値なら、${q('"')} か ${q("'")} で囲みます` : ''}`, u.node);
       }
       for (const b of c.bind.bound) if (b.param && b.param.sw && b.value && !b.hidden && (bare(b.value) || {}).type === 'string') say2(`${q(`-${b.param.name}:`)} に書けるのは、${q('$true')} か ${q('$false')} です`, b.value);
@@ -838,7 +842,16 @@
       if (!c.alias) return null;
       const w = String(c.word).toLowerCase();
       const sig = w === 'kill' && c.node.args[0] && /^-(?:1|2|9|15|SIG\w+|HUP|INT|KILL|TERM)$/i.exec(a.textOf(c.node.args[0]));
-      if (sig) return [`kill ${sig[0]}`, `は ${q('Stop-Process -Id 番号')} です`, c.node.args[0], 'Linux'];
+      if (sig) {
+        const ids = c.node.args.slice(1).map((x) => a.textOf(x));
+        return [`kill ${sig[0]}`, `は ${q('Stop-Process -Id 番号')} です`, c.node.args[0], 'Linux', ids.length && ids.every((x) => /^\d+$/.test(x)) ? `Stop-Process -Id ${ids.join(', ')}` : '', [c.node.args[0]]];
+      }
+      // start del … のように、cmd の中だけにあるコマンドは、start では動かせない
+      const first = w === 'start' && c.node.args.find((x) => !(x.type === 'string' && (/^\/[a-z]/i.test(x.value) || !x.value)));
+      if (first && first.type === 'string' && first.kind === 'bare' && root.CmdletShellCall.isInner(first.value)) {
+        const rest = `cmd /c ${src.slice(first.start, c.node.args[c.node.args.length - 1].end)}`;
+        return [`start ${first.value}`, `は ${q(rest)} です（${q('start')} は ${q('Start-Process')} の別名で、${q(first.value)} は cmd の中だけにあるコマンドです）`, first, '', rest, c.node.args.filter((x) => x.type === 'string' && /^\/[a-z]/i.test(x.value))];
+      }
       const H = {
         dir: { s: 'Get-ChildItem -Recurse', b: 'Get-ChildItem -Name', a: 'Get-ChildItem -Force', ad: 'Get-ChildItem -Directory', 'a:d': 'Get-ChildItem -Directory', od: 'Get-ChildItem | Sort-Object LastWriteTime', 'o:d': 'Get-ChildItem | Sort-Object LastWriteTime', w: 'Get-ChildItem | Format-Wide' },
         del: { s: 'Remove-Item -Recurse', f: 'Remove-Item -Force', q: 'Remove-Item' }, rd: { s: 'Remove-Item -Recurse', q: 'Remove-Item -Recurse' },
@@ -851,7 +864,7 @@
         const [x, y] = c.node.args;
         const t = x && x.type === 'string' && x.kind === 'bare' ? x.value : '';
         const m = /^([A-Za-z_]\w*)=(.*)$/.exec(t);
-        if (m) return [`set ${t}`, `環境変数に値を入れるなら ${q(`$env:${m[1]} = '${m[2]}'`)} です`, c.node];
+        if (m) return [`set ${t}`, `環境変数に値を入れるなら ${q(`$env:${m[1]} = ${/%\w+%/.test(m[2]) ? `"${m[2].replace(/%(\w+)%/g, '$env:$1')}"` : `'${m[2].replace(/'/g, "''")}'`}`)} です`, c.node, '', !y && !m[2].includes('%') ? `$env:${m[1]} = '${m[2].replace(/'/g, "''")}'` : '', [x]];
         if (/^\/p$/i.test(t) && y) return ['set /p', `キーボードからの入力を変数に入れるなら ${q('$名前 = Read-Host')} です`, x];
         if (/^\/a$/i.test(t) && y) return ['set /a', `計算した結果を変数に入れるなら ${q('$名前 = 式')} です`, x];
         return null;

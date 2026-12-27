@@ -131,6 +131,9 @@
     > ^export\\b | c | レジストリの中身を、ファイルに書き出す
     regedit | m | レジストリを直す画面を開く
     regsvr32 | c | DLL を登録する
+    mshta | m | HTML で書いたアプリ（HTA）を動かす
+    > ^(https?:\\S+) | m | {1} から HTML で書いたアプリ（HTA）を取ってきて動かす
+    > ^([^\\s:]+\\.hta|[A-Za-z]:\\S+\\.hta) | m | HTML で書いたアプリ {1} を動かす
     cscript | m | VBScript や JScript のスクリプトを動かし、結果を文字で出す
     > (?:^|\\s)([^\\s/-]\\S*\\.(?:vbs|vbe|js|jse|wsf))(?=\\s|$) | m | スクリプト {1} を動かし、結果を文字で出す
     wscript | m | VBScript や JScript のスクリプトを動かす

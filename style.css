@@ -772,4 +772,3 @@ body.wide .site-header { max-width: 1500px; }
 
 /* 長い入力を打っている間の、まだ前の入力のものになっている説明 */
 .pending .board, .pending #error, .pending #script-result, .pending #script-error { opacity: 0.45; }
-.pending #script-result { pointer-events: none; }

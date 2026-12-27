@@ -247,5 +247,7 @@
     return { ...base, text, effect: 'm', what: text };
   }
 
-  root.CmdletShellCall = { of, ofText, ofTask, task, SCRIPT, HIDDEN };
+  // cmd の中だけにあるコマンドか
+  const isInner = (name) => Object.prototype.hasOwnProperty.call(CMD, String(name).toLowerCase());
+  root.CmdletShellCall = { isInner, of, ofText, ofTask, task, SCRIPT, HIDDEN };
 }(typeof window === 'undefined' ? globalThis : window));

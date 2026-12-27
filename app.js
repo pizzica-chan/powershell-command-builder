@@ -428,9 +428,9 @@
     }
     // dir /s のような cmd の書き方のままでは、引数を足しても動かない
     const hint = now.a.foreign(c);
-    if (hint && hint[4]) {
-      box.append(h('p', { class: 'hint', html: rich(`\u0001${hint[0]}\u0002 は cmd の書き方なので、PowerShell では動きません。PowerShell の書き方に直すと、引数を選んで組み立てられます。`) }),
-        h('div', { class: 'now-tools' }, h('button', { type: 'button', text: `${hint[4]} に直す`, 'data-key': 'native', onclick: () => { const { start } = current.nameNode; commit({ text: inputEl.value.slice(0, start) + hint[4] + inputEl.value.slice(B.tail(current)), at: start + hint[4].length }, { select: start }); focusKey('replace'); } })));
+    if (hint) {
+      box.append(h('p', { class: 'hint', html: rich(`\u0001${hint[0]}\u0002 は ${hint[3] || 'cmd'} の書き方なので、PowerShell では動きません。${hint[4] ? '下のボタンで、PowerShell で動く書き方に直せます。' : `PowerShell で${hint[1]}。上の欄で書き直してください。`}`) }),
+        !hint[4] ? '' : h('div', { class: 'now-tools' }, h('button', { type: 'button', text: `${hint[4]} に直す`, 'data-key': 'native', onclick: () => { const { start } = current.nameNode; commit({ text: inputEl.value.slice(0, start) + hint[4] + inputEl.value.slice(B.tail(current)), at: start + hint[4].length }, { select: start }); focusKey('replace'); } })));
       return box;
     }
     box.append(...whereForm(c), ...paramFields(c));
@@ -597,7 +597,7 @@
 
   // ---- 条件を作る（Where-Object） ----
 
-  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）'], ['-in', 'のどれかと同じ（a, b のように並べる）'], ['-notin', 'のどれとも違う（a, b のように並べる）'], ['-contains', 'を含む（項目に値がいくつも入るとき。文字の一部なら -like）'], ['-notcontains', 'を含まない（項目に値がいくつも入るとき）'], ['-is', 'の型である（[datetime] のように書く）']];
+  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）'], ['-in', 'のどれかと同じ（a, b のように並べる）'], ['-notin', 'のどれとも違う（a, b のように並べる）'], ['-contains', 'を含む（項目に値がいくつも入るとき。文字の一部なら -like）'], ['-notcontains', 'を含まない（項目に値がいくつも入るとき）'], ['-is', 'の型である（[datetime] のように書く）'], ['-isnot', 'の型ではない（[datetime] のように書く）']];
   function whereForm(c) {
     if (c.name !== 'Where-Object') return [];
     const props = propsOf(c.getKind);
@@ -766,6 +766,7 @@
     let r;
     if (mode === 'replace') {
       r = B.changeCommand(src, current, name);
+      turn++;
       if (r.lost.length) r.note = `${name} にはそのまま使えない ${r.lost.join(' ')} を外しました`;
     }
     else if (mode === 'new' || !current) { const t = src.trimEnd(); r = { text: t ? `${t}\n${name}` : name }; } else r = B.append(src, current, mode, name);

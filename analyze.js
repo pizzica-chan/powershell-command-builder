@@ -75,14 +75,19 @@
     const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
     const add = (name, w) => { const low = name.toLowerCase(); writes.set(low, [...(writes.get(low) || []), w]); };
     const nameOf = (v) => { const y = v && bare(v); return y && y.type === 'string' ? literal(y) : null; };
-    const pairsOf = (h) => (h && h.type === 'hash' ? h.pairs.map((p) => ({ name: literal(p.key), value: p.value ? only(p.value) : null })) : null);
-    // Set-Variable 名前 値。ほかの引数があれば、決まらないものとする
+    // [ordered]@{ } の中の @{ }
+    const inHash = (h) => { let y = h; while (y && y.type === 'cast' && /^(?:ordered|hashtable|(?:system\.)?collections\.hashtable)$/i.test(y.to.name || '')) y = bare(y.child); return y; };
+    const pairsOf = (x) => { const h = inHash(x); return (h && h.type === 'hash' ? h.pairs.map((p) => ({ name: literal(p.key), value: p.value ? only(p.value) : null })) : null); };
+    // Set-Variable 名前 値。範囲が決まらないときや、ほかの引数があるときは、決まらないものとする
+    const a0 = (v) => (v && bare(v).type === 'number' ? bare(v).text : '');
     function setter(x) {
       const spec = Bind.specOf('Set-Variable');
       const b = Bind.bind(spec, x.args);
       const n = b.get('Name') && nameOf(b.get('Name').value);
       const v = b.get('Value') && b.get('Value').value;
-      return n && v && !b.unknown.length && !b.splat && b.bound.length === 2 ? { name: n, node: v } : null;
+      const scope = b.get('Scope') ? nameOf(b.get('Scope').value) || a0(b.get('Scope').value) : 'local';
+      const known = b.bound.every((x) => x.param && /^(?:Name|Value|Force|Scope)$/.test(x.param.name)) && /^(?:local|0|script|global)$/i.test(scope);
+      return n && v && !b.unknown.length && !b.splat && known ? { name: n, node: v, wide: /^(?:script|global)$/i.test(scope) } : null;
     }
     root.PsParse.walk(ast, (x, parent) => {
       parents.set(x, parent);
@@ -104,6 +109,7 @@
             continue;
           }
           if (l.scope.toLowerCase() === 'env') continue;
+          if (l.scope.toLowerCase() === 'variable') { drop(l.name); continue; }
           left.add(l);
           const more = x.op === '+=' && to === l && value && pairsOf(bare(value));
           if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more }); add(l.name, { node: null, at: x, plus: true }); continue; }
@@ -124,19 +130,38 @@
         if (how === 'add' && key) edits.push({ name: low, at: x, pairs: [{ name: key, value: x.args[1] || null }] });
         else if (how === 'remove' && key) edits.push({ name: low, at: x, pairs: [], gone: key.toLowerCase() });
         else if (how === 'clear') edits.push({ name: low, at: x, pairs: [], gone: '*' });
+      } else if (x.type === 'member' && !x.static && /^(?:psvariable|invokecommand)$/i.test(nameOf(x.name) || '')) {
+        // $ExecutionContext.SessionState.PSVariable.Set('a', 1) と、InvokeCommand.InvokeScript(…)
+        const how = parent && parent.type === 'call' && parent.target === x ? String(nameOf(parent.name) || '').toLowerCase() : '';
+        const n = how && parent.args.length ? nameOf(parent.args[0]) : null;
+        if (/^psvariable$/i.test(nameOf(x.name)) ? !/^getvalue$/.test(how) : !/^(?:expandstring|getcommand|getcommands|getcmdlet|getcmdlets|newscriptblock)$/.test(how)) { if (n && /^(?:set|remove|get)$/.test(how)) drop(n); else wild.push(x); }
       } else if (x.type === 'command') {
         const name = String(literal(x.name) || '').toLowerCase();
         if ((x.inv === '.' && !(x.name && x.name.type === 'scriptblock')) || /^(?:invoke-expression|iex)$/.test(name)) wild.push(x);
         const set = /^(?:(?:set|new|clear|remove)-variable|sv|nv|clv|rv)$/.test(name);
+        // Get-Variable で取り出したものは、.Value に入れると、もとの変数が変わる。値を読むだけのときと、画面に出すだけのときは除く
+        if (/^(?:get-variable|gv)$/.test(name)) {
+          let up = parent;
+          let from = x;
+          while (up && /^(?:pipeline|cmdexpr|paren)$/.test(up.type) && !(up.type === 'pipeline' && up.elems.length > 1)) { from = up; up = parents.get(up); }
+          const reads = up && up.type === 'member' && up.target === from && /^value$/i.test(nameOf(up.name) || '') && !(parents.get(up) && parents.get(up).type === 'assign' && parents.get(up).left === up);
+          const shows = up && (/^(?:script|block|scriptblock)$/.test(up.type) || (up.type === 'pipeline' && up.elems.slice(up.elems.indexOf(from) + 1).every((y) => /^(?:format-\w+|f[tl]|out-\w+|select-object|select|sort-object|sort|where-object|where|\?)$/i.test(String(literal(y.name) || '')))));
+          if (!reads && !shows && !x.args.some((y) => y.type === 'param' && /^val/i.test(y.name))) {
+            const names = x.args.filter((y) => y.type !== 'param').flatMap((y) => (y.type === 'array' ? y.items : [y])).map(nameOf);
+            if (names.length && names.every((n) => n && !/[*?[]/.test(n))) names.forEach(drop); else wild.push(x);
+          }
+        }
+        // variable: に移ったあとは、名前だけで変数を変えられる
+        if (/^(?:set-location|push-location|cd|sl|chdir|pushd)$/.test(name) && x.args.some((y) => /^variable:/i.test(nameOf(y) || ''))) wild.push(x);
         const made = /^(?:(?:set|new)-variable|sv|nv)$/.test(name) && !(parent && parent.type === 'pipeline' && parent.elems[0] !== x) ? setter(x) : null;
-        if (made) { add(made.name, { node: made.node, at: x }); return; }
+        if (made) { add(made.name, { node: made.node, at: x, wide: made.wide }); return; }
         x.args.forEach((y, k) => {
           const v = y.type === 'param' ? y.value || x.args[k + 1] : y;
           if (v && v.type === 'var' && !v.splat) passed.add(v.name.toLowerCase());
           // -OutVariable a と、Set-Variable a。どの変数か分からなければ、すべてを疑う
           if (y.type === 'param' && /^(?:\w+variable|ov|ev|wv|iv|pv)$/i.test(y.name)) drop(String(nameOf(v) || '').replace(/^\+/, ''));
           else if (set && y.type !== 'param') { if (nameOf(y) === null) wild.push(x); else drop(nameOf(y)); }
-          const path = nameOf(y);
+          const path = nameOf(v);
           if (path && /^variable:/i.test(path)) drop(path.replace(/^variable:[\\/]?/i, ''));
         });
       }
@@ -151,9 +176,11 @@
     const inside = (x, y) => x.start <= y.start && y.end <= x.end;
     // . { } の中は、外側と同じ範囲で動く
     const dotted = (x) => { const p = x && x.type === 'scriptblock' && parents.get(x); return Boolean(p && p.type === 'command' && p.inv === '.' && p.name === x); };
-    // 使う所を含まない関数の中で入れた値は、外からは見えない
+    // & { } の中は、すぐに動くが、入れた変数は外からは見えない
+    const called = (x) => { const p = x && x.type === 'scriptblock' && parents.get(x); return Boolean(p && p.type === 'command' && p.inv === '&' && p.name === x); };
+    // 使う所を含まない関数や & { } の中で入れた値は、外からは見えない
     function local(at, use) {
-      for (let x = parents.get(at); x; x = parents.get(x)) if (x.type === 'function' && !inside(x, use)) return true;
+      for (let x = parents.get(at); x; x = parents.get(x)) if ((x.type === 'function' || called(x)) && !inside(x, use)) return true;
       return false;
     }
     // 使う所を含まない関数や { } の中か。いつ動くかは、書いてある順番では決まらない
@@ -161,12 +188,12 @@
       for (let x = parents.get(at); x; x = parents.get(x)) if (/^(?:function|scriptblock)$/.test(x.type) && !dotted(x) && !inside(x, use)) return true;
       return false;
     }
-    // 値を入れたあとに、必ず通る所か
-    function sure(at, use) {
+    // 値を入れたあとに、必ず通る所か。through なら、& { } の中も、必ず通る所とみなす（変数ではなく、変数の中身を変えるとき）
+    function sure(at, use, through = false) {
       if (use.start < at.end || !parents.has(use)) return false;
       for (let x = parents.get(at); x; x = parents.get(x)) {
         if (!parents.get(x) || x.end === undefined || /^(?:pipeline|cmdexpr|command|paren|assign|subexpr|arrayexpr|cast)$/.test(x.type)) continue;
-        if (dotted(x) || dotted(parents.get(x))) continue;
+        if (dotted(x) || dotted(parents.get(x)) || (through && (called(x) || called(parents.get(x))))) continue;
         if (!inside(x, use)) return false;
       }
       for (let x = use; x; x = parents.get(x)) {
@@ -175,7 +202,7 @@
         while (c && c.type !== 'command') c = c.type === 'param' ? parents.get(c) : null;
         if (c && (APART.test(String(literal(c.name) || '')) || c.args.some((y) => y.type === 'param' && /^pa/i.test(y.name)))) return false;
       }
-      return !wild.some((x) => x.start >= at.end && x.start < use.start && !inside(x, use));
+      return !wild.some((x) => (x.start >= at.end || apart(x, use)) && x.start < use.start && !inside(x, use));
     }
     // 使う所より後ろに書いてあっても、使う前に通ることがあるか。繰り返しや、あとで呼び出す { } と関数の中で使うとき
     function again(at, use, first) {
@@ -199,7 +226,7 @@
       if (v.scope || often.has(low)) return null;
       const w = last(low, v);
       if (!w || (writes.get(low) || []).some((x) => x.plus)) return null;
-      return { node: w.node, sure: w.sure && !(bare(w.node).type === 'hash' && (touched.has(low) || edits.some((e) => e.name === low))) };
+      return { node: w.node, sure: w.sure && !(inHash(bare(w.node)).type === 'hash' && (touched.has(low) || edits.some((e) => e.name === low))) };
     }
     // 同じ中身を指すことがある、ほかの変数
     function twins(low) {
@@ -226,6 +253,8 @@
       const others = twins(low);
       const names = new Set([low, ...others]);
       const handed = [...names].some((n) => passed.has(n));
+      // どの名前にも 1 度しか入れていなければ、$q = $p のあとは、どれも同じ中身を指す
+      const one = names.size > 1 && [...names].every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide && sure(writes.get(n)[0].at, v));
       let now = pairs;
       let maybe = [];
       const has = (list, n) => list.some((p) => p.name.toLowerCase() === n);
@@ -234,10 +263,13 @@
         // 関数に渡していれば、関数の中で変えることもある
         const lent = handed && !names.has(e.name) && local(e.at, v);
         if (!own && !names.has(e.name) && !lent) continue;
-        const away = lent || apart(e.at, v);
+        // & { } の中で同じ名前の変数を作り直していれば、別のもの
+        const hidden = (writes.get(e.name) || []).some((x) => local(x.at, v));
+        const shared = own || (one && names.has(e.name) && sure(writes.get(e.name)[0].at, e.at, true));
+        const away = lent || (apart(e.at, v) && (hidden || !sure(e.at, v, true)));
         if (own && !away && e.at.end <= w.at.start) continue;
         if (!away && e.at.start >= v.end && !again(e.at, v, w.at)) continue;
-        const real = own && !away && sure(e.at, v);
+        const real = shared && !away && sure(e.at, v, true);
         if (real) {
           now = now.filter((p) => e.gone !== '*' && p.name.toLowerCase() !== e.gone && !has(e.pairs, p.name.toLowerCase()));
           maybe = maybe.filter((p) => e.gone !== '*' && p.name.toLowerCase() !== e.gone && !has(e.pairs, p.name.toLowerCase()));

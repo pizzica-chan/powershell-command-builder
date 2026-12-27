@@ -68,7 +68,20 @@
   const lineOf = (i) => input.value.slice(0, i).split('\n').length;
   // スクリプトの中の場所を見せる
   function jump(range) {
-    if (timer) return;
+    if (timer) {
+      // まだ読み直していなければ、先に読み直し、打った分だけずらした所を見せる
+      const old = now.src;
+      render();
+      const src = input.value;
+      const most = Math.min(old.length, src.length);
+      let a = 0;
+      while (a < most && old[a] === src[a]) a++;
+      let b = 0;
+      while (b < most - a && old[old.length - 1 - b] === src[src.length - 1 - b]) b++;
+      const move = (i) => (i <= a ? i : i >= old.length - b ? i + src.length - old.length : a);
+      jump({ start: move(range.start), end: move(range.end) });
+      return;
+    }
     chosen = range;
     paint();
     const line = view.children[lineOf(range.start) - 1];
@@ -120,7 +133,7 @@
       summary();
       $('script-flow').replaceChildren(window.FlowApp.draw(now, {
         pick: (box, s) => { for (const x of document.querySelectorAll('.chosen')) x.classList.remove('chosen'); box.classList.add('chosen'); jump(s); },
-        open: act.openCommand,
+        open: (text) => { if (timer) { render(); toast('スクリプトを読み直しました。もう一度押してください'); } else act.openCommand(text); },
       }));
     }
     try { sessionStorage.setItem(STORE, input.value); } catch (_) { /* 残せなくても使える */ }

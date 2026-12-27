@@ -18,6 +18,9 @@
     const out = [];
     const add = (level, text) => out.push({ level, text });
     if (/^(?:python3?|py|node|perl|ruby|wscript|cscript)$/.test(n) && /\.(?:py|m?js|pl|rb|vbs|vbe|wsf|jse)(?=[\s"']|$)/i.test(args)) add('caution', HIDDEN);
+    if (n === 'mshta' && args.trim()) add('caution', /https?:/i.test(args) ? 'ネット上のファイルを取ってきて、中身を確かめないまま動かします' : HIDDEN);
+    if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
+    else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
     if (n === 'reg' && /^delete\b/i.test(args)) add('danger', 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
@@ -143,6 +146,10 @@
       if (n === 'new-scheduledtaskaction') later(root.CmdletShellCall.ofTask(c, a), x);
       if (/^(?:invoke-command|start-job|start-threadjob)$/.test(n) && c.bind.get('FilePath')) add('caution', x, HIDDEN);
       if (overwrites(c, n)) add('caution', x, OVER);
+      if (n === 'new-object' && val(c, 'TypeName') && val(c, 'ArgumentList')) {
+        const v = bare(val(c, 'ArgumentList'));
+        if ((P.opening(text(val(c, 'TypeName')), 'new', v.type === 'array' ? v.items : [v]) || {}).over) add('caution', x, OVER);
+      }
       if (/^(?:copy|move)-item$/.test(n) && (has(c, 'Force') || (n === 'copy-item' && /[^\\/.]\.\w+$/.test(text(val(c, 'Destination')) || ''))) && !HIVE.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('caution', x, `${n === 'copy-item' ? 'コピー先' : '移す先'}に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません`);
       if (n === 'copy-item' && has(c, 'Recurse')) {
         const [from, to] = [text(val(c, 'Path', 'LiteralPath')), text(val(c, 'Destination'))];
@@ -344,6 +351,7 @@
       const name = x.name.value.toLowerCase();
       const type = x.static && x.target.type === 'type' ? x.target.name.replace(/^System\./i, '').toLowerCase() : '';
       if (type === 'io.directory' && name === 'delete' && a.truth({ value: x.args[1] || { type: 'var', name: 'false', scope: '' } }) !== false) add('danger', x, 'フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません');
+      else if (type && (P.opening(type, name, x.args) || {}).over) add('caution', x, OVER);
       else if (type === 'io.file' && (/^(?:writeall\w+|create|createtext)$/.test(name) || (/^(?:copy|move)$/.test(name) && x.args[2] && a.truth({ value: x.args[2] }) !== false))) add('caution', x, OVER);
       else if (/^io\.(?:file|directory)$/.test(type) && name === 'delete') add('caution', x, '消したものはごみ箱に入らず、元に戻せません');
       if (!type && name === 'kill' && !x.args.length) {
@@ -360,6 +368,11 @@
         const op = base(x.op);
         const l = bare(x.left);
         const rr = bare(x.right);
+        // -shl と -shr は、公式の優先順位の表では比較より後だが、実際には同じ強さで、左から順に計算する
+        const under = x.left.type === 'binary' ? base(x.left.op) : '';
+        const SHIFT = /^sh[lr]$/;
+        const SAME = /^(?:eq|ne|gt|ge|lt|le|(?:not)?(?:like|match|contains|in)|is|isnot|replace|split|join|as)$/;
+        if ((SHIFT.test(op) && SAME.test(under)) || (SAME.test(op) && SHIFT.test(under))) add('pitfall', x, `${q(`-${under}`)} と ${q(`-${op}`)} は同じ強さなので、左から順に、${q(`(${a.textOf(x.left)})`)} を先に計算します。公式の優先順位の表とは違う動きなので、${q('( )')} を付けて書くほうが確かです`);
         if ((op === 'eq' || op === 'ne') && isVar(rr, /^null$/i) && l.type === 'var' && !isVar(l, /^(?:_|psitem|null|true|false)$/i)) add('pitfall', x, `${q('$null')} は左に書くほうが確かです（${q(`$null -${op} ${a.textOf(x.left)}`)}）。右に書くと、左が配列のときに、比べる代わりに絞り込みになります`);
         if (/^(?:not)?contains$/.test(op) && l.type === 'string') add('pitfall', x, `${q(`-${x.op}`)} は、配列の中に同じものがあるかを調べます。文字列の一部を探すなら ${q('-like "*文字*"')} か ${q('-match')} を使います`);
         if (/^(?:not)?like$/.test(op) && rr.type === 'string' && !(rr.parts || []).some((p) => p.type !== 'text') && !/[*?[]/.test(rr.value)) add('pitfall', x, `${q(`-${x.op}`)} の右に ${q('*')} がないので、全体が同じときだけ合います。一部を探すなら ${q(`"*${rr.value}*"`)} と書きます`);
