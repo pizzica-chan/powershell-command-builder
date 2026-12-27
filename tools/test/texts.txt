@@ -2181,7 +2181,7 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 # docker volume rm data
 [change]
 - コンテナのデータの置き場所（ボリューム）`data` を消す
-caution: 消したコンテナやデータは、元に戻せません
+danger: ボリュームの中のデータ（データベースの中身など）も消えて、元に戻せません
 
 # git commit -m "x"
 [change]
@@ -6012,7 +6012,7 @@ caution: Linux が動くのに要るものを、変えるか消します。ロ�
 # bash -c 'echo x > /etc/hosts'
 [maybe]
 - Linux のシェル（bash）で `echo x > /etc/hosts` を動かす
-caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+caution: システムやログインの設定のファイルです。今の中身は、すべて消えます。行を足すだけなら、>> か tee -a を使います。書き換えるなら、先に控えを取ります
 
 # bash -c 'echo x | sudo tee /etc/ssh/sshd_config'
 [maybe]
@@ -6193,7 +6193,6 @@ caution: 動かす中身は、ここからは分かりません。何が動く�
 # bash -c 'echo 3 > /proc/sys/vm/drop_caches'
 [maybe]
 - Linux のシェル（bash）で `echo 3 > /proc/sys/vm/drop_caches` を動かす
-caution: 動いている Linux の設定を、その場で変えます。値を間違えると、動きが遅くなったり、止まったりすることがあります
 
 # bash -c 'echo b > /proc/sysrq-trigger'
 [maybe]

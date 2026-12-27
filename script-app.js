@@ -3,7 +3,8 @@
   'use strict';
   /** @type {(id: string) => any} */
   const $ = (id) => document.getElementById(id);
-  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, shiftMarks, setSubs, subMarks } = window.Dom;
+  const { h, rich, esc, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, paintText, setSubs, subMarks } = window.Dom;
+  const { shiftMarks } = window.Own;
   const { explain, fixPrompt } = window.CmdletExplain;
   const STORE = 'powershell-command-builder-script';
 

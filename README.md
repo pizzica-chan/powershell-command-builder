@@ -56,6 +56,9 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
 | `app.js`、`script-app.js`、`flow-app.js` など | 画面 |
+| `dom.js`、`kind-app.js`、`local-html.js`、`style.css` | [Linux 版](https://github.com/pizzica-chan/linux-command-builder)と同じ中身にした、画面のファイル |
+| `own.js`、`own.css` | 同じ中身のファイルから使う、こちらだけの決まりと見た目 |
+| `tools/shared/` | Linux 版への横展開の漏れを見つける道具 |
 
 入力欄の文字列だけがもとのデータで、説明も組み立ての欄も、毎回そこから作り直します。
 
@@ -63,7 +66,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 
 コマンドの説明は `dict/cmdlets.js` の 1 行です。書き方は `dict/base.js` の冒頭にあります。引数の説明は `dict/params.js` に書きます。
 
-直したあとに、次を実行します。`ui-script.js` のほかは、Node.js だけで動きます。
+直したあとに、次を実行します。`ui-script.js` と `screen.js` のほかは、Node.js だけで動きます。
 
 ```
 node tools/test/texts.js
@@ -72,7 +75,9 @@ node tools/test/complete.js
 node tools/test/ui-script.js
 node tools/test/build.js
 node tools/test/robust.js
-node tools/test/unix.js
+node tools/shared/warnings.js
+node tools/shared/files.js
+node tools/shared/screen.js
 ```
 
 - `texts.js` は、例と `cases.txt` の説明の文が前と変わっていないかを調べます。意図して変えたときは、出た差を読んでから `--update` を付けて記録し直します
@@ -81,4 +86,12 @@ node tools/test/unix.js
 - `ui-script.js` は、スクリプトの欄の補完と字下げを、本物のブラウザで調べます。[Playwright](https://playwright.dev/) が要ります
 - `build.js` は、辞書のすべてのコマンドと引数で、組み立ての欄の操作を試します。ファイル名を付けると、組み立てたコマンドを JSON で書き出すので、本物の PowerShell の構文解析に渡して確かめられます
 - `robust.js` は、途中まで打ったものや文字の欠けたものを渡して、例外が出ないかを調べます。`+` などで 1 万個つないだ式も試します
-- `unix.js` は、Linux のシェルの注意が、`unix.txt` に書いたとおりに出るかを調べます
+- `warnings.js` は、`tools/shared/warnings.txt` の入力に、書いてある重さと種類の注意が出るかを調べます。Linux 版と同じ表を使います
+- `files.js` は、Linux 版と同じ中身にしたファイルが、ずれていないかを調べます。Linux 版が隣のフォルダーになければ、GitHub の main と比べます
+- `screen.js` は、同じ中身にした画面のファイルが、こちらで動くかを調べます。[jsdom](https://github.com/jsdom/jsdom) が要ります
+
+## Linux 版への横展開
+
+注意を足したり直したりしたときは、`tools/shared/warnings.txt` に試す入力と出るはずの注意を 1 行足し、Linux 版を隣のフォルダーに置いて `node tools/shared/warnings.js --both` を動かします。もう片方で「違う」と出た行が、横展開の漏れです。直すか、違いの列に理由か「未対応」を書いたら、`node tools/shared/files.js --copy` で表を写します。未対応の一覧は `--todo` で見られます。
+
+`tools/shared/files.txt` に並べたファイルは、両方で同じ中身にします。片方だけの違いは `own.js`、`own.css`、`tools/shared/app.js` に書きます。直したら `node tools/shared/files.js --copy` で写し、両方で `screen.js` を動かして、両方を push します。

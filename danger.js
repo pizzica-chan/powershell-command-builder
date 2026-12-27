@@ -21,6 +21,43 @@
 
   // Windows のプログラムの注意。args は、名前の後ろの文字列。list は、bash などの後ろを 1 語ずつに分けたもの（unix.js）
   // before は、パイプで渡ってくるもの（received）
+  // git の、変更が消えるもの。-f のあとに --no-force があれば、付けていないのと同じ
+  function gitRules(args) {
+    const out = [];
+    const add = (level, text) => out.push({ level, text });
+    const words = args.replace(/^(?:\s*(?:-[Cc]\s+\S+|--?\S+))+\s+/, '').trim().split(/\s+/).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
+    const sub = words.shift();
+    const dash = words.indexOf('--');
+    const opts = (dash < 0 ? words : words.slice(0, dash)).filter((w) => /^-./.test(w));
+    const names = (dash < 0 ? words : words.slice(0, dash)).filter((w) => !/^-./.test(w));
+    const on = (short, long) => opts.reduce((was, w) => (w === `--no-${long}` ? false : was || w === `--${long}` || (short !== '' && new RegExp(`^-[a-zA-Z]*${short}`).test(w))), false);
+    const LOSE = 'コミットしていない変更が消えて、元に戻せません';
+    if (sub === 'reset' && on('', 'hard')) add('danger', LOSE);
+    if (sub === 'clean' && (on('f', 'force') || on('i', 'interactive')) && !on('n', 'dry-run')) add('danger', LOSE);
+    if (sub === 'restore' && (!on('S', 'staged') || on('W', 'worktree')) && !on('p', 'patch')) add('danger', LOSE);
+    if (sub === 'checkout' && ((dash >= 0 && words.length > dash + 1) || names.includes('.') || on('f', 'force'))) add('danger', LOSE);
+    if (sub === 'push' && !on('n', 'dry-run')) {
+      if (on('f', 'force') || names.some((w) => /^\+[^:]/.test(w))) add('danger', 'リモートにあるほかの人の変更を、消してしまうことがあります');
+      else if (opts.some((w) => /^--force-with-lease/.test(w))) add('caution', 'リモートの履歴を書き換えます。ほかの人の変更が増えていれば、止まります');
+      if (on('', 'mirror')) add('danger', '手元にないブランチやタグが、リモートから消えます');
+      if (on('d', 'delete') || names.some((w) => /^\+?:./.test(w))) add('caution', 'リモートのブランチが消えます。ほかの人が使っていないかを、先に確かめます');
+    }
+    if (sub === 'branch' && on('D', '-')) add('caution', `まだ取り込んでいないコミットがあっても、ブランチが消えます。${q('-d')} なら、そのときは止まります`);
+    if (sub === 'stash' && /^(?:drop|clear)$/.test(names[0] || '')) add('caution', 'しまっておいた変更が消えて、元に戻しにくくなります');
+    return out;
+  }
+  // SQL の、表やすべての行が消えるもの
+  function sqlRules(n, args) {
+    const m = n === 'sqlite3' ? /^\s*\S+\s+(["'])([\s\S]*)\1/.exec(args) : n === 'sqlcmd' ? /(?:^|\s)-[Qq]\s*(["']?)([\s\S]*)\1/.exec(args) : /(?:^|\s)(?:-e|-c|--execute|--command)[\s=]*(["']?)([\s\S]*)\1/.exec(args);
+    const out = [];
+    // 文字列の中の言葉は、数えない
+    for (const one of m ? m[2].replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''").split(';') : []) {
+      if (/\bdrop\s+(?:table|database|schema)\b|\btruncate\b/i.test(one)) out.push('消したデータは、元に戻せません。先に、バックアップがあるかを確かめます');
+      else if (/\b(?:delete\s+from|update\s+\S+\s+set)\b/i.test(one) && !/\bwhere\b/i.test(one)) out.push(`${q('WHERE')} がないので、すべての行が${/\bdelete\b/i.test(one) ? '消えます' : '書き換わります'}。先に同じ条件の ${q('SELECT')} で、対象の行を確かめます`);
+    }
+    return [...new Set(out)];
+  }
+
   function nativeRules(n, args, list, before = null) {
     const out = [];
     const add = (level, text) => out.push({ level, text });
@@ -40,10 +77,26 @@
     if (n === 'vssadmin' && /^delete\b/i.test(args)) add('danger', 'シャドウコピーが消えて、前の状態に戻せなくなります');
     if (n === 'wsl' && /--unregister\b/i.test(args)) add('danger', 'その Linux の中のファイルが、すべて消えます');
     if (n === 'cipher' && /[/-]w\b/i.test(args)) add('caution', '消したファイルを、元に戻せなくなります');
-    if (n === 'git' && /^(?:reset\b.*--hard|clean\b.*-\w*f|push\b.*(?:--force(?!-)\b|\s-f\b)|checkout\s+(?:--\s+)?\.(?:\s|$)|restore\b(?!.*--staged))/i.test(args)) add('danger', /push/.test(args) ? 'リモートにあるほかの人の変更を、消してしまうことがあります' : 'コミットしていない変更が消えて、元に戻せません');
-    if (n === 'docker' && /prune|(?:^|\s)rm\b.*-\w*f|compose\s+down\b.*-v|^volume\s+rm\b/i.test(args)) add('caution', '消したコンテナやデータは、元に戻せません');
-    if (n === 'git' && /^push\b.*--force-with-lease/i.test(args)) add('caution', 'リモートの履歴を書き換えます。ほかの人の変更が増えていれば、止まります');
-    if (n === 'kubectl' && /^delete\b/i.test(args)) add('caution', '消したものは、元に戻せません。要るときは、作り直すことになります');
+    if (n === 'git') out.push(...gitRules(args));
+    if (n === 'docker' || n === 'podman') {
+      const volumes = /^volume\s+(?:rm|prune)\b|^system\s+prune\b.*\s--volumes\b|^compose\b.*\sdown\b.*\s(?:-v|--volumes)\b/.test(args);
+      if (volumes) add('danger', 'ボリュームの中のデータ（データベースの中身など）も消えて、元に戻せません');
+      else if (/prune|(?:^|\s)rm\b.*-\w*f/i.test(args)) add('caution', '消したコンテナやデータは、元に戻せません');
+    }
+    if (n === 'kubectl' && !/\s--dry-run(?:=(?!none)|\s|$)/.test(args)) {
+      if (/^delete\b/i.test(args)) {
+        if (/^delete\s+(?:ns|namespaces?|pvc?|persistentvolume(?:claim)?s?)\b|\s--all\b/i.test(args)) add('danger', 'その中のものや、保存しているデータも、すべて消えることがあり、元に戻せません');
+        else add('caution', '消したものは、元に戻せません。要るときは、作り直すことになります');
+      }
+      if (/^drain\b/i.test(args)) add('caution', 'そのマシンで動いている Pod が、すべて止まります。ほかのマシンに空きがあるかを、先に確かめます');
+    }
+    if (/^(?:terraform|tofu)$/.test(n)) {
+      if (/^destroy\b|^apply\b.*\s-destroy\b/.test(args)) add('danger', '作ったものが、すべて消えます。先に terraform plan -destroy で、何が消えるかを確かめます');
+      else if (/^apply\b.*\s-auto-approve\b/.test(args)) add('caution', '確かめる所がないので、思わぬものが消えても止められません。先に terraform plan の結果を確かめます');
+    }
+    if (/^(?:redis|valkey)-cli$/.test(n) && /(?:^|\s)FLUSH(?:ALL|DB)\b/i.test(args)) add('danger', 'データベースの中のキーが、すべて消えます。元に戻せません');
+    if (/^(?:mysql|mariadb|psql|sqlite3|sqlcmd)$/.test(n)) for (const t of sqlRules(n, args)) add('danger', t);
+    if ((n === 'gpg' && /(?:^|\s)--passphrase[\s=]+[^\s$-]/.test(args)) || (/^(?:mysql|mariadb)$/.test(n) && /(?:^|\s)(?:-p[^\s$]|--password=[^\s$])/.test(args))) add('caution', 'パスワードが、そのまま読める形でスクリプトや履歴に残ります');
     if (n === 'reg' && /^(?:add|import|restore)\b/i.test(args)) add('caution', 'レジストリの値を変えます。値を間違えると Windows やアプリが動かなくなることがあります。先に今の値をメモしておくと安心です');
     if (n === 'wevtutil' && /^(?:cl|clear-log)\b/i.test(args)) add('danger', '消した記録は、元に戻せません');
     if (n === 'schtasks' && /[/-]delete\b/i.test(args)) add('caution', '消したものは、元に戻せません。要るときは、作り直すことになります');

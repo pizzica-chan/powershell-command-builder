@@ -10,7 +10,7 @@ const out = process.argv[2];
 if (!out) throw new Error('出力するファイルの名前を書いてください');
 
 globalThis.window = globalThis;
-require(path.join(root, 'local-html.js'));
+for (const f of ['own.js', 'local-html.js']) require(path.join(root, f));
 const html = read('index.html');
 const files = Object.fromEntries(window.LocalHtml.filesIn(html).map((f) => [f, read(f)]));
 fs.writeFileSync(out, window.LocalHtml.build(html, files));

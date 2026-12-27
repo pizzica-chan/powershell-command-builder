@@ -22,7 +22,7 @@
   // すぐ後ろにプログラムを書くオプション
   const CODE = { python: /^-[a-zA-Z]*c$/, py: /^-c$/, perl: /^-[a-zA-Z0-9]*[eE]$/, ruby: /^-[a-zA-Z]*e$/, node: /^(?:-[ep]|-pe|--eval|--print)$/, php: /^-r$/ };
   // 付けても、プログラムを標準入力から読むことが変わらないオプション
-  const PLAIN = /^(?:-|-[uBEIsSObq]+|-[wWT]|--no-warnings|--input-type=\w+)$/;
+  const PLAIN = /^(?:--?|-[uBEIsSObq]+|-[wWT]|--no-warnings|--input-type=\w+)$/;
   /** 後ろに書いたプログラムが、何番目の言葉か。なければ -1 */
   function codeAt(name, args) {
     const own = CODE[(LANG.exec(name) || [])[1]];
@@ -104,8 +104,14 @@
       x.run(`${quote(plain(m[2]))} ${m[1] ? args.replace(/^\S+\s*/, '') : args}`);
     }
     if (/(?<![\w$])os\.(?:exec|(?:posix_)?spawn)[a-z]*\(\s*[A-Za-z_](?!s\.P_)/.test(bare)) lost = true;
+    // perl の system $cmd と、ruby の system cmd。かっこを書かないもの
+    if ((/^perl/.test(name) && /(?<![\w$@%&.:>])(?:system|exec)\s+(?!@ARGV\b)[$@]\w/.test(bare)) || (/^ruby/.test(name) && /(?<![\w$@.:])(?:system|exec)[ \t]+(?!(?:if|unless|or|and|do|rescue)\b)[@$]?[a-z_]\w*[ \t]*(?:$|[;\n}])/.test(bare))) lost = true;
     // ` ` と %x( ) と qx( ) は、中身をシェルで動かす
-    if (/^(?:perl|ruby|php)/.test(name)) for (const m of text.matchAll(/`((?:\\[\s\S]|[^`\\])*)`|(?:%x|\bqx)\s*(?:\(([^)]*)\)|\{([^}]*)\}|\/([^/]*)\/)/g)) if (bare[m.index] === m[0][0]) x.run(m[1] ?? m[2] ?? m[3] ?? m[4]);
+    if (/^(?:perl|ruby|php)/.test(name)) for (const m of text.matchAll(/`((?:\\[\s\S]|[^`\\])*)`|(?:%x|\bqx)\s*(?:\(([^)]*)\)|\{([^}]*)\}|\/([^/]*)\/)/g)) if (bare[m.index] === m[0][0]) {
+      // 中の変数は、中身の分からないものとみなす
+      const own = (m[1] ?? m[2] ?? m[3] ?? m[4] ?? '').replace(/#\{[^{}]*\}|\{\$[^{}]*\}|\$\{\w+\}|(?<!\\)[$@][A-Za-z_]\w*/g, '$_v');
+      if (/^\s*"?\$_v"?\s*$/.test(own)) lost = true; else x.run(own);
+    }
     // 文字列を、もう一度プログラムとして動かすもの
     for (const c of callsOf(code, python ? '(?<!\\.)(?:eval|exec)' : node ? '(?<!\\.)eval|new Function' : '(?<!\\.)eval')) {
       if (c.value !== null) program(name, c.value, x, deep + 1); else if (!/^\s*\)/.test(c.rest)) lost = true;

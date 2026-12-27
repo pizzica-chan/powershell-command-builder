@@ -19,7 +19,7 @@
 
   // ---------- オンとオフ ----------
 
-  const KEY = 'powershell-command-builder-kinds';
+  const KEY = `${window.Own.ID}-kinds`;
   let on = true;
   try { on = localStorage.getItem(KEY) !== 'off'; } catch (_) { /* 読めないブラウザでは、いつもオンで始める */ }
   const box = /** @type {HTMLInputElement | null} */ (document.getElementById('kinds-on'));

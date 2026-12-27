@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  const FILE_NAME = 'powershell-command-builder.html';
+  const FILE_NAME = `${window.Own.ID}.html`;
   const ICON = 'favicon.svg';
 
   // index.html の中で、ほかのファイルを読み込むタグ

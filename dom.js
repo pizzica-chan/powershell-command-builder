@@ -1,24 +1,30 @@
-/* 画面のどの部分でも使う、HTML を作る関数、知らせ、コピー、色分け */
+/*
+ * 画面のどの部分でも使う、HTML を作る関数、知らせ、コピー、色分け。
+ * Linux 版と PowerShell 版で同じ中身にする。版ごとに違うところは own.js に書く
+ */
 (function () {
   'use strict';
+
+  const { SUBS, SHELL, paintKinds } = window.Own;
 
   // ---------- HTML を作る ----------
 
   const ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ESC[c]);
   // 説明の文ではコードの部分を \u0001 と \u0002 で囲んである
-  // 短いコードは、-Path のハイフンのあとなどで行が分かれないようにする
+  // 短いコードは、オプションのハイフンのあとなどで行が分かれないようにする
   const rich = (s) => s.split('\u0001').map((x, k) => {
     if (!k) return esc(x);
     const [code, after = ''] = x.split('\u0002');
-        const depth = after.startsWith(' の出力') ? known.inner.get(code) : 0;
+    // `date` の出力、のように記号を外して書いた中身にも、同じ色を付ける
+    const depth = after.startsWith(' の出力') ? known.inner.get(code) : 0;
     const cls = [code.length < 24 && 'short', depth && subClass(depth)].filter(Boolean).join(' ');
     return `<code${cls ? ` class="${cls}"` : ''}>${markSubs(code)}</code>${esc(after)}`;
   }).join('');
 
-  // ---------- $( ) の範囲 ----------
+  // ---------- コマンド置換の範囲 ----------
 
-  // 今見ているコマンドやスクリプトに書いてある、$( ) の文字列と、入れ子の深さ
+  // 今見ているコマンドやスクリプトに書いてある、コマンド置換の文字列と、入れ子の深さ
   /** @type {{ whole: Map<string, number>, inner: Map<string, number> }} */
   const known = { whole: new Map(), inner: new Map() };
   // 画面（コマンドとスクリプト）ごとに覚えておく
@@ -53,32 +59,34 @@
     }
     return out;
   }
-  // 説明の中に書いたコードから、$( ) の範囲を探す。$( ごとに、) までの文字列を、知っているものと比べる
+  // 説明の中に書いたコードから、コマンド置換を探す。始まりの記号ごとに、終わりの記号までの文字列を、知っているものと比べる
   /** @param {string} text @param {number} from @param {number} to @param {SubRange[]} out */
   function findSubs(text, from, to, out) {
-    const re = /\$\(/g;
+    const re = new RegExp(SUBS, 'g');
     re.lastIndex = from;
     let m;
     while ((m = re.exec(text)) && m.index < to) {
+      const open = m[0];
+      const close = open.endsWith('(') ? ')' : open;
       let end = -1;
-      for (let at = text.indexOf(')', re.lastIndex), k = 0; at >= 0 && at < to && k < 50; at = text.indexOf(')', at + 1), k++) {
-        if (known.whole.has(text.slice(m.index, at + 1))) { end = at + 1; break; }
+      for (let at = text.indexOf(close, re.lastIndex), k = 0; at >= 0 && at + close.length <= to && k < 50; at = text.indexOf(close, at + 1), k++) {
+        if (known.whole.has(text.slice(m.index, at + close.length))) { end = at + close.length; break; }
       }
       if (end < 0) continue;
-      out.push({ start: m.index, end, depth: known.whole.get(text.slice(m.index, end)), open: 2, close: 1 });
-      findSubs(text, m.index + 2, end - 1, out);
+      out.push({ start: m.index, end, depth: known.whole.get(text.slice(m.index, end)), open: open.length, close: close.length });
+      findSubs(text, m.index + open.length, end - close.length, out);
       re.lastIndex = end;
     }
     return out;
   }
-  // コードを、$( ) の範囲に色を付けた HTML にする
+  // コードを、コマンド置換の範囲に色を付けた HTML にする
   /** @param {string} text */
   function markSubs(text) {
-    if (!known.whole.size || !text.includes('$(')) return esc(text);
+    if (!known.whole.size || !SUBS.test(text)) return esc(text);
     // 長いので「…」で終わらせたもの
     if (text.endsWith('…')) {
       const head = text.slice(0, -1);
-      for (const [whole, depth] of known.whole) if (whole.startsWith(head)) return paintSubs(text, subMarks([{ start: 0, end: text.length, depth, open: 2, close: 0 }], text.length));
+      for (const [whole, depth] of known.whole) if (whole.startsWith(head)) return paintSubs(text, subMarks([{ start: 0, end: text.length, depth, open: /** @type {RegExpExecArray} */ (SUBS.exec(text))[0].length, close: 0 }], text.length));
     }
     return paintSubs(text, subMarks(findSubs(text, 0, text.length, []), text.length));
   }
@@ -149,8 +157,8 @@
   /** @type {Record<EffectLevel, [string, string]>} */
   const EFFECTS = {
     read: ['参照のみ', 'ファイルや設定などを変えません。'],
-    shell: ['PowerShellの中だけ変わる', '今いる場所や変数など、今の PowerShell の中だけが変わります。閉じると元に戻ります。'],
-    maybe: ['場合による', '変更が起きるかどうかを、ここからは決められません。'],
+    shell: SHELL,
+    maybe: ['場合による', '変更が起きるかどうかをここからは決められません。'],
     change: ['変更あり', '実行すると、次の変更が起きることがあります。'],
   };
   const effectBadge = (level) => h('span', { class: `badge small ${level}`, text: EFFECTS[level][0] });
@@ -162,8 +170,8 @@
   // コマンドを解析した結果 now から、1 文字ごとの種類（tok- のあとに付ける名前）を作る。n は文字の数
   function tokenKinds(now, n) {
     const kind = new Array(n).fill('');
-    // 外側から塗って、内側のもので上書きする
-    for (const t of window.CommandKinds.tokens(now).slice().sort((a, b) => a.start - b.start || b.end - a.end)) for (let i = Math.max(0, t.start); i < t.end && i < n; i++) kind[i] = t.color;
+    const paint = (s, e, k) => { for (let i = Math.max(0, s); i < e && i < n; i++) kind[i] = k; };
+    paintKinds(now, paint);
     return kind;
   }
 
@@ -189,17 +197,6 @@
     }
     // 最後が改行のとき、textarea と高さをそろえる
     return html + (src.endsWith('\n') ? ' ' : '');
-  }
-
-  // 解析し直す前に、打った文字だけを先に出すときの印。変わった所の前と後ろは、前の印をそのまま使う。新しい文字は、何になるか分からないので、印を付けない
-  /** @param {string[]} marks @param {string} old marks を作ったときの文字 @param {string} src @returns {string[]} */
-  function shiftMarks(marks, old, src) {
-    const most = Math.min(src.length, old.length);
-    let a = 0;
-    while (a < most && src[a] === old[a]) a++;
-    let b = 0;
-    while (b < most - a && src[src.length - 1 - b] === old[old.length - 1 - b]) b++;
-    return [...marks.slice(0, a), ...new Array(src.length - a - b).fill(''), ...marks.slice(old.length - b)];
   }
 
   // ---------- 説明の一覧 ----------
@@ -239,5 +236,5 @@
     });
   }
 
-  window.Dom = { paintText, shiftMarks, stepList, rowList, alertEls, esc, rich, h, isTouch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
+  window.Dom = { paintText, stepList, rowList, alertEls, esc, rich, h, isTouch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
 })();

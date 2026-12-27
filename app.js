@@ -13,7 +13,8 @@
   const Net = window.NetText;
   const B = window.CommandBuilder;
   const EXAMPLES = window.CommandExamples;
-  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, shiftMarks, stepList, rowList, alertEls } = window.Dom;
+  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
+  const { shiftMarks } = window.Own;
   const { CATEGORIES } = Dict;
 
   const inputEl = $('command');

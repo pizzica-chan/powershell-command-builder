@@ -425,6 +425,10 @@
     sqlcmd | m | SQL Server に SQL を送る
     mysql | m | MySQL に SQL を送る
     psql | m | PostgreSQL に SQL を送る
+    mariadb | m | MariaDB に SQL を送る
+    sqlite3 | m | SQLite のデータベースのファイルに SQL を送る
+    redis-cli | m | Redis に命令を送る
+    valkey-cli | m | Valkey に命令を送る
     ffmpeg | c | 動画や音声を変換する
     > ^-(?:version|h|help|formats|codecs|encoders|decoders)\\b | r | ffmpeg の版や、使えるものの一覧を出す
     > ^-i\\s+(?:"[^"]*"|\\S+)$ | r | 動画や音声の情報を出す

@@ -166,7 +166,7 @@ button:disabled { opacity: 0.45; cursor: default; }
 .mode-switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 1px; }
 @media (forced-colors: active) {
   .mode-switch input:checked + span { outline: 2px solid Highlight; }
-  /* 色を決められた配色では、背景の色が消えるので、選んだものと誤りに線を付ける */
+  /* 色を決められた配色では背景の色が消えるので、選んだものと誤りに線を付ける */
   .chip[aria-pressed="true"], .complete-list li[aria-selected="true"], .row.current { outline: 2px solid Highlight; outline-offset: -2px; }
   .editor-view .hl, .editor-view .sel, .editor-view .err { forced-color-adjust: none; }
 }
@@ -348,7 +348,7 @@ textarea:focus, input:focus, select:focus, button:focus-visible, summary:focus-v
   .tool-buttons button { flex-shrink: 0; padding: 4px 8px; }
   .tool-buttons .examples-open { flex: 1 1 auto; min-width: 0; }
   /* iPhone の Safari は、文字が 16px より小さい入力欄を選ぶと画面を拡大する */
-  input[type="text"], input[type="search"], select, .field-row textarea { font-size: 16px; }
+  input[type="text"], input[type="search"], select { font-size: 16px; }
 }
 
 /* ---------- 意味 ---------- */
@@ -467,7 +467,6 @@ code {
 
 .field { display: grid; gap: 3px; }
 .field-row { display: flex; gap: 6px; align-items: center; }
-.field-row textarea { flex: 1; min-width: 0; width: 100%; padding: 4px 8px; font-family: var(--mono); font-size: 0.92rem; resize: vertical; }
 .field-row input[type="text"], .field-row select { flex: 1; min-width: 0; width: 100%; font-family: var(--mono); }
 .icon-button { padding: 2px 9px; color: var(--muted); flex-shrink: 0; }
 
@@ -480,7 +479,6 @@ code {
 .option-name { font-family: var(--mono); font-size: 0.85rem; color: var(--accent); margin-right: 8px; }
 .option-desc { font-size: 0.92rem; }
 .option .field-row { margin: 4px 0 4px 24px; }
-.option .waiting { margin: 0 0 4px 24px; }
 .option .field-row .value-name { font-size: 0.85rem; color: var(--muted); flex-shrink: 0; }
 
 details.more { margin-top: 8px; }
@@ -564,7 +562,6 @@ body.wide .site-header { max-width: 1500px; }
 .script-main.dropping { outline: 3px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
 .script-out, #script-result { display: grid; gap: 16px; min-width: 0; }
 .chip.add { border-style: dashed; font-family: inherit; color: var(--accent); }
-/* 補完の一覧（.complete）は、巻いて動く欄の外に置く */
 .script-area { position: relative; }
 .script-editors { position: relative; max-height: calc(100vh - 230px); min-height: 120px; overflow: auto; border-radius: 6px; }
 .script-editor { font-size: 0.9rem; }
@@ -655,7 +652,6 @@ body.wide .site-header { max-width: 1500px; }
 .code-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .code-row .code { flex: 1 1 auto; min-width: 0; padding: 2px 8px; border-radius: 4px; background: var(--bg); color: var(--muted); font-size: 0.82rem; white-space: pre-wrap; }
 .detail { flex: 0 0 auto; padding: 1px 4px; }
-/* 文の行数が変わっても、ボタンは 1 行目の右端に置く */
 .tag { display: inline-block; margin-left: 6px; padding: 0 8px; border-radius: 4px; background: var(--lit-bg); color: var(--muted); font-size: 0.8rem; }
 .tag.end { background: var(--text); color: var(--surface); }
 .box .alert, .ask .alert, .area > .alert { margin: 8px 0 0; font-size: 0.86rem; padding: 6px 10px; }
@@ -677,7 +673,6 @@ body.wide .site-header { max-width: 1500px; }
 .pill code { background: none; color: inherit; padding: 0; }
 .no > .branch-head .pill { background: var(--lit-bg); color: var(--muted); }
 .skip { margin: 0; color: var(--muted); font-size: 0.88rem; }
-
 
 .area { background: none; border-style: dashed; }
 .area-head { margin: 0 0 8px; color: var(--muted); font-size: 0.88rem; }
@@ -754,23 +749,8 @@ body.wide .site-header { max-width: 1500px; }
   .head-tools > .head-button, .now-tools button { padding: 5px 12px; }
   .option { padding: 8px 6px; }
   .option-head input { width: 18px; height: 18px; transform: translateY(3px); }
-  .option .field-row, .option .waiting { margin-left: 28px; }
+  .option .field-row { margin-left: 28px; }
   .pick { padding: 9px 8px; }
   details.more > summary { padding: 8px 0; }
   .icon-button { padding: 4px 12px; }
 }
-
-/* ---------- PowerShell 版で足したもの ---------- */
-/* PowerShell のコマンドの名前は長いので、名前の幅を広く取る */
-.pick:not(.example) { grid-template-columns: 13em minmax(0, 1fr); }
-@media (max-width: 560px) { .pick:not(.example) { grid-template-columns: minmax(0, 1fr); } }
-.where-form { display: grid; grid-template-columns: minmax(0, 1.3fr) auto minmax(0, 1fr) minmax(0, 1.3fr); gap: 6px; align-items: center; }
-.where-form select, .where-form input { width: 100%; min-width: 0; }
-.where-ga { color: var(--muted); font-size: 0.9rem; }
-@media (max-width: 560px) { .where-form { grid-template-columns: minmax(0, 1fr) auto; } .where-form input, .where-form select:last-child { grid-column: 1 / -1; } }
-.prop-chips { margin: 0 0 6px 24px; }
-.prop-chips .chip { font-family: inherit; padding: 1px 8px; font-size: 0.82rem; }
-.script-editor .err { background: var(--error-bg); text-decoration: underline wavy var(--error); }
-
-/* 長い入力を打っている間の、まだ前の入力のものになっている説明 */
-.pending .board, .pending #error, .pending #script-result, .pending #script-error { opacity: 0.45; }
