@@ -590,10 +590,11 @@
       for (const [x, k] of a.kinds) if (x.type === 'member' && x.target.end === at - m[2].length - 1) kind = k;
       if (!kind && m[1] === '$_') { const p = a.commands.filter((x) => x.start <= at && at <= x.end && x.getKind).pop(); kind = p ? p.getKind : ''; }
       const items = propItems(kind, low);
-      // 種類が分からないときは、文字列のメソッドを、文字列のときのものとして出す
-      if (!kind || kind.split('+').includes('string')) items.push(...[...Net.METHODS.keys()].filter((n) => n.startsWith(low) && (kind ? /^(?:to(?!string)|trim|split|replace|sub|starts|ends|contains$|index|pad)/ : /^(?:to|trim|split|replace|sub|add|starts|ends|contains|index|pad)/).test(n)).map((n) => ({ show: `${METHOD[n] || n}()`, text: `${METHOD[n] || n}(`, desc: kind || /^(?:to$|tostring|add|contains|index)/.test(n) ? '' : '文字列のときに使える', tail: '' })));
+      // 種類が分からないときは、何にでも使える ToString() だけを出す。打ち始めたら、文字列のメソッドも、文字列のときのものとして出す
+      const text = kind.split('+').includes('string');
+      if (!kind || text) items.push(...[...Net.METHODS.keys()].filter((n) => n.startsWith(low) && (text ? /^(?:to(?!string)|trim|split|replace|sub|starts|ends|contains$|index|pad)/ : low ? /^(?:to|trim|split|replace|sub|add|starts|ends|contains|index|pad)/ : /^tostring$/).test(n)).map((n) => ({ show: `${METHOD[n] || n}()`, text: `${METHOD[n] || n}(`, desc: text || /^(?:tostring|add|contains|index)/.test(n) ? '' : '文字列のときに使える', tail: '' })));
       if (/(?:^|\+)hash/.test(kind)) items.push(...['Add', 'Remove', 'Clear', 'Clone', 'ContainsKey'].filter((n) => n.toLowerCase().startsWith(low)).map((n) => ({ show: `${n}()`, text: `${n}(`, desc: '', tail: '' })));
-      return result(at - m[2].length, m[2], items);
+      return { ...result(at - m[2].length, m[2], items), ...(!kind && !low ? { note: '中身の種類が分からないので、項目の名前は出せません。打ち始めると、よく使うメソッドを出します' } : {}) };
     }
     if (!inside && (!c || (c.nameNode && at <= c.nameNode.end))) return commands(start, word);
     if (!c) return result(at, '', []);

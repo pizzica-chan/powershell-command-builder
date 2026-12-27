@@ -65,6 +65,8 @@ for (const [text, want] of [
   ['if ($c) { $z = gps } else { $z = gci }; $z | sort -Property C', ['CPU', 'Company', 'CreationTime']], ['$z = gsv; if ($c) { $z = gps } else { $z = gci }; $z.D', ['Directory', 'DirectoryName']], ['$z = gsv; if ($c) { $z = gps }; $z.D', ['DisplayName', 'DependentServices']], ['if ($c) { $z = gps; $z.D^ } else { $z = gci }', []],
   ['$z = gps; Remove-Variable z; $z.C', []], ['$z = gps; Clear-Variable -Name z; $z.C', []], ['$z = gps; $z[0].CP', ['CPU']], ['Set-Variable z (gps); $z.CP', ['CPU']], ['New-Variable -Name z -Value (gps); $z.CP', ['CPU']], ['$y, $z = (gci), (gps); $z.CP', ['CPU']], ['$z = @(); $z += gps; $z.CP', ['CPU']],
   ['$z = [pscustomobject]@{ Name = 1; Size = 2 }; $z.', ['Name', 'Size']], ['$z = @{ Aa = 1 }; $z.A', ['Aa', 'Add(']], ["gci | select -Property 'FullN^'", ['FullName']], ['gci | select -Property "FullN', ['FullName']], ['gci | select -Property "$a F', []],
+  // 種類が分からないときは、何にでも使えるものだけ。打ち始めたら、文字列のものも出す
+  ['$z = Get-Something; $z.', ['ToString(']], ['$z = Get-Something; $z.PadL', ['PadLeft(']], ['$z = Get-Content a -Encoding UTF8; $z.Len', ['Length']],
   // 別名は、付けたあとだけ。関数より先に働く
   ['Set-Alias zz Get-ChildItem\nz', ['zz']], ['z^\nSet-Alias zz Get-ChildItem', []], ['function F { Set-Alias zz Get-ChildItem }\nz', []], ['Set-Alias zz Get-ChildItem\nzz -Rec', ['-Recurse']], ['function gi { }\nfunction Zz-A($Abc) { }\nSet-Alias zz Zz-A\nzz -', ['-Abc']], ['New-Alias -Value Get-Item -Name zz; z', ['zz']],
   // 変数。コメントや文字列の中の名前は出さない

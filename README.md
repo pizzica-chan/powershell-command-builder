@@ -45,7 +45,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 |---|---|
 | `ps-parse.js` | PowerShell の構文を読んで木にする。読めない所は誤りとして返し、残りを読み続ける |
 | `cmdlets-data.js` | コマンドの引数の名前、型、順番、別名。`tools/cmdlets/gen.js` で作るので、直接は直さない。もとになる一覧にないものは `tools/cmdlets/extra.txt` に書く |
-| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI |
+| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI（`aws-ops.js` は操作の名前の一覧） |
 | `bind.js` | コマンドに書いた値が、どの引数に入るかを PowerShell と同じ決まりで決める |
 | `analyze.js` | 木から、コマンド、関数、パイプで渡るものの種類を調べる |
 | `aws.js` | `aws …` のオプションと値を読んで、文と注意を作る |

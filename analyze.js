@@ -681,7 +681,7 @@
       const low = c.name.toLowerCase();
       if (c.kind !== 'cmdlet') return '';
       if (low === 'get-childitem' && truth(c.bind.get('Name')) === true) return 'string';
-      if (low === 'get-content') return c.bind.get('AsByteStream') || c.bind.get('Encoding') ? '' : 'string';
+      if (low === 'get-content') return c.bind.get('AsByteStream') || (c.bind.get('Encoding') && !/^(?!byte$)\w+$/i.test(literal(c.bind.get('Encoding').value) || '')) ? '' : 'string';
       if (Net.OUTPUT[low]) return Net.OUTPUT[low];
       if (low === 'select-object') {
         const one = c.bind.get('ExpandProperty');

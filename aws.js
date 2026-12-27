@@ -340,6 +340,8 @@
       if (k === null || /^file:/.test(k) || k.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(k)) add('pitfall', `AWS CLI 2 では、${q('--payload')} の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。${q('--cli-binary-format raw-in-base64-out')} を付けるか、ファイルに書いて ${q('fileb://ファイル')} の形で渡します`, payload);
     }
     if (service && !names.has(service) && !fail) add('pitfall', `${q(service)} という名前のサービスは、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.service);
+    const all = root.CmdletDict.aws.all.get(service);
+    if (all && op && op !== 'help' && !spec && !all.has(op) && !fail) add('pitfall', `${q(service)} に ${q(op)} という操作は、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.op);
     if (get('no-verify-ssl')) add('caution', '相手が本物の AWS かを確かめずにつなぎます', get('no-verify-ssl').at);
     for (const o of r.opts) {
       if (o.eaten) add('pitfall', `${q(o.written)} の値がないので、次の ${show(o.eaten)} が値になります。${show(o.eaten)} は効きません${o.eaten.s === '--dryrun' ? '。確かめるだけのつもりでも、本当に実行されます' : ''}`, o.at);

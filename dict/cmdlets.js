@@ -278,7 +278,7 @@
     Add-WindowsDriver | c | イメージ {Path} にドライバー[Driver: {Driver} ]を入れる[Recurse:（中のフォルダーのものも）] | Windows のイメージにドライバーを入れる
     Remove-WindowsDriver | c | イメージ {Path} からドライバー[Driver: {Driver} ]を消す | Windows のイメージからドライバーを消す
     Repair-WindowsImage | m | [Online:今動いている Windows の][Path:イメージ {Path} の]部品が壊れていないかを[RestoreHealth:調べて、直す][!RestoreHealth:調べる] | Windows の部品が壊れていないかを調べて直す
-    Get-WindowsImage | r | [Mounted:今開いている Windows のイメージ][!Mounted:{ImagePath} に入っている Windows のイメージ]の一覧を出す | Windows のイメージ（.wim など）の情報を出す
+    Get-WindowsImage | r | [Mounted:今開いている ][ImagePath:{ImagePath} に入っている ]Windows のイメージの一覧を出す | Windows のイメージ（.wim など）の情報を出す
     Get-WindowsImageContent | r | イメージ {ImagePath} に入っているファイルの一覧を出す | Windows のイメージに入っているファイルの一覧を出す
     Mount-WindowsImage | c | イメージ[ImagePath: {ImagePath} ]をフォルダー {Path} に[ReadOnly:開く（読むだけ）][!ReadOnly:開いて、中身を変えられるようにする] | Windows のイメージを、フォルダーに開く
     Dismount-WindowsImage | c | {Path} に開いた Windows のイメージを閉じる[Save:（変えた所を保存する）][Discard:（変えた所は捨てる）] | 開いた Windows のイメージを閉じる

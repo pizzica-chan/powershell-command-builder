@@ -380,6 +380,20 @@
     > ^-c\\b | m | 書いた Python のコードを動かす
     > ^([^\\s-]\\S*) | m | Python のスクリプト {1} を動かす
     > ^(?:--version|-V)$ | r | Python の版を出す
+    perl | m | Perl を動かす
+    > ^(?:-v|--version)$ | r | Perl の版を出す
+    > (?:^|\\s)-[a-zA-Z]*[eE]\\s | m | 書いた Perl のコードを動かす
+    > ^([^\\s-]\\S*) | m | Perl のスクリプト {1} を動かす
+    ruby | m | Ruby を動かす
+    > ^(?:-v|--version)$ | r | Ruby の版を出す
+    > (?:^|\\s)-[a-zA-Z]*e\\s | m | 書いた Ruby のコードを動かす
+    > ^([^\\s-]\\S*) | m | Ruby のスクリプト {1} を動かす
+    php | m | PHP を動かす
+    > ^(?:-v|--version)$ | r | PHP の版を出す
+    > (?:^|\\s)-r\\s | m | 書いた PHP のコードを動かす
+    > ^([^\\s-]\\S*) | m | PHP のスクリプト {1} を動かす
+    ncat | m | ネットワークの相手と、文字やデータを直にやり取りする
+    nc | m | ネットワークの相手と、文字やデータを直にやり取りする
     py | m | Python を動かす
     > ^(?:-0p?|--list(?:-paths)?)$ | r | 入っている Python の一覧を出す
     > ^(?:-[\\d.]+\\s+)?([^\\s-]\\S*) | m | Python のスクリプト {1} を動かす
@@ -491,6 +505,8 @@
     last = { name, effect, sum, forms: [] };
     NATIVE.set(name.toLowerCase(), last);
   }
+
+  NATIVE.set('python3', { ...NATIVE.get('python'), name: 'python3' });
 
   // 名前（.exe などの拡張子はあってもなくてもよい）から探す。PowerShell の別名と同じ名前は、.exe まで書いたときだけ
   function nativeOf(name) {

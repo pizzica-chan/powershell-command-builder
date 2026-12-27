@@ -657,6 +657,8 @@
 
     const LONG = 30;
     const MANY = 200;
+    // 長く並べたものは、はじめのほうだけの行にする
+    const some = (l, f, what) => (l.length > MANY ? [...l.slice(0, LONG).flatMap(f), row({ start: l[LONG].start, end: l[l.length - 1].end }, `同じように、あと ${l.length - LONG} 個の${what}が続く`)] : l.flatMap(f));
     // 式の中の、説明の要る所を並べる
     function exprRows(x, o = {}) {
       if (!x) return [];
@@ -679,7 +681,7 @@
         case 'string': {
           if (o.prop && literal(x) !== null) { const t = P.propText(literal(x), o.prop.trim()); return t ? [row(x, `${t}の項目`, { kind: 'arg' })] : []; }
           const parts = (x.parts || []).filter((p) => p.type !== 'text');
-          const kids = parts.flatMap((p) => go(p));
+          const kids = some(parts, (p) => go(p), '値');
           if (x.kind === 'bare' || o.quiet) return kids;
           if (x.here) return [row(x, `何行にもわたる文字列${x.kind === 'single' ? '（中の $ は、そのままの文字）' : ''}`, { kids })];
           return [row(x, parts.length ? '文字列。中の変数などは、値に置き換わる' : '文字列', { kids })];
@@ -715,7 +717,7 @@
           const sides = (long ? [steps[0].left, ...steps.map((y) => y.right)] : [x.left, x.right]).flatMap((y) => { const z = bare(y); return (z.type === 'member' && P.isIt(bare(z.target))) || (z.type === 'var' && !/^_$/.test(z.name)) || z.type === 'string' || z.type === 'type' ? (z.type === 'string' ? go(z).flatMap((r) => r.kids) : []) : go(y); });
           const patternOf = (y) => (isRegex(opOf(y)) ? literal(y.right.type === 'array' ? y.right.items[0] : y.right) : null);
           const t = patternOf(x);
-          if (long && steps.every((y) => opOf(y) === 'replace')) return [row(x, verb(x), { kids: [...go(steps[0].left).filter((r) => r.kind !== 'expand'), ...steps.map((y) => row({ start: y.opStart, end: y.end }, P.replacing(y), { note: patternOf(y) ? regexNote(patternOf(y)) : '' }))] })];
+          if (long && steps.every((y) => opOf(y) === 'replace')) return [row(x, verb(x), { kids: [...go(steps[0].left).filter((r) => r.kind !== 'expand'), ...some(steps.map((y) => ({ y, start: y.opStart, end: y.end })), ({ y, start, end }) => [row({ start, end }, P.replacing(y), { note: patternOf(y) ? regexNote(patternOf(y)) : '' })], '置き換え')] })];
           const l = /like$/.test(op) ? literal(x.right) : null;
           return [row(x, isCmp && !/から、.*ものだけを取り出す$/.test(verb(x)) ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? [regexNote(t), /^(?:not)?match$/.test(op) && /[a-z]/i.test(t.replace(/\\./g, '')) && !/^-?c/i.test(x.op) ? '大文字と小文字は区別しない' : '', op === 'match' && bare(x.left).type !== 'array' ? `見つかった部分は ${q('$Matches')} に入る` : ''].filter(Boolean).join('。') : l ? wild(l) : '', kids: sides })];
         }
@@ -725,15 +727,15 @@
           return v ? [row(x, v, { kids: go(x.child).filter((r) => r.kind !== 'expand') })] : go(x.child);
         }
         case 'ternary': return [row(x, verb(x), { kids: [...go(x.cond), ...go(x.yes), ...go(x.no)] })];
-        case 'array': return x.items.flatMap((y) => exprRows(y, o));
+        case 'array': return some(x.items, (y) => exprRows(y, o), '値');
         case 'arrayexpr': return x.body.length ? [...(o.quiet ? [] : [row({ start: x.start, end: x.start + 2 }, '中の結果を、必ず配列にする', { kind: 'op' })]), ...x.body.flatMap(rowsOf)] : [row(x, '空の配列')];
         case 'subexpr': return [row({ start: x.start, end: x.end }, '中を動かした結果に置き換わる', { kind: 'expand', kids: x.body.flatMap(rowsOf) })];
         case 'paren': return only(x.inner) ? go(only(x.inner)) : rowsOf(x.inner);
-        case 'hash': return x.pairs.flatMap((p) => {
+        case 'hash': return some(x.pairs, (p) => {
           const v = only(p.value);
           const k = literal(p.key);
           return [row(p, `${code(p.key)} は ${v ? noun(v) + (o.level ? P.levelOf(p.key, v) : '') : code(p.value)}`, { kids: v ? go(v).filter((r) => r.kids.length || r.kind === 'expand' || v.type === 'scriptblock') : rowsOf(p.value), hashKey: k })];
-        });
+        }, '組');
         case 'scriptblock': return [row(x, 'あとで動かすコマンド', { kids: blockRows(x.body) })];
         case 'type': return [row(x, Net.typeText(x.name) ? `${Net.typeText(x.name)}の型` : '型')];
         case 'cast': {

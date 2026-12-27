@@ -28,7 +28,7 @@
     if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
     else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
     if (n === 'rm.exe') out.push(...rules(`rm ${args}`));
-    if (SHELL.test(n) || n === 'ssh') out.push(...(list ? unixWords([{ text: n }, ...list]) : rules(`${n} ${args}`)));
+    if (SHELL.test(n) || /^(?:ssh|ncat|nc)$/.test(n) || (list && Object.hasOwn(root.CmdletUnix.CODE, n.replace(/\d+$/, '')))) out.push(...(list ? unixWords([{ text: n }, ...list]) : rules(`${n} ${args}`)));
     if (n === 'wsl' && !/^\s*-(?:l|-list|-status|-version|-install|-shutdown|t|-terminate|-unregister|-update|-help|s|-set-\S+|-import|-export|-mount|-unmount)\b/.test(args)) out.push(...rules(args.replace(WSL, '')));
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
