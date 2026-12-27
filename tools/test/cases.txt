@@ -442,3 +442,56 @@ $f = Get-Item a.txt; $w = [IO.StreamWriter]::new($f.FullName)
 $w = [IO.StreamWriter]::new([string]$x)
 $w = [IO.StreamWriter]::new($r.GetRequestStream())
 (Get-Item a.txt).AppendText()
+start "title" notepad a.txt
+start "my app" "C:\Program Files\a.exe"
+start "title" cmd /c del /s C:\work\*
+start "title" /min notepad.exe
+start /min notepad.exe
+start /max /wait notepad.exe a.txt
+start /d C:\work notepad
+start "" notepad.exe
+start "" "C:\a b\c.exe"
+start "" https://example.com
+start "notepad" a.txt
+start "winword" /safe
+start "chrome" https://example.com
+start "title" /b cmd /c dir
+Start-Process del
+Start-Process rm -ArgumentList '-rf','/work'
+Start-Process rm 'C:\work' 
+Start-Process del 'C:\a.txt'
+Start-Process cmd -ArgumentList '/c del a.txt'
+start rm a.txt
+start ls
+Invoke-Item https://example.com/x.hta
+Invoke-Item C:\x.hta
+Invoke-Item .\a.ps1
+Invoke-Item a.txt
+ii .\setup.exe
+Start-Process C:\x.hta
+Start-Process https://example.com/x.hta
+C:\x.hta
+Start-Process https://example.com
+[IO.File]::AppendText('a.txt')
+[IO.File]::OpenText('a.txt')
+$r = [IO.File]::OpenText('a.txt'); $r.ReadToEnd(); $r.Close()
+Get-Content --% a.txt
+Copy-Item --% a.txt b.txt
+Write-Output --% %USERPROFILE%
+start /min "title" del a.txt
+start /wait "C:\a.exe"
+start /wait setup.exe /s /b
+start "title" cmd /c "del 'a b.txt'"
+start "title" /high notepad.exe
+start "title" notepad.exe $x
+start "title"
+start notepad /wait
+Start-Process Get-Process
+Start-Process sort
+Start-Process where 'notepad'
+Start-Process code
+Get-ChildItem -Recurse --% C:\
+$p=@{Path="C:\x"}; $r=$p; $r.WhatIf=$true; Remove-Item @p
+$r=$p; $r.WhatIf=$true; $p=@{Path="C:\"; Recurse=$true}; Remove-Item @p
+$p=@{Path="a"}; $q0=$p; $q0.Recurse=$true; Remove-Item @p; $q1=$p; $q1.Force=$true; Remove-Item @p
+$q=$p; $p=@{Path="a"}; $q.WhatIf=$true; Remove-Item @p

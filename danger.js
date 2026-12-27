@@ -155,12 +155,24 @@
         if (from && to && !/[*?]/.test(from) && !/[\\/]$/.test(to)) add('pitfall', x, `${q(to)} がもうあるときは、その中に ${q(from.replace(/[\\/]+$/, '').replace(/^.*[\\/]/, '') || from)} というフォルダーができます。ないときは、${q(to)} がコピーしたフォルダーになります。中身だけをコピーするなら ${q(`${from.replace(/[\\/]+$/, '')}\\*`)} と書きます`);
       }
       if (n === 'move-item' && /^(?:env|variable|alias|function):/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('pitfall', x, `${q('Move-Item')} は、環境変数や変数などには使えず、エラーになります。名前を変えるなら ${q('Rename-Item')} を使います`);
+      if (n === 'invoke-item') {
+        const t = text(val(c, 'Path', 'LiteralPath')) || '';
+        if (/^https?:/i.test(t)) add('pitfall', x, `${q('Invoke-Item')} は、ネット上のものを開けず、エラーになります。ブラウザで開くなら ${q('Start-Process')} を使います`);
+        // .ps1 は、動かさずにエディターで開く
+        else if (root.CmdletShellCall.SCRIPT.test(t) && !/\.psm?1$/i.test(t)) add('caution', x, HIDDEN);
+      }
       if (n === 'start-process') {
         if (!inner(c, x) && root.CmdletShellCall.SCRIPT.test(a.guess(val(c, 'FilePath')) || '')) add('caution', x, HIDDEN);
         // Start-Process mshta -ArgumentList … のように、プログラムを別に動かすとき
         const app = inner(c, x) ? null : root.CmdletDict.nativeOf((a.guess(val(c, 'FilePath')) || '').replace(/^.*[\\/]/, ''));
         const list = bare(val(c, 'ArgumentList'));
         if (app) for (const w of nativeRules(app.name, (list ? (list.type === 'array' ? list.items : [list]) : []).map((y) => a.guess(y) ?? a.textOf(y)).join(' '))) add(w.level, x, w.text);
+        // del や Get-Process は、プログラムではないので、別には動かせない
+        const what = text(val(c, 'FilePath')) || '';
+        if (/^[\w-]+$/.test(what) && !app && (root.CmdletShellCall.isInner(what) || root.CmdletBind.aliases.has(what.toLowerCase()) || root.CmdletBind.specOf(what))) {
+          if (/^(?:rm|rmdir)$/i.test(what) && list) add('caution', x, `${q(what)} は PowerShell の別名で、プログラムではないので、ふつうの Windows ではエラーになります。Git や Linux の ${q(what)} があると、それが動いて、消したものは元に戻せません`);
+          else add('pitfall', x, `${q(what)} は、${root.CmdletBind.specOf(what) ? 'PowerShell のコマンド' : root.CmdletShellCall.isInner(what) ? 'cmd の中だけにあるコマンド' : 'PowerShell の別名'}で、プログラムではないので、${q('Start-Process')} では動かせず、エラーになります`);
+        }
         if (/^runas$/i.test(text(val(c, 'Verb')) || '')) add('caution', x, '管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください');
       }
       if (n === 'set-mppreference' && c.bind.bound.some((b) => b.param && /^Disable/.test(b.param.name) && a.truth(b) !== false)) add('danger', x, 'ウイルス対策の一部が切れます');

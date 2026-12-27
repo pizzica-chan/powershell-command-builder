@@ -202,7 +202,9 @@
           }
           const o = low === 'new-object' && P.openingBy(c);
           if (o) t = o.text;
-          if (c.node.args.some((x) => a.textOf(x) === '--%')) t = `${t}（${q('--%')} は、ただの文字として渡る）`;
+          // --% より後ろは、引数の名前も含めて、1 つの文字列になる
+          const stop = c.node.args.findIndex((x) => a.textOf(x) === '--%');
+          if (stop >= 0) { const after = c.node.args.slice(stop).map((x) => q(a.textOf(x))); t = `${c.info.sum.split('。')[0]}（${stop ? `${q(src.slice(c.node.args[0].start, c.node.args[stop - 1].end))} を付けて、` : ''}${after.join(' と ')} を${after.length > 1 ? '、どちらも' : ''}ただの文字として受け取る）`; }
           if (on(c.bind.get('NoClobber'))) t = t.replace('もとの中身は消える', 'もうあれば、書き込まずにエラーになる');
           // 名前を { } で決めるとき
           if (low === 'rename-item' && c.bind.get('NewName') && c.bind.get('NewName').value && c.bind.get('NewName').value.type === 'scriptblock') t = t.replace(/ を \u0001[^\u0002]*\u0002 に変える/, ' を、次のように決めたものに変える').replace(/名前を \u0001[^\u0002]*\u0002 に変える/, '名前を、次のように決めたものに変える');
@@ -841,6 +843,42 @@
       for (const p of x.pairs) { const t = literal(p.key); if (t === null) continue; if (seen.has(t.toLowerCase())) say2(`${q('@{ }')} の中に、${q(t)} を 2 回書いています`, p.key); seen.add(t.toLowerCase()); }
     });
     // dir /s や kill -9 のような、cmd や Linux でのオプション
+    // cmd の start の書き方。start ["題名"] [/オプション] 動かすもの 引数 …
+    function startHint(c) {
+      const START = { wait: '-Wait', w: '-Wait', b: '-NoNewWindow', min: '-WindowStyle Minimized', max: '-WindowStyle Maximized', d: '-WorkingDirectory' };
+      const args = c.node.args;
+      const str = (x) => x && x.type === 'string';
+      const isOpt = (x) => str(x) && x.kind === 'bare' && /^\/(?:wait|w|b|min|max|d|i|low|normal|high|realtime|abovenormal|belownormal|separate|shared)$/i.test(x.value);
+      const program = (x) => str(x) && !/^\w+:\/\//.test(literal(x) || '') && (/\.(?:exe|com|bat|cmd|msi)$/i.test(literal(x) || '') || Boolean(Dict.nativeOf(literal(x) || '')));
+      const inner = (x) => str(x) && x.kind === 'bare' && root.CmdletShellCall.isInner(x.value);
+      const opts = [];
+      const extra = [];
+      let title = null;
+      let dir = null;
+      let k = 0;
+      for (; k < args.length; k++) {
+        const x = args[k];
+        if (isOpt(x)) { opts.push(x); if (/^\/d$/i.test(x.value) && args[k + 1]) { k++; dir = args[k]; } continue; }
+        // はじめの " " は、窓の題名。パスやプログラムの名前なら、動かすものとみなす
+        const next = args[k + 1];
+        if (!title && str(x) && x.kind !== 'bare' && next && !/[\\/]|\.\w{2,4}$/.test(x.value || '') && !Dict.nativeOf(x.value || '') && (!x.value || opts.length || isOpt(next) || inner(next) || program(next))) { title = x; continue; }
+        break;
+      }
+      const target = args[k];
+      if (!target || !(title || opts.length || inner(target))) return null;
+      const odd = [...(title ? [title] : []), ...opts];
+      const rest = src.slice(target.start, args[args.length - 1].end);
+      const label = `start ${src.slice(args[0].start, (inner(target) ? target : args[k - 1]).end)}`;
+      if (inner(target)) return [label, `は ${q(`cmd /c ${rest}`)} です（${q('start')} は ${q('Start-Process')} の別名で、${q(target.value)} は cmd の中だけにあるコマンドです）`, target, '', `cmd /c ${rest}`, odd];
+      // 動かすものより後ろは、まとめて -ArgumentList に渡す
+      const tail = args.slice(k + 1);
+      const words = tail.length ? src.slice(tail[0].start, tail[tail.length - 1].end) : '';
+      for (const x of opts) { const t = START[x.value.slice(1).toLowerCase()]; if (t && !extra.includes(t)) extra.push(t === '-WorkingDirectory' ? `${t} ${dir ? a.textOf(dir) : ''}` : t); }
+      const known = opts.every((x) => START[x.value.slice(1).toLowerCase()]) && args.every(str) && !/[$`]/.test(words);
+      const text = ['Start-Process', a.textOf(target), ...(words ? [`-ArgumentList '${words.replace(/'/g, "''")}'`] : []), ...extra].join(' ');
+      const why = title ? `。このままでは、${q(a.textOf(title))} を、窓の題名ではなく、動かすものとして読みます` : '';
+      return [label, `は ${q(known ? text : ['Start-Process 動かすもの', ...extra].join(' '))} です${why}`, title || opts[0], '', known ? text : '', odd];
+    }
     function cmdHint(c) {
       if (!c.alias) return null;
       const w = String(c.word).toLowerCase();
@@ -851,19 +889,11 @@
         const force = /^-(?:9|(?:SIG)?KILL)$/i.test(sig[0]) ? ' -Force' : '';
         return [`kill ${sig[0]}`, `は ${q(`Stop-Process -Id 番号${force}`)} です`, c.node.args[0], 'Linux', ids.length && ids.every((x) => /^\d+$/.test(x)) ? `Stop-Process -Id ${ids.join(', ')}${force}` : '', [c.node.args[0]]];
       }
-      // start del … のように、cmd の中だけにあるコマンドは、start では動かせない
-      // cmd の start "題名" del … では、はじめの " " は窓の題名になる。パスやプログラムの名前なら、動かすものとみなす
-      const [t0] = c.node.args;
-      const title = w === 'start' && t0 && t0.type === 'string' && t0.kind !== 'bare' && !/[\\/]|\.\w{2,4}$/.test(t0.value || '') && !Dict.nativeOf(t0.value || '') ? t0 : null;
-      const first = w === 'start' && c.node.args.find((x) => x !== title && !(x.type === 'string' && (/^\/[a-z]/i.test(x.value) || !x.value)));
-      if (first && first.type === 'string' && first.kind === 'bare' && root.CmdletShellCall.isInner(first.value)) {
-        const rest = `cmd /c ${src.slice(first.start, c.node.args[c.node.args.length - 1].end)}`;
-        return [`start ${title && title.value ? `${a.textOf(title)} ` : ''}${first.value}`, `は ${q(rest)} です（${q('start')} は ${q('Start-Process')} の別名で、${q(first.value)} は cmd の中だけにあるコマンドです）`, first, '', rest, c.node.args.filter((x) => x === title || (x.type === 'string' && /^\/[a-z]/i.test(x.value)))];
-      }
+      if (w === 'start') return startHint(c);
       const H = {
         dir: { s: 'Get-ChildItem -Recurse', b: 'Get-ChildItem -Name', a: 'Get-ChildItem -Force', ad: 'Get-ChildItem -Directory', 'a:d': 'Get-ChildItem -Directory', od: 'Get-ChildItem | Sort-Object LastWriteTime', 'o:d': 'Get-ChildItem | Sort-Object LastWriteTime', w: 'Get-ChildItem | Format-Wide' },
         del: { s: 'Remove-Item -Recurse', f: 'Remove-Item -Force', q: 'Remove-Item' }, rd: { s: 'Remove-Item -Recurse', q: 'Remove-Item -Recurse' },
-        copy: { y: 'Copy-Item', v: 'Copy-Item' }, move: { y: 'Move-Item' }, cd: { d: 'Set-Location' }, start: { wait: 'Start-Process -Wait', b: 'Start-Process -NoNewWindow', min: 'Start-Process -WindowStyle Minimized', max: 'Start-Process -WindowStyle Maximized' },
+        copy: { y: 'Copy-Item', v: 'Copy-Item' }, move: { y: 'Move-Item' }, cd: { d: 'Set-Location' },
       };
       H.erase = H.del;
       H.rmdir = H.rd;

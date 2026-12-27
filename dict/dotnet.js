@@ -421,6 +421,8 @@
     io.file::createtext | c | ファイル {1} を作って、書き込めるように開く（もとの中身は消える）
     io.file::delete | c | ファイル {1} を消す
     io.file::create | c | ファイル {1} を作る（同じ名前があれば空にする）
+    io.file::opentext | r | {1} を、文字として読むために開く
+    io.file::appendtext | c | {1} の終わりに、文字を書き足すために開く（なければ作る）
     io.file::openread | r | {1} を読むために開く
     io.file::openwrite | c | {1} を、書き込むために開く（もとの中身は、先頭から上書きする。なければ作る）
     io.file::getlastwritetime | r | {1} の更新日時を調べる
@@ -500,7 +502,7 @@
   // 値に付いているメソッド。{0} は値そのもの
   const METHODS = table(`
     CreateText | c | {0} を空にして、文字を書き込むために開く
-    AppendText | c | {0} の終わりに、文字を書き足すために開く
+    AppendText | c | {0} の終わりに、文字を書き足すために開く（なければ作る）
     OpenText | r | {0} を、文字として読むために開く
     OpenRead | r | {0} を読むために開く
     ToString | r | {0} を[1: {1} の形の]文字列にする

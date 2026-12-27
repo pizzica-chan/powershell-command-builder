@@ -978,7 +978,7 @@ caution: そのアプリで保存していない作業は消えます
 
 # echo --% %USERPROFILE%
 [read]
-- `--%`、`%USERPROFILE%` を次に渡す（渡す先がなければ、画面に出る。`--%` は、ただの文字として渡る）
+- 値を次に渡す（`--%` と `%USERPROFILE%` を、どちらもただの文字として受け取る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # ping --% %USERNAME%
@@ -1691,7 +1691,7 @@ caution: 管理者の権限で動くので、パソコンのすべてを変え�
 
 # echo --% hello world
 [read]
-- `--%`、`hello world` を次に渡す（渡す先がなければ、画面に出る。`--%` は、ただの文字として渡る）
+- 値を次に渡す（`--%` と `hello world` を、どちらもただの文字として受け取る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # 8 -shr 1 -eq 4
@@ -2065,7 +2065,7 @@ caution: そのアプリで保存していない作業は消えます
 # start /wait notepad
 [maybe]
 - `start /wait` をする（cmd の書き方なので、このままでは動かない）
-誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process -Wait` です
+誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process notepad -Wait` です
 
 # $p=@{Path='C:\'}; $p.Recurse=$true; Remove-Item @p
 [change]
@@ -2525,7 +2525,7 @@ pitfall: 使うための条件があるアプリや、はじめて使うとき�
 
 # Get-ChildItem --% C:\
 [read]
-- `--%` の中にある `C:\` に合うファイルとフォルダーの一覧を出す（`--%` は、ただの文字として渡る）
+- ファイルとフォルダーの一覧を出す（`--%` と `C:\` を、どちらもただの文字として受け取る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Get-ChildItem` では、`--%` という文字が、そのまま値として渡ります
 
 # Invoke-WebRequest https://x -OutFile a.zip
@@ -2956,11 +2956,12 @@ caution: ネット上のファイルを取ってきて、中身を確かめな�
 [maybe]
 - `start del` をする（cmd の書き方なので、このままでは動かない）
 誤り: `start del` は cmd の書き方です。PowerShell では `cmd /c del /s /q C:\work\*` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+pitfall: `del` は、cmd の中だけにあるコマンドで、プログラムではないので、`Start-Process` では動かせず、エラーになります
 
 # start "" del a.txt
 [maybe]
-- `start del` をする（cmd の書き方なので、このままでは動かない）
-誤り: `start del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+- `start "" del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "" del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
 
 # start notepad
 [maybe]
@@ -3154,8 +3155,8 @@ caution: 同じ名前のファイルがもうあると、もとの中身は先�
 
 # start "title" /wait del a.txt
 [maybe]
-- `start "title" del` をする（cmd の書き方なので、このままでは動かない）
-誤り: `start "title" del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+- `start "title" /wait del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" /wait del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
 
 # start "C:\app.exe" copy
 [maybe]
@@ -3167,7 +3168,8 @@ caution: 同じ名前のファイルがもうあると、もとの中身は先�
 
 # start "title" notepad.exe
 [maybe]
-- `"title"` を `notepad.exe` を付けて別に動かす
+- `start "title"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title"` は cmd の書き方です。PowerShell では `Start-Process notepad.exe` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
 
 # New-Object System.IO.StreamWriter('a.txt')
 [change]
@@ -3203,7 +3205,7 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 
 # Remove-Item --% C:\ -Recurse
 [change]
-- `--%` を消す（`--%` は、ただの文字として渡る）
+- ファイルやフォルダーを消す（`--%` と `C:\ -Recurse` を、どちらもただの文字として受け取る）
 誤り: `C:\ -Recurse` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
 caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Remove-Item` では、`--%` という文字が、そのまま値として渡ります
@@ -3281,5 +3283,274 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 
 # (Get-Item a.txt).AppendText()
 [change]
-- `(Get-Item a.txt)` の終わりに、文字を書き足すために開く
+- `(Get-Item a.txt)` の終わりに、文字を書き足すために開く（なければ作る）
   - 先に、`a.txt` の情報を取り出す
+
+# start "title" notepad a.txt
+[maybe]
+- `start "title"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title"` は cmd の書き方です。PowerShell では `Start-Process notepad -ArgumentList 'a.txt'` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "my app" "C:\Program Files\a.exe"
+[maybe]
+- `start "my app"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "my app"` は cmd の書き方です。PowerShell では `Start-Process "C:\Program Files\a.exe"` です。このままでは、`"my app"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "title" cmd /c del /s C:\work\*
+[maybe]
+- `start "title"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title"` は cmd の書き方です。PowerShell では `Start-Process cmd -ArgumentList '/c del /s C:\work\*'` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "title" /min notepad.exe
+[maybe]
+- `start "title" /min` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" /min` は cmd の書き方です。PowerShell では `Start-Process notepad.exe -WindowStyle Minimized` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start /min notepad.exe
+[maybe]
+- `start /min` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /min` は cmd の書き方です。PowerShell では `Start-Process notepad.exe -WindowStyle Minimized` です
+
+# start /max /wait notepad.exe a.txt
+[maybe]
+- `start /max /wait` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /max /wait` は cmd の書き方です。PowerShell では `Start-Process notepad.exe -ArgumentList 'a.txt' -WindowStyle Maximized -Wait` です
+
+# start /d C:\work notepad
+[maybe]
+- `start /d C:\work` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /d C:\work` は cmd の書き方です。PowerShell では `Start-Process notepad -WorkingDirectory C:\work` です
+
+# start "" notepad.exe
+[maybe]
+- `start ""` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start ""` は cmd の書き方です。PowerShell では `Start-Process notepad.exe` です。このままでは、`""` を、窓の題名ではなく、動かすものとして読みます
+
+# start "" "C:\a b\c.exe"
+[maybe]
+- `start ""` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start ""` は cmd の書き方です。PowerShell では `Start-Process "C:\a b\c.exe"` です。このままでは、`""` を、窓の題名ではなく、動かすものとして読みます
+
+# start "" https://example.com
+[maybe]
+- `start ""` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start ""` は cmd の書き方です。PowerShell では `Start-Process https://example.com` です。このままでは、`""` を、窓の題名ではなく、動かすものとして読みます
+
+# start "notepad" a.txt
+[maybe]
+- `"notepad"` を `a.txt` を付けて別に動かす
+
+# start "winword" /safe
+[maybe]
+- `"winword"` を `/safe` を付けて別に動かす
+
+# start "chrome" https://example.com
+[maybe]
+- `"chrome"` を `https://example.com` を付けて別に動かす
+
+# start "title" /b cmd /c dir
+[maybe]
+- `start "title" /b` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" /b` は cmd の書き方です。PowerShell では `Start-Process cmd -ArgumentList '/c dir' -NoNewWindow` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# Start-Process del
+[maybe]
+- `del` を別に動かす
+pitfall: `del` は、cmd の中だけにあるコマンドで、プログラムではないので、`Start-Process` では動かせず、エラーになります
+
+# Start-Process rm -ArgumentList '-rf','/work'
+[maybe]
+- `rm` を `'-rf'`、`'/work'` を付けて別に動かす
+caution: `rm` は PowerShell の別名で、プログラムではないので、ふつうの Windows ではエラーになります。Git や Linux の `rm` があると、それが動いて、消したものは元に戻せません
+
+# Start-Process rm 'C:\work' 
+[maybe]
+- `rm` を `'C:\work'` を付けて別に動かす
+caution: `rm` は PowerShell の別名で、プログラムではないので、ふつうの Windows ではエラーになります。Git や Linux の `rm` があると、それが動いて、消したものは元に戻せません
+
+# Start-Process del 'C:\a.txt'
+[maybe]
+- `del` を `'C:\a.txt'` を付けて別に動かす
+pitfall: `del` は、cmd の中だけにあるコマンドで、プログラムではないので、`Start-Process` では動かせず、エラーになります
+
+# Start-Process cmd -ArgumentList '/c del a.txt'
+[change]
+- `cmd` を `'/c del a.txt'` を付けて別に動かす
+  - コマンドプロンプト（cmd）で `del a.txt` を動かす（`a.txt` を消す）
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# start rm a.txt
+[maybe]
+- `rm` を `a.txt` を付けて別に動かす
+caution: `rm` は PowerShell の別名で、プログラムではないので、ふつうの Windows ではエラーになります。Git や Linux の `rm` があると、それが動いて、消したものは元に戻せません
+
+# start ls
+[maybe]
+- `ls` を別に動かす
+pitfall: `ls` は、PowerShell の別名で、プログラムではないので、`Start-Process` では動かせず、エラーになります
+
+# Invoke-Item https://example.com/x.hta
+[maybe]
+- `https://example.com/x.hta` を、決まっているアプリで開く
+pitfall: `Invoke-Item` は、ネット上のものを開けず、エラーになります。ブラウザで開くなら `Start-Process` を使います
+
+# Invoke-Item C:\x.hta
+[maybe]
+- `C:\x.hta` を、決まっているアプリで開く
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Invoke-Item .\a.ps1
+[maybe]
+- `.\a.ps1` を、決まっているアプリで開く
+
+# Invoke-Item a.txt
+[maybe]
+- `a.txt` を、決まっているアプリで開く
+
+# ii .\setup.exe
+[maybe]
+- `.\setup.exe` を、決まっているアプリで開く
+
+# Start-Process C:\x.hta
+[maybe]
+- `C:\x.hta` を別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process https://example.com/x.hta
+[maybe]
+- `https://example.com/x.hta` をブラウザで開く
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# C:\x.hta
+[maybe]
+- `C:\x.hta` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process https://example.com
+[maybe]
+- `https://example.com` をブラウザで開く
+
+# [IO.File]::AppendText('a.txt')
+[change]
+- `'a.txt'` の終わりに、文字を書き足すために開く（なければ作る）
+
+# [IO.File]::OpenText('a.txt')
+[read]
+- `'a.txt'` を、文字として読むために開く
+
+# $r = [IO.File]::OpenText('a.txt'); $r.ReadToEnd(); $r.Close()
+[shell]
+- `'a.txt'` を、文字として読むために開いて、変数 `$r` に入れる
+- `$r` を最後まで読む
+- `$r` を閉じる
+
+# Get-Content --% a.txt
+[read]
+- ファイルの中身を読む（`--%` と `a.txt` を、どちらもただの文字として受け取る）
+誤り: `a.txt` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Get-Content` では、`--%` という文字が、そのまま値として渡ります
+
+# Copy-Item --% a.txt b.txt
+[change]
+- ファイルやフォルダーをコピーする（`--%` と `a.txt b.txt` を、どちらもただの文字として受け取る）
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Copy-Item` では、`--%` という文字が、そのまま値として渡ります
+
+# Write-Output --% %USERPROFILE%
+[read]
+- 値を次に渡す（`--%` と `%USERPROFILE%` を、どちらもただの文字として受け取る）
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
+
+# start /min "title" del a.txt
+[maybe]
+- `start /min "title" del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /min "title" del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+
+# start /wait "C:\a.exe"
+[maybe]
+- `start /wait` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process "C:\a.exe" -Wait` です
+
+# start /wait setup.exe /s /b
+[maybe]
+- `start /wait` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process setup.exe -ArgumentList '/s /b' -Wait` です
+
+# start "title" cmd /c "del 'a b.txt'"
+[maybe]
+- `start "title"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title"` は cmd の書き方です。PowerShell では `Start-Process cmd -ArgumentList '/c "del ''a b.txt''"'` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "title" /high notepad.exe
+[maybe]
+- `start "title" /high` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" /high` は cmd の書き方です。PowerShell では `Start-Process 動かすもの` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "title" notepad.exe $x
+[maybe]
+- `start "title"` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title"` は cmd の書き方です。PowerShell では `Start-Process 動かすもの` です。このままでは、`"title"` を、窓の題名ではなく、動かすものとして読みます
+
+# start "title"
+[maybe]
+- `"title"` を別に動かす
+
+# start notepad /wait
+[maybe]
+- `notepad` を `/wait` を付けて別に動かす
+
+# Start-Process Get-Process
+[maybe]
+- `Get-Process` を別に動かす
+pitfall: `Get-Process` は、PowerShell のコマンドで、プログラムではないので、`Start-Process` では動かせず、エラーになります
+
+# Start-Process sort
+[maybe]
+- `sort` を別に動かす
+
+# Start-Process where 'notepad'
+[maybe]
+- `where` を `'notepad'` を付けて別に動かす
+
+# Start-Process code
+[maybe]
+- `code` を別に動かす
+
+# Get-ChildItem -Recurse --% C:\
+[read]
+- ファイルとフォルダーの一覧を出す（`-Recurse` を付けて、`--%` と `C:\` を、どちらもただの文字として受け取る）
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Get-ChildItem` では、`--%` という文字が、そのまま値として渡ります
+
+# $p=@{Path="C:\x"}; $r=$p; $r.WhatIf=$true; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$r` に `$p` を入れる
+- `$r.WhatIf` に `$true` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `"C:\x"` を消す
+
+# $r=$p; $r.WhatIf=$true; $p=@{Path="C:\"; Recurse=$true}; Remove-Item @p
+[change]
+- 変数 `$r` に `$p` を入れる
+- `$r.WhatIf` に `$true` を入れる
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`）を入れる
+- `"C:\"` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path="a"}; $q0=$p; $q0.Recurse=$true; Remove-Item @p; $q1=$p; $q1.Force=$true; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q0` に `$p` を入れる
+- `$q0.Recurse` に `$true` を入れる
+- `"a"` を消す（中のものも、すべて）
+- 変数 `$q1` に `$p` を入れる
+- `$q1.Force` に `$true` を入れる
+- `"a"` を消す（中のものも、すべて。隠しファイルと読み取り専用のファイルも）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $q=$p; $p=@{Path="a"}; $q.WhatIf=$true; Remove-Item @p
+[change]
+- 変数 `$q` に `$p` を入れる
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$q.WhatIf` に `$true` を入れる
+- `"a"` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
