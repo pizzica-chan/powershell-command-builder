@@ -1,4 +1,9 @@
-/* Tab キーでの補完の候補を探す。complete(src, at) が { items, prefix, common, note, start, end } を返す。候補は start から end までと置き換える */
+/*
+ * Tab キーでの補完の候補を探す。complete(src, at) が { items, prefix, common, note, start, end } を返す。候補は start から end までと置き換える。
+ *   items  { show 一覧に出す形, text 入れる文字, desc 説明, tail 後ろに付ける文字 }。自分で作った関数や変数を先に並べる
+ *   note   候補がないときに、ここに何を書くかを伝える文
+ * 長いスクリプトでも遅くならないように、全体は構文の木にするだけにして、説明まで作るのは、カーソルのあるパイプラインだけにする
+ */
 (function (root) {
   'use strict';
   const Dict = root.CmdletDict;
@@ -12,9 +17,10 @@
     for (const x of list) { let k = 0; while (k < s.length && k < x.length && s[k].toLowerCase() === x[k].toLowerCase()) k++; s = s.slice(0, k); }
     return s;
   }
-  const result = (start, prefix, items, note = '') => {
+  // note は、候補がないときに見せる文。hint は、候補があるときにも見せる文
+  const result = (start, prefix, items, note = '', hint = '') => {
     const all = common(items.map((x) => x.text));
-    return { start, prefix, items, note: items.length ? note : note || 'ここに入れられる候補はありません', common: all.length > prefix.length ? all : prefix };
+    return { start, prefix, items, note: items.length ? hint : hint || note || 'ここに入れられる候補はありません', common: all.length > prefix.length ? all : prefix };
   };
 
   function commands(start, word) {
@@ -27,12 +33,432 @@
       // Proc のように、名詞だけを打ったとき
       if (!items.length && !/-/.test(low)) for (const i of Dict.INFO.values()) if (i.name.toLowerCase().includes(low)) items.push({ show: i.name, text: i.name, desc: i.sum, tail: ' ', rank: 3 });
     }
-    for (const [n, x] of Bind.aliases) if (low && n.startsWith(low) && Dict.infoOf(x.to)) items.push({ show: n, text: n, desc: `${q(x.to)} の別名。${Dict.infoOf(x.to).sum}`, tail: ' ', rank: 1 });
+    for (const [n, x] of Bind.aliases) if (low && n.startsWith(low) && Dict.infoOf(x.to)) items.push({ show: n, text: n, desc: `${q(x.to)} の別名${x.only === '5' ? '（Windows PowerShell 5.1 だけ）' : x.only ? `（PowerShell ${x.only} だけ）` : ''}。${Dict.infoOf(x.to).sum}`, tail: ' ', rank: 1 });
     items.sort((a, b) => a.rank - b.rank || a.show.localeCompare(b.show));
     const r = result(start, word, items);
     if (items.some((x) => !x.text.toLowerCase().startsWith(low))) r.common = word;
     return r;
   }
+
+  // ---------- カーソルのある所を、構文の木から決める ----------
+
+  // カーソルの所に入れて、そこを 1 つの語として読ませるための文字
+  const MARK = 'zqzqz';
+  // { } の中を、別のスコープにせずに動かすコマンド
+  const SAME_SCOPE = /^(?:%|foreach|foreach-object|\?|where|where-object|measure-command)$/i;
+  const SET_ALIAS = /^(?:set-alias|sal|new-alias|nal)$/i;
+
+  // 全体を読んで、カーソルの所までの道筋（path）と、作った関数、変数、別名を集める
+  function survey(src, at) {
+    const full = src.slice(0, at) + MARK + src.slice(at);
+    const tree = root.PsParse.parse(full);
+    const s = { src, at, full, tree, path: [], scope: null, before: null, funcs: [], vars: [], aliases: [] };
+    const has = (x) => x.start <= at && at + MARK.length <= x.end;
+    const top = { up: null, func: false };
+    s.scope = top;
+    const rest = [[tree.ast, null, top]];
+    while (rest.length) {
+      const [x, parent, scope] = rest.pop();
+      const here = has(x);
+      if (here) { if (x.type && x.type !== 'text') s.path.push(x); s.scope = scope; }
+      // すぐ前で終わっているもの。いちばん外側のものを残す
+      else if (x.type && x.type !== 'param' && x.end <= at && (!s.before || x.end > s.before.end)) s.before = x;
+      let inner = scope;
+      if (x.type === 'function') { s.funcs.push({ node: x, scope }); inner = { up: scope, func: true }; }
+      else if (x.type === 'method') inner = { up: scope, func: true };
+      else if (x.type === 'scriptblock' && !(parent && parent.type === 'command' && parent.name && SAME_SCOPE.test(parent.name.value))) inner = { up: scope, func: false };
+      else if (x.type === 'var' && !here) s.vars.push({ node: x, parent, scope });
+      else if (x.type === 'command' && !here && x.name && x.name.type === 'string') noteAlias(s, x, scope);
+      if (here && inner !== scope) s.scope = inner;
+      // 文字列の中の $名前 は、使っているもの。書き間違いかもしれないので、候補の元にはしない
+      if (x.type === 'string' && !here) continue;
+      const kids = root.PsParse.kidsOf(x);
+      for (let k = kids.length - 1; k >= 0; k--) if (!(x.type === 'string' && kids[k].type === 'var' && !has(kids[k]))) rest.push([kids[k], x, inner]);
+    }
+    return s;
+  }
+  // 別名を付けるか、消すコマンド
+  function noteAlias(s, x, scope) {
+    const name = x.name.value.toLowerCase();
+    const text = (y) => (y && y.type === 'string' && !y.parts ? y.value : null);
+    if (SET_ALIAS.test(name)) {
+      const got = {};
+      const loose = [];
+      for (let k = 0; k < x.args.length; k++) {
+        const y = x.args[k];
+        if (y.type !== 'param') { loose.push(text(y)); continue; }
+        const p = ['Name', 'Value', 'Scope', 'Description', 'Option'].find((n) => n.toLowerCase().startsWith(y.name.toLowerCase()));
+        if (p) got[p] = text(y.value || x.args[++k]);
+      }
+      const n = got.Name || loose.shift();
+      const to = got.Value || loose.shift();
+      if (n && to) s.aliases.push({ name: n, to, scope: /^(?:global|script)$/i.test(got.Scope || '') ? null : scope, end: x.end });
+    } else if (/^(?:remove-alias|remove-item|ri|rm|del)$/.test(name)) for (const y of x.args) {
+      const m = /^(?:alias:\\?)?([^\\:]+)$/i.exec(text(y) || '');
+      if (m && (name === 'remove-alias' || /^alias:/i.test(text(y)))) s.aliases.push({ name: m[1], to: null, scope, end: x.end });
+    }
+  }
+  // そこで作ったもの（scope と、作り終えた所 end）が、カーソルの所で働くか。
+  // 関数の中は、呼ばれたときに動くので、外側で作ったものは後ろにあってもよい
+  function works(s, scope, end) {
+    if (!scope) return end <= s.at;
+    let later = false;
+    for (let y = s.scope; y; y = y.up) {
+      if (y === scope) return later || end <= s.at;
+      if (y.func) later = true;
+    }
+    return false;
+  }
+
+  // 自分で作った関数。同じ名前は、後ろで作ったものになる
+  function ownFunctions(s) {
+    const out = new Map();
+    for (const { node, scope } of s.funcs) if (node.name && !/^(?:class|enum)$/.test(node.kind) && node.body && works(s, scope, node.end)) out.set(node.name.toLowerCase().replace(/^(?:global|script|local|private):/, ''), node);
+    return out;
+  }
+  // 自分で付けた別名。to が null のものは、消してある
+  function ownAliases(s) {
+    const out = new Map();
+    for (const x of s.aliases.slice().sort((x, y) => x.end - y.end)) if (works(s, x.scope, x.end)) out.set(x.name.toLowerCase(), x);
+    return out;
+  }
+
+  // 関数の引数。{ name, sw, type, values, must, value }
+  function paramsOf(node) {
+    const list = node.params && node.params.length ? node.params : (node.body && node.body.params) || [];
+    return list.map((p) => {
+      const attrs = (p.attrs || []).filter((t) => t.type === 'type');
+      const type = attrs.filter((t) => !t.args || !t.args.length).map((t) => t.name).pop() || '';
+      const attr = (n) => attrs.find((t) => t.args && t.args.length && t.name.toLowerCase() === n);
+      const set = attr('validateset');
+      const must = attr('parameter');
+      return {
+        name: p.name.name, type, sw: /^switch$|^(?:system\.management\.automation\.)?switchparameter$/i.test(type),
+        values: set ? set.args.filter((y) => y.type === 'string' && !y.parts || y.type === 'string' && y.parts.every((z) => z.type === 'text')).map((y) => y.value) : /^bool(?:ean)?$/i.test(type) ? ['$true', '$false'] : [],
+        must: Boolean(must && must.args.some((y) => y.type === 'attrarg' && /^mandatory$/i.test(y.name) && !(y.value && y.value.type === 'var' && /^false$/i.test(y.value.name)))),
+        value: p.value ? p.value : null,
+      };
+    }).filter((p) => p.name);
+  }
+
+  // ---------- 構文の言葉 ----------
+
+  const ANY = 'if foreach for while do switch try function return throw exit param( trap class enum filter using begin process end'.split(' ');
+  const VALUE = 'if foreach for while do switch try'.split(' ');
+  function keyword(w) {
+    const n = w.replace('(', '');
+    return { show: n, text: w, desc: root.CommandKinds.WORDS[n] || '', tail: w.endsWith('(') || /^(?:break|continue)$/.test(w) ? '' : ' ' };
+  }
+  const USING = [['namespace', '型の名前の前を、省いて書けるようにする'], ['module', 'モジュールを、クラスも使える形で読み込む'], ['assembly', '.NET の部品（.dll）を読み込む']];
+  const BRACE = (n) => `${q(n)} の続きの ${q('{ }')} を書く所です`;
+  const unfinished = (x) => {
+    if (x.type === 'if') return x.clauses.some((c) => c.body && c.body.none) || (x.otherwise && x.otherwise.none);
+    if (x.type === 'try') return (x.body && x.body.none) || (x.catches || []).some((c) => c.body && c.body.none) || (x.final && x.final.none);
+    if (x.type === 'function') return !x.body;
+    if (x.type === 'switch') return !x.cases;
+    return /^(?:while|for|foreach|trap)$/.test(x.type) && x.body && x.body.none;
+  };
+
+  // コマンドの名前を書く所。node は、カーソルの語を名前とするコマンド
+  function atCommand(s, start, word) {
+    const { path } = s;
+    const node = path[path.length - 2];
+    const pipe = path[path.length - 3];
+    const holder = path[path.length - 4];
+    const list = holder && Array.isArray(holder.body) ? holder.body : null;
+    const k = list ? list.indexOf(pipe) : -1;
+    const plain = !node.inv && pipe && pipe.elems && pipe.elems[0] === node;
+    let words = [];
+    if (plain && k >= 0) {
+      const prev = k > 0 ? list[k - 1] : null;
+      const gap = prev ? blank(s, prev.end, node.start) : '';
+      if (prev && unfinished(prev) && !/[;\n]/.test(gap)) return result(start, word, [], BRACE({ if: prev.otherwise ? 'else' : 'if', dowhile: 'do' }[prev.type] || prev.kind || prev.type));
+      const joined = prev && /^\s*$/.test(gap);
+      const inLoop = path.some((x) => /^(?:foreach|for|while|dowhile|switch)$/.test(x.type));
+      // 関数、スクリプト、{ } の、いちばんはじめだけに書けるもの
+      const first = k === 0 && holder.type === 'block';
+      const inFunc = path.some((x, i) => (x.type === 'function' || x.type === 'scriptblock') && path[i + 1] === holder);
+      const topLevel = holder === s.tree.ast;
+      if (joined && prev.type === 'if' && !prev.otherwise) words.push('elseif', 'else');
+      if (joined && prev.type === 'try' && !prev.final) {
+        words.push('catch', 'finally');
+        // catch も finally もない try は、エラーになる
+        if (!(prev.catches || []).length) return result(start, word, words.map(keyword).filter((x) => x.show.startsWith(word.toLowerCase())), '', `${q('try { }')} のあとには、${q('catch { }')} か ${q('finally { }')} を書きます`);
+      }
+      words.push(...ANY.filter((w) => {
+        if (w === 'param(') return first && !(holder.params && holder.params.length);
+        if (/^(?:begin|process|end)$/.test(w)) return inFunc && k === 0;
+        if (/^(?:class|enum)$/.test(w)) return topLevel;
+        if (w === 'using') return topLevel && k === 0;
+        return true;
+      }));
+      if (inLoop) words.push('break', 'continue');
+    } else if (plain && holder && holder.type === 'assign' && holder.right === pipe) words = VALUE;
+    const low = word.toLowerCase();
+    if (low.startsWith('-')) return operators(start, word, UNARY);
+    const funcs = ownFunctions(s);
+    const aliases = ownAliases(s);
+    const own = [];
+    // 別名は、関数より先に働く
+    for (const [n, f] of funcs) if (n.startsWith(low) && !(aliases.has(n) ? aliases.get(n).to : Bind.aliases.has(n))) {
+      const names = paramsOf(f).map((p) => q(`-${p.name}`));
+      own.push({ show: f.name, text: f.name, desc: `この入力で作った関数${names.length ? `。引数は ${names.slice(0, 5).join('、')}${names.length > 5 ? ' など' : ''}` : ''}`, tail: ' ' });
+    }
+    for (const [n, x] of aliases) if (x.to && n.startsWith(low)) own.push({ show: x.name, text: x.name, desc: `この入力で付けた ${q(x.to)} の別名`, tail: ' ' });
+    const mine = new Set(own.map((x) => x.show.toLowerCase()));
+    const r = commands(start, word);
+    const items = [...own.sort((x, y) => x.show.localeCompare(y.show)), ...words.filter((w) => w.startsWith(low)).map(keyword), ...r.items.filter((x) => !mine.has(x.show.toLowerCase()) && !(aliases.has(x.show.toLowerCase()) && !aliases.get(x.show.toLowerCase()).to))];
+    // 名詞だけを打って見つかったものは、ほかに候補がないときだけ出す
+    const near = items.filter((x) => x.text.toLowerCase().startsWith(low));
+    if (near.length) return result(start, word, near);
+    return { ...result(start, word, items), common: word };
+  }
+  // 2 つの間に書いてあるもの。コメントは除く
+  function blank(s, from, to) {
+    let t = s.full.slice(from, to);
+    for (const c of s.tree.comments) if (c.start >= from && c.end <= to) t = t.replace(s.full.slice(c.start, c.end), '');
+    return t;
+  }
+
+  const OPERATORS = [['-eq', '同じ'], ['-ne', '違う'], ['-gt', 'より大きい'], ['-ge', '以上'], ['-lt', 'より小さい'], ['-le', '以下'], ['-like', '* や ? を使った形に合う'], ['-notlike', '* や ? を使った形に合わない'], ['-match', '正規表現に合う'], ['-notmatch', '正規表現に合わない'], ['-contains', '左の一覧に、右の値がある'], ['-notcontains', '左の一覧に、右の値がない'], ['-in', '右の一覧に、左の値がある'], ['-notin', '右の一覧に、左の値がない'], ['-and', 'どちらも合う'], ['-or', 'どちらかが合う'], ['-xor', 'どちらか片方だけが合う'], ['-not', '合わないとき（右の値を反対にする）'], ['-is', '右の型の値'], ['-isnot', '右の型ではない値'], ['-as', '右の型に変える（変えられなければ空）'], ['-replace', '正規表現に合う所を置き換える'], ['-split', '区切りで分ける'], ['-join', '1 つの文字列につなぐ'], ['-f', '左の {0} などに、右の値を入れる'], ['-band', 'ビットごとの AND'], ['-bor', 'ビットごとの OR']];
+  const UNARY = /^-(?:not|join|split)$/;
+  // 大文字と小文字を区別するもの（-ceq など）は、c まで打ったときに出す
+  function operators(start, word, only = null) {
+    const low = word.toLowerCase();
+    const exact = OPERATORS.filter(([n]) => /^-(?:eq|ne|gt|ge|lt|le|like|notlike|match|notmatch|contains|notcontains|in|notin|replace|split)$/.test(n)).map(([n, t]) => [`-c${n.slice(1)}`, `${t}（大文字と小文字を区別する）`]);
+    return result(start, word, [...OPERATORS, ...(/^-c/.test(low) ? exact : [])].filter(([n]) => n.startsWith(low) && (!only || only.test(n)) && (only || n !== '-not')).map(([n, t]) => ({ show: n, text: n, desc: t, tail: ' ' })), 'その名前の演算子はありません');
+  }
+
+  // ---------- 変数 ----------
+
+  const SCOPES = { 'env:': '環境変数', 'script:': 'スクリプト全体で使う変数', 'global:': 'PowerShell 全体で使う変数', 'local:': '今の場所だけで使う変数', 'using:': '別に動かす { } の外の変数を、中で使う' };
+  // sign は $ か @（まとめて渡す形）。typed は、名前の打った所まで
+  function variables(s, start, sign, brace, typed) {
+    const low = typed.toLowerCase();
+    const m = /^(\w+:)(.*)$/.exec(low);
+    const prefix = m ? m[1] : '';
+    const key = m ? m[2] : low;
+    const found = new Map();
+    const put = (name, desc) => { const id = name.toLowerCase(); if (!found.has(id)) found.set(id, { name, desc }); };
+    const WHO = { parameter: '受け取る引数', foreach: '繰り返しで、1 つずつ入る変数' };
+    const list = s.vars.filter(({ node }) => node.name && !(node.scope ? false : Net.VARS.has(node.name.toLowerCase())));
+    const seen = (v) => {
+      for (let y = s.scope; y; y = y.up) if (y === v.scope) return true;
+      return false;
+    };
+    const what = (v) => WHO[v.parent && v.parent.name === v.node ? v.parent.type : ''] || 'この入力で使っている変数';
+    const top = (v) => { let y = v.scope; while (y.up && !y.func) y = y.up; return !y.func; };
+    const wanted = (v) => {
+      const scope = v.node.scope.toLowerCase();
+      if (!prefix) return !scope && seen(v);
+      if (prefix === 'env:') return scope === 'env';
+      if (prefix === 'script:') return scope === 'script' || (!scope && top(v));
+      if (prefix === 'global:') return scope === 'global';
+      return /^(?:using|local|private):$/.test(prefix) && !scope && seen(v);
+    };
+    // 値を入れている所や、引数に書いた所を先に見て、説明に使う
+    for (const v of [...list.filter((x) => what(x) !== WHO[''] && WHO[x.parent && x.parent.type] && x.parent.name === x.node), ...list]) if (wanted(v) && v.node.name.toLowerCase().startsWith(key)) put((m ? typed.slice(0, prefix.length) : '') + v.node.name, what(v));
+    // $script:名前 は、名前だけを打ったときにも出す
+    if (!prefix && sign === '$') for (const v of list) if (/^(?:script|global)$/i.test(v.node.scope) && [v.node.full, v.node.name].some((n) => n.toLowerCase().startsWith(key))) put(v.node.full, 'この入力で使っている変数');
+    const own = [...found.values()].sort((x, y) => x.name.localeCompare(y.name));
+    const more = [];
+    if (sign === '$') {
+      if (prefix === 'env:') { for (const [n, t] of Net.ENV) if (n.startsWith(key)) more.push({ name: `$env:${n.toUpperCase()}`.slice(1), desc: t }); }
+      else if (!prefix) {
+        for (const [n, t] of Net.VARS) if (n.startsWith(low) && /^\w/.test(n) && !Object.hasOwn(SCOPES, `${n}:`)) more.push({ name: n, desc: t });
+        for (const [n, t] of Object.entries(SCOPES)) if (n.startsWith(low)) more.push({ name: n, desc: t });
+      }
+    }
+    // " " の中で、すぐ後ろに : や文字が続くときは、${名前} の形にする
+    const quoted = s.path.some((x) => x.type === 'string' && x.kind === 'double');
+    const shape = (n) => (sign === '@' ? `@${n}` : (brace && !n.endsWith(':')) || !/^[\w:]+$/.test(n) || (quoted && !n.includes(':') && s.src[s.at + restOf(s.src, s.at, `$${typed}`).length] === ':') ? `\${${n}}` : brace ? `\${${n}` : `$${n}`);
+    const names = new Set();
+    const items = [...own, ...more].filter((x) => !names.has(x.name.toLowerCase()) && names.add(x.name.toLowerCase())).map((x) => ({ show: shape(x.name), text: shape(x.name), desc: x.desc, tail: '' }));
+    const r = result(start, s.src.slice(start, s.at), items, sign === '@' ? `${q('@名前')} は、引数をまとめて入れた変数を渡す形です。ここで使える変数はありません` : '');
+    if (items.some((x) => !x.text.toLowerCase().startsWith(r.prefix.toLowerCase()))) r.common = r.prefix;
+    return r;
+  }
+
+  // ---------- 引数 ----------
+
+  // 自分で作った関数の引数と、その値
+  function ownArguments(s, node, func, deep, start, word) {
+    const params = paramsOf(func);
+    const args = node.args || [];
+    const k = args.findIndex((y) => y.start <= s.at && s.at + MARK.length <= y.end);
+    const find = (n) => { const l = params.filter((p) => p.name.toLowerCase().startsWith(n.toLowerCase())); return l.find((p) => p.name.toLowerCase() === n.toLowerCase()) || (l.length === 1 ? l[0] : null); };
+    const used = new Set();
+    let next = null; // 1 つ前に書いた、値を待っている引数
+    let loose = 0;
+    args.forEach((y, i) => {
+      if (i === k) return;
+      if (y.type === 'param') { const p = find(y.name); if (p) used.add(p); if (i < k) next = p && !p.sw && !y.value ? p : null; } else if (i < k) { if (!next) loose++; next = null; }
+    });
+    const inValue = deep.type !== 'param' || (args[k].type === 'param' && args[k].value);
+    const describe = (p) => [p.must ? '必ず要る' : '', p.sw ? '付けるか付けないかだけの引数' : p.type ? `型は ${q(p.type)}` : '', p.value ? `書かなければ ${q(s.full.slice(p.value.start, p.value.end).replace(/\s+/g, ' ').slice(0, 40))}` : ''].filter(Boolean).join('。') || 'この入力で作った関数の引数';
+    const names = (low) => params.filter((p) => !used.has(p) && `-${p.name}`.toLowerCase().startsWith(low)).map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: describe(p), tail: ' ' }));
+    if (!inValue) return result(start, word, names(word.toLowerCase()), 'この関数に、その名前の引数はありません');
+    const p = args[k].type === 'param' ? find(args[k].name) : next || params.filter((x) => !x.sw && !used.has(x))[loose];
+    const quote = deep.type === 'string' && /^(?:single|double)$/.test(deep.kind) ? s.full[deep.start] : '';
+    const from = quote ? deep.start + 1 : args[k].type === 'param' && args[k].value ? args[k].nameEnd + 1 : start;
+    const typed = s.src.slice(from, s.at);
+    const closed = quote && deep.end - 1 > s.at && s.full[deep.end - 1] === quote;
+    const values = p ? p.values.filter((v) => v.toLowerCase().startsWith(typed.toLowerCase())).map((v) => ({ show: v, text: quote || /^[\w$.-]+$/.test(v) ? v : `'${v.replace(/'/g, "''")}'`, desc: '', tail: quote ? (closed ? '' : `${quote} `) : ' ' })) : [];
+    const free = !word && !next && !quote && args[k].type !== 'param'; // 値も、引数の名前も書ける所
+    if (values.length) return result(from, typed, free ? [...values, ...names('-')] : values);
+    if (free) return result(start, '', names('-'), 'この関数に、書ける引数は残っていません');
+    return result(s.at, '', [], p ? `${q(`-${p.name}`)} の値を書く所です。候補はありません` : 'この関数の引数の値を書く所です');
+  }
+
+  // カーソルのあるパイプラインだけの、短い文字列を作る。{ text, at }
+  function shorten(s, from) {
+    const { path, full, at } = s;
+    const edits = [{ start: at, end: at + MARK.length, text: '' }];
+    const cut = (a, b, text = '') => { if (b > a) edits.push({ start: a, end: b, text }); };
+    const FAR = 20;
+    for (let i = from; i < path.length; i++) {
+      const x = path[i];
+      const next = path[i + 1];
+      if (x.type === 'pipeline' && x.elems && next) {
+        const k = x.elems.indexOf(next);
+        if (k > FAR) cut(x.elems[0].start, x.elems[k - FAR].start);
+        if (k >= 0 && k < x.elems.length - 1) cut(next.end, x.elems[x.elems.length - 1].end);
+        // 前のコマンドの、長い { } の中身
+        for (const y of x.elems.slice(Math.max(0, k - FAR), k)) for (const z of y.args || []) if (z.type === 'scriptblock' && z.end - z.start > 500) cut(z.start + 1, z.end - 1);
+      }
+      if (Array.isArray(x.body) && next && x.body.includes(next)) {
+        const k = x.body.indexOf(next);
+        if (k > 0) cut(x.body[0].start, x.body[k - 1].end);
+        if (k < x.body.length - 1) cut(next.end, x.body[x.body.length - 1].end);
+      }
+    }
+    // 変数の中身の種類が分かるように、値を入れている所を前に付ける
+    let front = '';
+    let back = '';
+    const m = /\$(\w+)(?:\.\w*)+$/.exec(full.slice(Math.max(0, at - 200), at));
+    if (m) {
+      const same = s.vars.filter((v) => v.node.end <= at && v.node.name.toLowerCase() === m[1].toLowerCase() && v.parent);
+      const loop = path.find((x) => x.type === 'foreach' && x.name && x.name.name.toLowerCase() === m[1].toLowerCase());
+      const put = same.filter((v) => v.parent.type === 'assign' && v.parent.left === v.node && v.parent.end <= at).pop();
+      if (loop && loop.list && loop.list.end - loop.list.start < 2000) { front = `foreach ($${m[1]} in ${full.slice(loop.list.start, loop.list.end)}) {\n`; back = '\n}'; }
+      else if (put && put.parent.end - put.parent.start < 2000) front = `${full.slice(put.parent.start, put.parent.end)}\n`;
+    }
+    // 自分で付けた別名は、もとの名前に直す
+    const aliases = ownAliases(s);
+    for (let i = from; i < path.length; i++) if (path[i].type === 'command' && path[i].name && path[i].name.type === 'string') { const o = aliases.get(path[i].name.value.toLowerCase()); if (o && o.to) edits.push({ start: path[i].name.start, end: path[i].name.end, text: o.to }); }
+    let text = front;
+    let here = 0;
+    let done = path[from].start;
+    const end = path[from].end;
+    for (const e of edits.sort((x, y) => x.start - y.start || x.end - y.end)) {
+      if (e.start < done || e.end > end) continue;
+      text += full.slice(done, e.start);
+      if (e.start === at) here = text.length;
+      text += e.text;
+      done = e.end;
+    }
+    return { text: text + full.slice(done, end) + back, at: here };
+  }
+  // パイプラインだけを読んで、候補を探す
+  function near(s, from) {
+    const x = shorten(s, from);
+    const r = candidates(x.text, x.at, root.CmdletExplain.explain(x.text));
+    return { ...r, start: s.at - (x.at - r.start) };
+  }
+
+  // ---------- まとめ ----------
+
+  // カーソルの語の、残りの文字
+  function restOf(src, at, prefix) {
+    const after = src.slice(at, at + 300);
+    if (/^\$\{/.test(prefix)) return /^[^{}\n]*\}/.test(after) ? /^[\w:]*\}?/.exec(after)[0] : /^\w*/.exec(after)[0];
+    if (/^[$@]/.test(prefix)) return (/^\$\w*$/.test(prefix) && /^\w*:\w/.test(after) && Object.keys(SCOPES).includes(`${prefix.slice(1)}${/^\w*:/.exec(after)[0]}`.toLowerCase()) ? /^\w*:\w*/ : /^\w*/).exec(after)[0];
+    return prefix ? /^[^\s|;(){}=,"'`$.:]*/.exec(after)[0] : '';
+  }
+
+  function complete(src, at) {
+    const r = find(survey(src, at));
+    return { ...r, end: at + restOf(src, at, r.prefix ? src.slice(r.start, at) : '').length };
+  }
+  function find(s) {
+    const { src, at, path, tree } = s;
+    const head = src.slice(Math.max(0, src.lastIndexOf('\n', at - 1) + 1), at);
+    if (tree.comments.some((x) => x.start < at && at < x.end)) return result(at, '', [], 'コメントの中には、候補を出しません');
+    const deep = path[path.length - 1];
+    const up = path[path.length - 2];
+    if (deep.type === 'var') {
+      if (up && up.type === 'parameter' && up.name === deep) return result(at, '', [], '受け取る引数の名前を書く所です');
+      const text = src.slice(deep.start, at);
+      const brace = /^\$\{/.test(text);
+      return variables(s, deep.start, text[0], brace, text.slice(brace ? 2 : 1));
+    }
+    const command = path.map((x) => x.type).lastIndexOf('command');
+    const word = /[^\s|;(){}=,"']*$/.exec(head)[0];
+    const start = at - word.length;
+    const str = [...path].reverse().find((x) => x.type === 'string');
+    const quoted = str && str.kind !== 'bare' && deep === str;
+    // カーソルのすぐ前（空白は除く）で閉じたもの
+    const shut = /([)}\]])[ \t]*[^\s|;(){}=,"'[\]]*$/.exec(head);
+    if (shut && !quoted) {
+      const pos = at - (head.length - shut.index);
+      if (tree.errors.some((e) => e.start === pos && /対になる/.test(e.message))) return result(at, '', [], `この ${q(shut[1])} に対応する ${q(shut[1] === ')' ? '(' : shut[1] === '}' ? '{' : '[')} がありません。先に、${q(shut[1])} を消すか、始まりを足します`);
+      if (head.endsWith(shut[1])) return result(at, '', [], shut[1] === ')' ? `${q(')')} のすぐ後ろです。${q('.')} で項目を取り出すか、空白を空けて、演算子や ${q('|')}、${q('{ }')} などを書きます` : `${q(shut[1])} のすぐ後ろです。空白か改行を入れてから、続きを書きます`);
+    }
+    const using = /^\s*using\s+(\w*)$/i.exec(head);
+    if (using && !quoted) return result(at - using[1].length, using[1], USING.filter(([n]) => n.startsWith(using[1].toLowerCase())).map(([n, t]) => ({ show: n, text: n, desc: t, tail: ' ' })));
+    // foreach ($x in …) の in
+    const each = /\bforeach\s*(?:-parallel\s*)?\(\s*\$[\w:]+\s+(\w*)$/i.exec(head);
+    if (each && !quoted && (!deep.list || deep.type !== 'foreach')) return result(at - each[1].length, each[1], ['in'].filter((w) => w.startsWith(each[1].toLowerCase())).map(keyword), `${q('in')} を書く所です`);
+    if (deep.type === 'string' && up) {
+      if (up.type === 'command' && up.name === deep && !quoted) return atCommand(s, start, word);
+      if (up.type === 'member' || up.type === 'call') { if (up.name === deep) return near(s, command >= 0 ? Math.max(0, firstPipe(path)) : path.indexOf(up)); }
+      if (up.type === 'pair' && up.key === deep) return result(at, '', [], `${q('名前 = 値')} の、名前を書く所です`);
+      if (up.type === 'function') return result(at, '', [], '作る関数の名前を書く所です');
+      if (up.type === 'switch') return result(start, word, 'default'.startsWith(word.toLowerCase()) && !quoted ? [keyword('default')] : [], '比べる値を書く所です。文字は引用符で囲みます');
+    }
+    if (command >= 0 && path.slice(command + 1).every((x) => /^(?:param|array|string)$/.test(x.type))) {
+      const c = path[command];
+      const name = c.name && c.name.type === 'string' ? c.name.value.toLowerCase() : '';
+      const alias = ownAliases(s).get(name);
+      const func = ownFunctions(s).get(alias && alias.to ? alias.to.toLowerCase() : name);
+      if (func && (alias || !Bind.aliases.has(name))) return ownArguments(s, c, func, deep, start, word);
+      return near(s, firstPipe(path));
+    }
+    if (quoted) return result(at, '', [], '文字列の中には、候補を出しません');
+    if (path.some((x) => /^(?:type|attrarg)$/.test(x.type)) || /\[[\w.]*$/.test(head)) return result(at, '', [], `型の名前（${q('string')}、${q('int')} など）や、番号を書く所です`);
+    if (path.length && path[path.length - 1].type === 'class') return result(at, '', [], 'クラスの中身（項目やメソッド）を書く所です。候補は出せません');
+    // ---- ここから下は、文として読めなかった所 ----
+    const { before } = s;
+    const gap = before ? blank(s, before.end, start) : '\n';
+    if (before && /^\s*$/.test(gap)) {
+      const loop = outer(s, before, 'dowhile');
+      if (loop && loop.cond && loop.cond.inner && loop.cond.inner.missing) return result(start, word, ['while', 'until'].filter((w) => w.startsWith(word.toLowerCase())).map(keyword), '', `${q('do { }')} のあとには、${q('while (条件)')} か ${q('until (条件)')} を書きます`);
+    }
+    // 値を書く所の - は、-not などの、右の値だけを使う演算子
+    if (/^-/.test(word)) return operators(start, word, /(?:[=,(!]|\s-[a-z]+)\s*$/i.test(head.slice(0, head.length - word.length)) ? UNARY : null);
+    if (/(?:[=+*/%<,([]|\s-\w+)\s*$/.test(head.slice(0, head.length - word.length))) return result(at, '', [], `値を書く所です。文字は引用符で囲み、コマンドの結果は ${q('( )')} で囲みます`);
+    return result(at, '', [], `ここで文は終わっています。続けるなら、演算子（${q('-eq')} など）か ${q('|')} を、別の文にするなら、${q(';')} か改行を先に書きます`);
+  }
+  // 字下げしてはいけない範囲（文字列の中）。ヒア文字列の終わりの '@ は、行の頭に書かないと働かない
+  function strings(src) {
+    const out = [];
+    root.PsParse.walk(root.PsParse.parse(src).ast, (x) => { if (x.type !== 'string') return true; if (x.kind !== 'bare') out.push([x.start, x.end]); return false; });
+    return out;
+  }
+  // before で終わっている、type の文
+  function outer(s, before, type) {
+    let found = null;
+    root.PsParse.walk(s.tree.ast, (x) => { if (x.start > before.end || x.end < before.start) return false; if (x.type === type && x.end >= before.start && x.end <= s.at) found = x; return true; });
+    return found;
+  }
+  // いちばん外側のコマンドを含むパイプライン
+  function firstPipe(path) {
+    const k = path.findIndex((x) => x.type === 'command');
+    for (let i = k; i >= 0; i--) if (path[i].type === 'pipeline') return i;
+    return k;
+  }
+
+  // ---------- 1 つのパイプラインの中での候補 ----------
 
   // at を含む、いちばん内側の文字列。文字列の中の $( ) の中なら null
   function stringAt(ast, at) {
@@ -47,13 +473,6 @@
     return found;
   }
 
-  function complete(src, at) {
-    const now = root.CmdletExplain.explain(src);
-    const r = candidates(src, at, now);
-    // カーソルが語の途中にあるときは、語の残りも候補に置き換える
-    const rest = r.prefix ? (/^\$\{/.test(src.slice(r.start, at)) ? /^[\w:]*\}?/ : /^\$/.test(r.prefix) ? /^[\w:]*/ : /^[^\s|;(){}=,"'`$.:]*/).exec(src.slice(at))[0] : '';
-    return { ...r, end: at + rest.length };
-  }
   function candidates(src, at, now) {
     const head = src.slice(0, at);
     const { a } = now;
@@ -65,22 +484,6 @@
     const inside = str && !(closed && at === str.end) && !(str.here && at === str.end);
     let word = /[^\s|;(){}=,"']*$/.exec(head)[0];
     let start = at - word.length;
-    // 変数
-    const v = /\$(\{?)([\w:]*)$/.exec(head);
-    // ${名前} の形は、かっこを残す
-    const shape = (n) => (v[1] ? `\${${n.slice(1)}}` : n);
-    if (v && !(inside && src[str.start + (str.here ? 1 : 0)] === "'")) {
-      const low = v[2].toLowerCase();
-      const env = low.startsWith('env:');
-      const items = [];
-      if (env) for (const [n, t] of Net.ENV) { if (`env:${n}`.startsWith(low)) items.push({ show: `$env:${n.toUpperCase()}`, text: `$env:${n.toUpperCase()}`, desc: t, tail: '' }); } else {
-        const seen = new Set();
-        for (const m of src.matchAll(/\$([A-Za-z]\w*)\b(?!:)/g)) { const n = m[1]; if (m.index !== v.index && n.toLowerCase().startsWith(low) && !seen.has(n.toLowerCase()) && !Net.VARS.has(n.toLowerCase())) { seen.add(n.toLowerCase()); items.push({ show: `$${n}`, text: `$${n}`, desc: 'この入力で使っている変数', tail: '' }); } }
-        for (const [n, t] of Net.VARS) if (n.startsWith(low) && /^\w/.test(n)) items.push({ show: `$${n}`, text: `$${n}`, desc: t, tail: '' });
-        if (!low) items.push({ show: '$env:', text: '$env:', desc: '環境変数', tail: '' });
-      }
-      return result(v.index, v[0], items.map((x) => ({ ...x, show: shape(x.show), text: shape(x.text) })));
-    }
     const c = a.commands.filter((x) => x.nameNode && x.start <= at && at <= Math.max(x.end, x.start) + (/\s$/.test(head) ? /\s*$/.exec(head)[0].length : 0) && !/[|;{}(]\s*$/.test(head)).pop() || null;
     // 項目の名前（$_.Le）
     const m = /(\$[\w:]+|\))\.(\w*)$/.exec(head);
@@ -102,7 +505,7 @@
     if (colon) { word = word.slice(colon[0].length); start = at - word.length; }
     if (/^-/.test(word) && !colon && !inside) {
       const low = word.slice(1).toLowerCase();
-      const used = new Set(bind.bound.filter((b) => b.param && !(b.node && b.node.start === start)).map((b) => b.param));
+      const used = new Set(bind.bound.filter((b) => b.param && !(b.node && b.node.start === start) && !(b.value && b.value.start === start)).map((b) => b.param));
       const items = spec.params.filter((p) => p.name.toLowerCase().startsWith(low) && !used.has(p))
         .map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: short(Dict.paramText(c.name, p.name)), tail: ' ', rank: p.common ? 1 : 0 })).sort((x, y) => x.rank - y.rank || x.show.localeCompare(y.show));
       return result(start, word, items);
@@ -131,5 +534,5 @@
   const proper = (n) => CASE.find((x) => x.toLowerCase() === n) || n;
   const METHOD = Object.fromEntries('ToString ToUpper ToLower Trim TrimStart TrimEnd Split Replace Substring StartsWith EndsWith Contains ContainsKey IndexOf PadLeft PadRight AddDays AddHours AddMinutes AddMonths AddYears AddSeconds AddRange Add'.split(' ').map((x) => [x.toLowerCase(), x]));
 
-  root.CommandComplete = { complete, proper };
+  root.CommandComplete = { complete, strings, proper };
 }(typeof window === 'undefined' ? globalThis : window));

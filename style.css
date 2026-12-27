@@ -564,6 +564,8 @@ body.wide .site-header { max-width: 1500px; }
 .script-main.dropping { outline: 3px dashed var(--accent); outline-offset: 4px; border-radius: 10px; }
 .script-out, #script-result { display: grid; gap: 16px; min-width: 0; }
 .chip.add { border-style: dashed; font-family: inherit; color: var(--accent); }
+/* 補完の一覧（.complete）は、巻いて動く欄の外に置く */
+.script-area { position: relative; }
 .script-editors { position: relative; max-height: calc(100vh - 230px); min-height: 120px; overflow: auto; border-radius: 6px; }
 .script-editor { font-size: 0.9rem; }
 .script-editor textarea { min-height: 116px; }

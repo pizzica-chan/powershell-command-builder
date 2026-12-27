@@ -98,5 +98,5 @@
     }
     return null;
   }
-  root.CommandKinds = { tokens, kindAt, kindOf };
+  root.CommandKinds = { WORDS, tokens, kindAt, kindOf };
 }(typeof window === 'undefined' ? globalThis : window));

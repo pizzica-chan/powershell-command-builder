@@ -98,12 +98,13 @@
         <h2 id="script-title">スクリプト</h2>
         <div class="head-tools">
           <button type="button" id="script-open" class="head-button" title="ファイルを選んで読み込む。ここにドラッグしても読み込めます">ファイルを読み込む</button>
+          <button type="button" id="script-complete" class="head-button" title="カーソルの続きに書けるものを出す（Tab）">候補</button>
           <button type="button" id="script-copy" class="head-button">コピー</button>
           <button type="button" id="script-clear" class="head-button" title="貼り付けたスクリプトをすべて消す">すべて消す</button>
           <input type="file" id="script-file" accept=".ps1,.psm1,.psd1,.txt" hidden>
         </div>
       </div>
-      <div id="script-editors" class="script-editors"></div>
+      <div id="script-area" class="script-area"><div id="script-editors" class="script-editors"></div></div>
       <p id="script-error" class="error" role="alert" hidden></p>
       <details class="more-examples"><summary>例を見る</summary><div id="script-examples" class="chips"></div></details>
     </section>

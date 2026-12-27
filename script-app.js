@@ -89,6 +89,50 @@
     if (line) pane.scrollTop = Math.max(0, line.offsetTop - 40);
   }
 
+  // ---------- Tab キーでの補完 ----------
+
+  let completer = null;
+  // カーソルのある行の、画面の中での上と下。長くて折り返した行では、カーソルのある段
+  function caretLine(at) {
+    const line = view.children[lineOf(at) - 1];
+    if (!line) return view.getBoundingClientRect();
+    let rest = at - input.value.lastIndexOf('\n', at - 1) - 1;
+    const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    while (rest > 0 && walk.nextNode()) {
+      const node = walk.currentNode;
+      if (rest > node.length) { rest -= node.length; continue; }
+      const range = document.createRange();
+      range.setStart(node, rest - 1);
+      range.setEnd(node, rest);
+      const spots = range.getClientRects();
+      if (spots.length) return spots[spots.length - 1];
+      break;
+    }
+    return line.getBoundingClientRect();
+  }
+  // 一覧を、カーソルのある行のすぐ下に出す。下が狭ければ縮め、それでも足りなければ、上に出す
+  function placeList(box, list, at) {
+    const GAP = 4;
+    const host = $('script-area').getBoundingClientRect();
+    const seen = window.visualViewport;
+    const top = seen ? seen.offsetTop : 0;
+    const bottom = top + (seen ? seen.height : window.innerHeight);
+    const line = caretLine(at);
+    // 巻いて見えなくなった行のときは、入力欄か画面の端に合わせる
+    const inside = (y) => Math.max(host.top, top, Math.min(y, host.bottom, bottom));
+    const from = inside(line.top);
+    const to = inside(line.bottom);
+    list.style.maxHeight = '';
+    const under = bottom - to - GAP * 2;
+    const over = from - top - GAP * 2;
+    // 下に、候補が 5 つほど並ぶだけの高さがあれば、縮めて下に出す
+    const up = box.offsetHeight > under && under < 240 && over > under;
+    const room = up ? over : under;
+    if (box.offsetHeight > room) list.style.maxHeight = `${Math.max(90, room - (box.offsetHeight - list.offsetHeight))}px`;
+    box.style.top = up ? 'auto' : `${to - host.top + GAP}px`;
+    box.style.bottom = up ? `${host.bottom - from + GAP}px` : 'auto';
+  }
+
   function facts(title, cls, list) {
     if (!list.length) return null;
     return h('details', { class: `facts ${cls}`, open: list.length <= 6 }, h('summary', { text: `${title}（${list.length}）` }),
@@ -142,6 +186,7 @@
   function set(text, message = '') {
     const old = input.value;
     clearTimeout(timer);
+    if (completer) completer.close();
     input.value = fixPrompt(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
     render();
     $('script-editors').scrollTop = 0;
@@ -177,6 +222,7 @@
       } else render();
       follow();
     });
+    completer = window.CompleteApp.start({ input, button: $('script-complete'), id: 'script-list', host: $('script-area'), place: placeList, script: true });
     for (const id of ['script-examples', 'script-examples-empty']) $(id).append(...window.ScriptExamples.map((x) => h('button', { type: 'button', class: 'chip', style: 'font-family: inherit', text: x.name, onclick: () => set(x.text, '例を入れました') })));
     $('script-open').addEventListener('click', () => $('script-file').click());
     $('script-file').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
