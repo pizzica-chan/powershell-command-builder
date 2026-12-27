@@ -2,7 +2,7 @@
  * Tab キーでの補完の候補を探す。complete(src, at) が { items, prefix, common, note, start, end } を返す。候補は start から end までと置き換える。
  *   items  { show 一覧に出す形, text 入れる文字, desc 説明, tail 後ろに付ける文字 }。自分で作った関数や変数を先に並べる
  *   note   候補がないときに、ここに何を書くかを伝える文
- * 長いスクリプトでも遅くならないように、全体は構文の木にするだけにして、説明まで作るのは、カーソルのあるパイプラインだけにする
+ * 長いスクリプトでも遅くならないように、全体は構文の木にするだけにして、説明まで作るのは、カーソルの所に関わるものだけを残した、短いもの（shorten）だけにする
  */
 (function (root) {
   'use strict';
@@ -52,7 +52,7 @@
   function survey(src, at) {
     const full = src.slice(0, at) + MARK + src.slice(at);
     const tree = root.PsParse.parse(full);
-    const s = { src, at, full, tree, path: [], scope: null, before: null, funcs: [], vars: [], aliases: [] };
+    const s = { src, at, full, tree, path: [], scope: null, before: null, funcs: [], vars: [], aliases: [], assigns: [] };
     const has = (x) => x.start <= at && at + MARK.length <= x.end;
     const top = { up: null, func: false };
     s.scope = top;
@@ -64,9 +64,10 @@
       // すぐ前で終わっているもの。いちばん外側のものを残す
       else if (x.type && x.type !== 'param' && x.end <= at && (!s.before || x.end > s.before.end)) s.before = x;
       let inner = scope;
+      if (x.type === 'assign' && !here) s.assigns.push(x);
       if (x.type === 'function') { s.funcs.push({ node: x, scope }); inner = { up: scope, func: true }; }
       else if (x.type === 'method') inner = { up: scope, func: true };
-      else if (x.type === 'scriptblock' && !(parent && parent.type === 'command' && parent.name && SAME_SCOPE.test(parent.name.value))) inner = { up: scope, func: false };
+      else if (x.type === 'scriptblock' && !(parent && parent.type === 'command' && parent.name && (parent.inv === '.' || SAME_SCOPE.test(parent.name.value)))) inner = { up: scope, func: false };
       else if (x.type === 'var' && !here) s.vars.push({ node: x, parent, scope });
       else if (x.type === 'command' && !here && x.name && x.name.type === 'string') noteAlias(s, x, scope);
       if (here && inner !== scope) s.scope = inner;
@@ -110,10 +111,12 @@
     return false;
   }
 
+  // global: などを除いた、関数の名前
+  const bare = (node) => node.name.replace(/^(?:global|script|local|private):/i, '');
   // 自分で作った関数。同じ名前は、後ろで作ったものになる
   function ownFunctions(s) {
     const out = new Map();
-    for (const { node, scope } of s.funcs) if (node.name && !/^(?:class|enum)$/.test(node.kind) && node.body && works(s, scope, node.end)) out.set(node.name.toLowerCase().replace(/^(?:global|script|local|private):/, ''), node);
+    for (const { node, scope } of s.funcs) if (node.name && !/^(?:class|enum)$/.test(node.kind) && node.body && works(s, /^(?:global|script):/i.test(node.name) ? null : scope, node.end)) out.set(bare(node).toLowerCase(), node);
     return out;
   }
   // 自分で付けた別名。to が null のものは、消してある
@@ -123,22 +126,41 @@
     return out;
   }
 
-  // 関数の引数。{ name, sw, type, values, must, value }
+  // 関数の引数。{ name, sw, type, values, must, value, aliases, place 名前を省いたときの順番（省けなければ -1） }
   function paramsOf(node) {
     const list = node.params && node.params.length ? node.params : (node.body && node.body.params) || [];
-    return list.map((p) => {
+    const given = (t, n) => { const y = t && t.args.find((z) => z.type === 'attrarg' && z.name.toLowerCase() === n); return y ? (y.value ? textOf(y.value) : '$true') : ''; };
+    const textOf = (y) => (y.type === 'number' ? y.text : y.type === 'var' ? `$${y.name.toLowerCase()}` : '');
+    // 順番を書いた引数があると、書いていない引数は、名前を省けない
+    const binding = attrOf(node.body, 'cmdletbinding');
+    const ordered = list.some((p) => given(attrOf(p, 'parameter'), 'position'));
+    const all = list.map((p) => {
       const attrs = (p.attrs || []).filter((t) => t.type === 'type');
       const type = attrs.filter((t) => !t.args || !t.args.length).map((t) => t.name).pop() || '';
-      const attr = (n) => attrs.find((t) => t.args && t.args.length && t.name.toLowerCase() === n);
-      const set = attr('validateset');
-      const must = attr('parameter');
+      const set = attrOf(p, 'validateset');
+      const other = attrOf(p, 'alias');
+      const place = given(attrOf(p, 'parameter'), 'position');
       return {
         name: p.name.name, type, sw: /^switch$|^(?:system\.management\.automation\.)?switchparameter$/i.test(type),
         values: set ? set.args.filter((y) => y.type === 'string' && !y.parts || y.type === 'string' && y.parts.every((z) => z.type === 'text')).map((y) => y.value) : /^bool(?:ean)?$/i.test(type) ? ['$true', '$false'] : [],
-        must: Boolean(must && must.args.some((y) => y.type === 'attrarg' && /^mandatory$/i.test(y.name) && !(y.value && y.value.type === 'var' && /^false$/i.test(y.value.name)))),
+        must: /^(?:\$true|1)$/.test(given(attrOf(p, 'parameter'), 'mandatory')),
         value: p.value ? p.value : null,
+        aliases: other ? other.args.filter((y) => y.type === 'string').map((y) => y.value) : [],
+        place: ordered ? (place ? Number(place) : -1) : 0,
       };
     }).filter((p) => p.name);
+    if (!ordered && given(binding, 'positionalbinding') === '$false') for (const p of all) p.place = -1;
+    return all;
+  }
+  const attrOf = (x, n) => (x && x.attrs || []).map((t) => (t.args ? t : { ...t, args: [] })).find((t) => t.type === 'type' && t.name.toLowerCase() === n) || null;
+  // [CmdletBinding()] か [Parameter()] を付けた関数で使える、どのコマンドにも共通の引数
+  function commonOf(node) {
+    const list = node.params && node.params.length ? node.params : (node.body && node.body.params) || [];
+    const binding = attrOf(node.body, 'cmdletbinding');
+    if (!binding && !list.some((p) => attrOf(p, 'parameter'))) return [];
+    const should = binding && binding.args.some((y) => y.type === 'attrarg' && /^supportsshouldprocess$/i.test(y.name) && !(y.value && y.value.type === 'var' && /^false$/i.test(y.value.name)));
+    return Bind.specOf('Stop-Process').params.filter((p) => (/^(?:WhatIf|Confirm)$/.test(p.name) ? should : p.common))
+      .map((p) => ({ name: p.name, sw: p.sw, type: '', values: p.values, must: false, value: null, aliases: p.aliases, place: -1, common: true, desc: short(Dict.paramText('Stop-Process', p.name)) }));
   }
 
   // ---------- 構文の言葉 ----------
@@ -150,6 +172,7 @@
     return { show: n, text: w, desc: root.CommandKinds.WORDS[n] || '', tail: w.endsWith('(') || /^(?:break|continue)$/.test(w) ? '' : ' ' };
   }
   const USING = [['namespace', '型の名前の前を、省いて書けるようにする'], ['module', 'モジュールを、クラスも使える形で読み込む'], ['assembly', '.NET の部品（.dll）を読み込む']];
+  const SWITCHES = [['-Regex', '正規表現で比べる'], ['-Wildcard', '* や ? を使った形で比べる'], ['-Exact', '同じものかどうかで比べる（書かないときと同じ）'], ['-CaseSensitive', '大文字と小文字を区別する'], ['-File', 'ファイルを 1 行ずつ読んで比べる']];
   const BRACE = (n) => `${q(n)} の続きの ${q('{ }')} を書く所です`;
   const unfinished = (x) => {
     if (x.type === 'if') return x.clauses.some((c) => c.body && c.body.none) || (x.otherwise && x.otherwise.none);
@@ -176,7 +199,7 @@
       const joined = prev && /^\s*$/.test(gap);
       const inLoop = path.some((x) => /^(?:foreach|for|while|dowhile|switch)$/.test(x.type));
       // 関数、スクリプト、{ } の、いちばんはじめだけに書けるもの
-      const first = k === 0 && holder.type === 'block';
+      const first = holder.type === 'block' && list.slice(0, k).every((x) => x.type === 'pipeline' && x.elems.length === 1 && x.elems[0].type === 'cmdexpr' && x.elems[0].expr.type === 'type');
       const inFunc = path.some((x, i) => (x.type === 'function' || x.type === 'scriptblock') && path[i + 1] === holder);
       const topLevel = holder === s.tree.ast;
       if (joined && prev.type === 'if' && !prev.otherwise) words.push('elseif', 'else');
@@ -202,7 +225,7 @@
     // 別名は、関数より先に働く
     for (const [n, f] of funcs) if (n.startsWith(low) && !(aliases.has(n) ? aliases.get(n).to : Bind.aliases.has(n))) {
       const names = paramsOf(f).map((p) => q(`-${p.name}`));
-      own.push({ show: f.name, text: f.name, desc: `この入力で作った関数${names.length ? `。引数は ${names.slice(0, 5).join('、')}${names.length > 5 ? ' など' : ''}` : ''}`, tail: ' ' });
+      own.push({ show: bare(f), text: bare(f), desc: `この入力で作った関数${names.length ? `。引数は ${names.slice(0, 5).join('、')}${names.length > 5 ? ' など' : ''}` : ''}`, tail: ' ' });
     }
     for (const [n, x] of aliases) if (x.to && n.startsWith(low)) own.push({ show: x.name, text: x.name, desc: `この入力で付けた ${q(x.to)} の別名`, tail: ' ' });
     const mine = new Set(own.map((x) => x.show.toLowerCase()));
@@ -283,10 +306,10 @@
 
   // 自分で作った関数の引数と、その値
   function ownArguments(s, node, func, deep, start, word) {
-    const params = paramsOf(func);
+    const params = [...paramsOf(func), ...commonOf(func)];
     const args = node.args || [];
     const k = args.findIndex((y) => y.start <= s.at && s.at + MARK.length <= y.end);
-    const find = (n) => { const l = params.filter((p) => p.name.toLowerCase().startsWith(n.toLowerCase())); return l.find((p) => p.name.toLowerCase() === n.toLowerCase()) || (l.length === 1 ? l[0] : null); };
+    const find = (n) => { const low = n.toLowerCase(); const l = params.filter((p) => [p.name, ...p.aliases].some((y) => y.toLowerCase().startsWith(low))); return l.find((p) => [p.name, ...p.aliases].some((y) => y.toLowerCase() === low)) || (l.length === 1 ? l[0] : null); };
     const used = new Set();
     let next = null; // 1 つ前に書いた、値を待っている引数
     let loose = 0;
@@ -295,73 +318,95 @@
       if (y.type === 'param') { const p = find(y.name); if (p) used.add(p); if (i < k) next = p && !p.sw && !y.value ? p : null; } else if (i < k) { if (!next) loose++; next = null; }
     });
     const inValue = deep.type !== 'param' || (args[k].type === 'param' && args[k].value);
-    const describe = (p) => [p.must ? '必ず要る' : '', p.sw ? '付けるか付けないかだけの引数' : p.type ? `型は ${q(p.type)}` : '', p.value ? `書かなければ ${q(s.full.slice(p.value.start, p.value.end).replace(/\s+/g, ' ').slice(0, 40))}` : ''].filter(Boolean).join('。') || 'この入力で作った関数の引数';
-    const names = (low) => params.filter((p) => !used.has(p) && `-${p.name}`.toLowerCase().startsWith(low)).map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: describe(p), tail: ' ' }));
+    const describe = (p) => p.desc || [p.must ? '必ず要る' : '', p.sw ? '付けるか付けないかだけの引数' : p.type ? `型は ${q(p.type)}` : '', p.value ? `書かなければ ${q(s.full.slice(p.value.start, p.value.end).replace(/\s+/g, ' ').slice(0, 40))}` : ''].filter(Boolean).join('。') || 'この入力で作った関数の引数';
+    const names = (low, all = true) => params.filter((p) => !used.has(p) && (all || !p.common) && `-${p.name}`.toLowerCase().startsWith(low)).map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: describe(p), tail: ' ' }));
     if (!inValue) return result(start, word, names(word.toLowerCase()), 'この関数に、その名前の引数はありません');
-    const p = args[k].type === 'param' ? find(args[k].name) : next || params.filter((x) => !x.sw && !used.has(x))[loose];
+    const p = args[k].type === 'param' ? find(args[k].name) : next || params.filter((x) => !x.sw && x.place >= 0 && !used.has(x)).sort((x, y) => x.place - y.place)[loose];
     const quote = deep.type === 'string' && /^(?:single|double)$/.test(deep.kind) ? s.full[deep.start] : '';
     const from = quote ? deep.start + 1 : args[k].type === 'param' && args[k].value ? args[k].nameEnd + 1 : start;
     const typed = s.src.slice(from, s.at);
     const closed = quote && deep.end - 1 > s.at && s.full[deep.end - 1] === quote;
     const values = p ? p.values.filter((v) => v.toLowerCase().startsWith(typed.toLowerCase())).map((v) => ({ show: v, text: quote || /^[\w$.-]+$/.test(v) ? v : `'${v.replace(/'/g, "''")}'`, desc: '', tail: quote ? (closed ? '' : `${quote} `) : ' ' })) : [];
     const free = !word && !next && !quote && args[k].type !== 'param'; // 値も、引数の名前も書ける所
-    if (values.length) return result(from, typed, free ? [...values, ...names('-')] : values);
-    if (free) return result(start, '', names('-'), 'この関数に、書ける引数は残っていません');
+    if (values.length) return result(from, typed, free ? [...values, ...names('-', false)] : values);
+    if (free) return result(start, '', names('-', false), 'この関数に、書ける引数は残っていません');
     return result(s.at, '', [], p ? `${q(`-${p.name}`)} の値を書く所です。候補はありません` : 'この関数の引数の値を書く所です');
   }
 
-  // カーソルのあるパイプラインだけの、短い文字列を作る。{ text, at }
-  function shorten(s, from) {
+  // カーソルの所に関わるものだけを残した、短い文字列を作る。{ text, at }
+  // 外側の if や foreach、catch などの形は残す。中身の種類を決める、変数に入れている所も残す
+  function shorten(s) {
     const { path, full, at } = s;
-    const edits = [{ start: at, end: at + MARK.length, text: '' }];
-    const cut = (a, b, text = '') => { if (b > a) edits.push({ start: a, end: b, text }); };
     const FAR = 20;
-    for (let i = from; i < path.length; i++) {
-      const x = path[i];
+    const LONG = 200;
+    const cuts = [];
+    const cut = (start, end) => { if (end > start) cuts.push({ start, end }); };
+    const on = new Set(path);
+    // カーソルを含まないものの中で、長い { } の中身を消す
+    const thin = (list) => {
+      const rest = [...list];
+      while (rest.length) {
+        const y = rest.pop();
+        if (on.has(y) || (y.type && y.end - y.start < LONG)) continue;
+        if (/^(?:body|scriptblock|hash)$/.test(y.type)) { const open = full.indexOf('{', y.start) + 1; if (open && open < y.end) cut(open, full[y.end - 1] === '}' ? y.end - 1 : y.end); } else rest.push(...root.PsParse.kidsOf(y));
+      }
+    };
+    path.forEach((x, i) => {
       const next = path[i + 1];
-      if (x.type === 'pipeline' && x.elems && next) {
-        const k = x.elems.indexOf(next);
-        if (k > FAR) cut(x.elems[0].start, x.elems[k - FAR].start);
-        if (k >= 0 && k < x.elems.length - 1) cut(next.end, x.elems[x.elems.length - 1].end);
-        // 前のコマンドの、長い { } の中身
-        for (const y of x.elems.slice(Math.max(0, k - FAR), k)) for (const z of y.args || []) if (z.type === 'scriptblock' && z.end - z.start > 500) cut(z.start + 1, z.end - 1);
+      if (!next) return;
+      const near = new Set();
+      for (const list of [x.body, x.pairs, x.elems]) if (Array.isArray(list) && list.includes(next)) {
+        const k = list.indexOf(next);
+        const far = list === x.elems ? FAR : 0;
+        // パイプラインの前のほうは、渡ってくるものの種類を決めるので残す
+        if (k > far) cut(list[0].start, far ? list[k - far].start : next.start);
+        if (k < list.length - 1) cut(next.end, list[list.length - 1].end);
+        for (const y of list) if (!far || k - list.indexOf(y) > far || list.indexOf(y) > k) near.add(y);
       }
-      if (Array.isArray(x.body) && next && x.body.includes(next)) {
-        const k = x.body.indexOf(next);
-        if (k > 0) cut(x.body[0].start, x.body[k - 1].end);
-        if (k < x.body.length - 1) cut(next.end, x.body[x.body.length - 1].end);
+      thin(root.PsParse.kidsOf(x).filter((y) => !near.has(y)));
+    });
+    // 残した所に出てくる変数に、カーソルより前で最後に入れている所を探す。その中の変数も、同じように探す
+    const last = new Map();
+    for (const x of s.assigns.sort((y, z) => y.end - z.end)) if (x.end <= at && x.end - x.start < 2000) {
+      let l = x.left;
+      while (l.type === 'cast') l = l.child;
+      for (const v of l.type === 'array' ? l.items || [] : [l]) if (v.type === 'var') { const n = v.name.toLowerCase(); last.set(n, [...(last.get(n) || []), x]); }
+    }
+    const keep = new Set();
+    const wanted = (text) => { for (const m of text.matchAll(/[$@]\{?(?:\w+:)?(\w+)/g)) {
+      // += などは、その前に入れたものも要る
+      const list = last.get(m[1].toLowerCase()) || [];
+      for (let k = list.length - 1; k >= 0 && !keep.has(list[k]) && keep.size < 50; k--) {
+        keep.add(list[k]);
+        wanted(full.slice(list[k].start, list[k].end));
+        if (list[k].op === '=') break;
       }
-    }
-    // 変数の中身の種類が分かるように、値を入れている所を前に付ける
-    let front = '';
-    let back = '';
-    const m = /\$(\w+)(?:\.\w*)+$/.exec(full.slice(Math.max(0, at - 200), at));
-    if (m) {
-      const same = s.vars.filter((v) => v.node.end <= at && v.node.name.toLowerCase() === m[1].toLowerCase() && v.parent);
-      const loop = path.find((x) => x.type === 'foreach' && x.name && x.name.name.toLowerCase() === m[1].toLowerCase());
-      const put = same.filter((v) => v.parent.type === 'assign' && v.parent.left === v.node && v.parent.end <= at).pop();
-      if (loop && loop.list && loop.list.end - loop.list.start < 2000) { front = `foreach ($${m[1]} in ${full.slice(loop.list.start, loop.list.end)}) {\n`; back = '\n}'; }
-      else if (put && put.parent.end - put.parent.start < 2000) front = `${full.slice(put.parent.start, put.parent.end)}\n`;
-    }
+    } };
+    cuts.sort((x, y) => x.start - y.start || y.end - x.end);
+    let from = 0;
+    for (const c of cuts) if (c.start >= from) { wanted(full.slice(from, c.start)); from = c.end; }
+    wanted(full.slice(from));
+    const edits = [{ start: at, end: at + MARK.length, text: '' }];
+    const kept = [...keep].sort((x, y) => x.start - y.start);
+    for (const c of cuts) edits.push({ ...c, text: kept.filter((x) => c.start <= x.start && x.end <= c.end).map((x) => `${full.slice(x.start, x.end)}\n`).join('') });
     // 自分で付けた別名は、もとの名前に直す
     const aliases = ownAliases(s);
-    for (let i = from; i < path.length; i++) if (path[i].type === 'command' && path[i].name && path[i].name.type === 'string') { const o = aliases.get(path[i].name.value.toLowerCase()); if (o && o.to) edits.push({ start: path[i].name.start, end: path[i].name.end, text: o.to }); }
-    let text = front;
+    for (const x of path) if (x.type === 'pipeline') for (const y of x.elems) if (y.type === 'command' && y.name && y.name.type === 'string') { const o = aliases.get(y.name.value.toLowerCase()); if (o && o.to) edits.push({ start: y.name.start, end: y.name.end, text: o.to }); }
+    let text = '';
     let here = 0;
-    let done = path[from].start;
-    const end = path[from].end;
-    for (const e of edits.sort((x, y) => x.start - y.start || x.end - y.end)) {
-      if (e.start < done || e.end > end) continue;
+    let done = 0;
+    for (const e of edits.sort((x, y) => x.start - y.start || y.end - x.end)) {
+      if (e.start < done) continue;
       text += full.slice(done, e.start);
       if (e.start === at) here = text.length;
       text += e.text;
       done = e.end;
     }
-    return { text: text + full.slice(done, end) + back, at: here };
+    return { text: text + full.slice(done), at: here };
   }
-  // パイプラインだけを読んで、候補を探す
-  function near(s, from) {
-    const x = shorten(s, from);
+  // 短くしたものを読んで、候補を探す
+  function near(s) {
+    const x = shorten(s);
     const r = candidates(x.text, x.at, root.CmdletExplain.explain(x.text));
     return { ...r, start: s.at - (x.at - r.start) };
   }
@@ -392,6 +437,7 @@
       const brace = /^\$\{/.test(text);
       return variables(s, deep.start, text[0], brace, text.slice(brace ? 2 : 1));
     }
+    if (deep.verbatim) return result(at, '', [], `${q('--%')} の後ろは、書いたままコマンドに渡します。候補は出せません`);
     const command = path.map((x) => x.type).lastIndexOf('command');
     const word = /[^\s|;(){}=,"']*$/.exec(head)[0];
     const start = at - word.length;
@@ -406,12 +452,14 @@
     }
     const using = /^\s*using\s+(\w*)$/i.exec(head);
     if (using && !quoted) return result(at - using[1].length, using[1], USING.filter(([n]) => n.startsWith(using[1].toLowerCase())).map(([n, t]) => ({ show: n, text: n, desc: t, tail: ' ' })));
+    const flag = /\bswitch\s+(?:-\w+\s+)*(-\w*)$/i.exec(head);
+    if (flag && !quoted) return result(at - flag[1].length, flag[1], SWITCHES.filter(([n]) => n.toLowerCase().startsWith(flag[1].toLowerCase())).map(([n, t]) => ({ show: n, text: n, desc: t, tail: ' ' })));
     // foreach ($x in …) の in
     const each = /\bforeach\s*(?:-parallel\s*)?\(\s*\$[\w:]+\s+(\w*)$/i.exec(head);
     if (each && !quoted && (!deep.list || deep.type !== 'foreach')) return result(at - each[1].length, each[1], ['in'].filter((w) => w.startsWith(each[1].toLowerCase())).map(keyword), `${q('in')} を書く所です`);
     if (deep.type === 'string' && up) {
       if (up.type === 'command' && up.name === deep && !quoted) return atCommand(s, start, word);
-      if (up.type === 'member' || up.type === 'call') { if (up.name === deep) return near(s, command >= 0 ? Math.max(0, firstPipe(path)) : path.indexOf(up)); }
+      if (up.type === 'member' || up.type === 'call') { if (up.name === deep) return near(s); }
       if (up.type === 'pair' && up.key === deep) return result(at, '', [], `${q('名前 = 値')} の、名前を書く所です`);
       if (up.type === 'function') return result(at, '', [], '作る関数の名前を書く所です');
       if (up.type === 'switch') return result(start, word, 'default'.startsWith(word.toLowerCase()) && !quoted ? [keyword('default')] : [], '比べる値を書く所です。文字は引用符で囲みます');
@@ -422,7 +470,7 @@
       const alias = ownAliases(s).get(name);
       const func = ownFunctions(s).get(alias && alias.to ? alias.to.toLowerCase() : name);
       if (func && (alias || !Bind.aliases.has(name))) return ownArguments(s, c, func, deep, start, word);
-      return near(s, firstPipe(path));
+      return near(s);
     }
     if (quoted) return result(at, '', [], '文字列の中には、候補を出しません');
     if (path.some((x) => /^(?:type|attrarg)$/.test(x.type)) || /\[[\w.]*$/.test(head)) return result(at, '', [], `型の名前（${q('string')}、${q('int')} など）や、番号を書く所です`);
@@ -450,12 +498,6 @@
     let found = null;
     root.PsParse.walk(s.tree.ast, (x) => { if (x.start > before.end || x.end < before.start) return false; if (x.type === type && x.end >= before.start && x.end <= s.at) found = x; return true; });
     return found;
-  }
-  // いちばん外側のコマンドを含むパイプライン
-  function firstPipe(path) {
-    const k = path.findIndex((x) => x.type === 'command');
-    for (let i = k; i >= 0; i--) if (path[i].type === 'pipeline') return i;
-    return k;
   }
 
   // ---------- 1 つのパイプラインの中での候補 ----------

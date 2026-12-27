@@ -37,7 +37,7 @@ function first(text) {
 
 // ---------- 1 ----------
 
-const TOOL = "function My-Tool { param([ValidateSet('one','two')][string]$Kind = 'one', [switch]$Fast, [Parameter(Mandatory)][int]$Count) }\n";
+const TOOL = "function My-Tool { param([ValidateSet('one','two')][string]$Kind = 'one', [switch]$Fast, [int]$Count) }\n";
 for (const [text, want] of [
   // 構文の言葉は、書ける所だけ
   ['if ($a) { b }\nel', ['elseif', 'else', 'elu']], ['if ($a) { b } # c\n\nel', ['elseif', 'else', 'elu']], ['if ($a) { b };el', ['elu']], ['if ($a) { b } else { c }\nel', ['elu']], ['el', ['elu']], ['EL', ['elu']],
@@ -48,6 +48,16 @@ for (const [text, want] of [
   [`${TOOL}my-`, ['My-Tool']], [`${TOOL}my-tool -`, ['-Kind', '-Fast', '-Count']], [`${TOOL}My-Tool -Fast -k`, ['-Kind']], [`${TOOL}My-Tool -Kind `, ['one', 'two']], [`${TOOL}My-Tool -Kind 't`, ['two']], [`${TOOL}My-Tool -Kind:t`, ['two']], [`${TOOL}My-Tool t`, ['two']],
   [`${TOOL}My-Tool `, ['one', 'two', '-Kind', '-Fast', '-Count']], ['function F([string]$Path) { }\nF -P', ['-Path']], ['function G { Zz^ }\nfunction Zz-A { }', ['Zz-A']], ['Zz^\nfunction Zz-A { }', []], ['function G { function Zz-A { } }\nZz', []],
   ['& { function Zz-A { } }\nZz', []], ['1 | % { function Zz-A { } }\nZz', ['Zz-A']], ["# function Zz-A { }\n'function Zz-B { }'\n@'\nfunction Zz-C { }\n'@\nZz", []],
+  // 共通の引数は、[CmdletBinding()] か [Parameter()] を付けた関数だけ
+  ['function F { [CmdletBinding()] param($Abc) }\nF -Verb', ['-Verbose']], ['function F([Parameter(Mandatory)]$Abc) { }\nF -ErrorA', ['-ErrorAction']], ['function F($Abc) { }\nF -Verb', []], ['function F { [CmdletBinding()] param($Abc) }\nF ', ['-Abc']], ['function F { [CmdletBinding()] param($Abc) }\nF -Wh', []],
+  ['function F { [CmdletBinding(SupportsShouldProcess)] param($Abc) }\nF -Wh', ['-WhatIf']], ['function F { [CmdletBinding()] param($Abc) }\nF -ErrorAction Sto', ['Stop']],
+  // 別の名前と、順番を書いた引数
+  ["function F([Alias('Zz')][ValidateSet('a1')]$Abc) { }\nF -Zz ", ['a1']], ["function F([Parameter(Position=1)][ValidateSet('a1')]$A, [Parameter(Position=0)][ValidateSet('b1')]$B) { }\nF ", ['b1', '-A', '-B']], ["function F([Parameter(Position=0)]$A, [ValidateSet('b1')]$B) { }\nF x b", []],
+  ['function global:Zz-A { }\nZz', ['Zz-A']], ['function G { function script:Zz-A { } }\nZz', ['Zz-A']], ['. { function Zz-A { } }\nZz', ['Zz-A']],
+  ['[CmdletBinding()]\npara', ['param(']], ['function F {\n  [CmdletBinding()]\n  para^\n}', ['param(']], ['switch -W', ['-Wildcard']], ['gci --% -Rec', []],
+  // 前の行で変数に入れたものから、中身の種類を決める
+  ['$z = gci\n$z | % { $_.FullN^ }', ['FullName']], ['$z = gci\n$z | sort FullN', ['FullName']], ['$z = gci\nforeach ($f in $z) { $f.FullN^ }', ['FullName']], ['$z = gci\nforeach ($f in $z) { $f | select FullN^ }', ['FullName']], ['$y = gci\n$z = $y\nif ($z) { a } else { $z.FullN^ }', ['FullName']],
+  ['if ($a) { $z = gci }\nfunction F { $z | % { $_.FullN^ } }', ['FullName']], ['try { a } catch { $_.Exc^ }', ['Exception']], ['$c = "Remove-Item"\n& $c x -Rec', ['-Recurse']], ['gci | % { $n = $_\n $n.FullN^ }', ['FullName']],
   // 別名は、付けたあとだけ。関数より先に働く
   ['Set-Alias zz Get-ChildItem\nz', ['zz']], ['z^\nSet-Alias zz Get-ChildItem', []], ['function F { Set-Alias zz Get-ChildItem }\nz', []], ['Set-Alias zz Get-ChildItem\nzz -Rec', ['-Recurse']], ['function gi { }\nfunction Zz-A($Abc) { }\nSet-Alias zz Zz-A\nzz -', ['-Abc']], ['New-Alias -Value Get-Item -Name zz; z', ['zz']],
   // 変数。コメントや文字列の中の名前は出さない
@@ -121,6 +131,8 @@ for (const [what, src, want] of [
   ['5 千段のパイプライン', `gci${many(5000, () => ' |\n  where Name')} | Sort-Object -Desc`, '-Descending'],
   ['1 万行の ForEach-Object の中', `gci | % {\n${many(10000, (k) => `  Get-Item a${k}\n`)}  $_.FullN^\n}`, 'FullName'],
   ['1 万個の関数', `${many(10000, (k) => `function Do-Work${k}($Abc${k}) { }\n`)}Do-Work9999 -`, '-Abc9999'],
+  ['1 万行の if の、else の中', `$z = gci\nif ($a) {\n${many(10000, (k) => `  Get-Item a${k}\n`)}} else {\n  $z.FullN^\n}`, 'FullName'],
+  ['1 万個の代入', `${many(10000, (k) => `$z = Get-Item a${k}\n`)}$z | sort FullN`, 'FullName'],
   ['5 千行の @{ }', `$h = @{\n${many(5000, (k) => `  a${k} = 'x'\n`)}  b = Get-ChildItem -Rec^\n}`, '-Recurse'],
 ]) {
   const from = Date.now();

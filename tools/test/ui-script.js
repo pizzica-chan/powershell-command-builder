@@ -87,6 +87,19 @@ async function keys(t, what) {
   await t.key('Tab');
   await t.key('Control+z');
   is(`${what}: 字下げを元に戻す`, (await t.read()).replace(/\^/g, ''), 'a\nb');
+  // 空にするとき、打ったものと同じときも、履歴が切れない
+  await t.put('');
+  await t.page.keyboard.type('    ');
+  await t.key('Control+a');
+  await t.key('Shift+Tab');
+  const empty = await t.read();
+  await t.key('Control+z');
+  is(`${what}: 空にしたあと元に戻す`, [empty, (await t.read()).replace(/\^/g, '')], ['^', '    ']);
+  await t.put('');
+  await t.page.keyboard.type('$a1 = 1; $a1');
+  await t.key('Tab');
+  await t.key('Control+z');
+  is(`${what}: 変わらない補完のあと元に戻す`, (await t.read()).replace(/\^/g, '') !== '$a1 = 1; $a1', true);
   // Tab で次の欄へ移る
   await t.put('Get-Ch^', false);
   await t.key('Tab');

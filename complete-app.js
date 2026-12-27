@@ -94,7 +94,9 @@
         while (k < to - from && k < text.length && input.value[from + k] === text[k]) k++;
         input.setSelectionRange(from + k, to);
         // 非推奨の方法だが、「元に戻す」で戻せる形で入れるには、これしかない
-        try { done = document.execCommand('insertText', false, text.slice(k)); } catch (_) { /* 下の方法で入れる */ }
+        const rest = text.slice(k);
+        if (!rest && from + k === to) done = true;
+        else try { done = rest ? document.execCommand('insertText', false, rest) : document.execCommand('delete'); } catch (_) { /* 下の方法で入れる */ }
       }
       if (!done) {
         input.setRangeText(text, from, to, 'end');
