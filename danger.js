@@ -23,6 +23,11 @@
     if (n === 'mshta' && args.trim()) add('caution', /https?:/i.test(args) ? 'ネット上のファイルを取ってきて、中身を確かめないまま動かします' : HIDDEN);
     if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
     else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
+    const rm = n === 'rm.exe' ? args : n === 'wsl' ? (/(?:^|[\s"';&|])rm\s+(.*)/.exec(args) || [])[1] : '';
+    if (rm && !/^--(?:help|version)\b/.test(rm)) {
+      if (/(?:^|\s)(?:-[A-Za-z]*[rR]|--recursive\b)/.test(rm)) add('danger', 'フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません');
+      else add('caution', '消したファイルはごみ箱に入らず、元に戻せません');
+    }
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
     if (n === 'reg' && /^delete\b/i.test(args)) add('danger', 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
@@ -164,7 +169,8 @@
       if (n === 'start-process') {
         if (!inner(c, x) && root.CmdletShellCall.SCRIPT.test(a.guess(val(c, 'FilePath')) || '')) add('caution', x, HIDDEN);
         // Start-Process mshta -ArgumentList … のように、プログラムを別に動かすとき
-        const app = inner(c, x) ? null : root.CmdletDict.nativeOf((a.guess(val(c, 'FilePath')) || '').replace(/^.*[\\/]/, ''));
+        const named = (a.guess(val(c, 'FilePath')) || '');
+        const app = inner(c, x) || /^rm$/i.test(named) ? null : root.CmdletDict.nativeOf(named.replace(/^.*[\\/]/, ''));
         const list = bare(val(c, 'ArgumentList'));
         if (app) for (const w of nativeRules(app.name, (list ? (list.type === 'array' ? list.items : [list]) : []).map((y) => a.guess(y) ?? a.textOf(y)).join(' '))) add(w.level, x, w.text);
         // del や Get-Process は、プログラムではないので、別には動かせない

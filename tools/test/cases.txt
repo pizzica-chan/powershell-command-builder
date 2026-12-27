@@ -495,3 +495,29 @@ $p=@{Path="C:\x"}; $r=$p; $r.WhatIf=$true; Remove-Item @p
 $r=$p; $r.WhatIf=$true; $p=@{Path="C:\"; Recurse=$true}; Remove-Item @p
 $p=@{Path="a"}; $q0=$p; $q0.Recurse=$true; Remove-Item @p; $q1=$p; $q1.Force=$true; Remove-Item @p
 $q=$p; $p=@{Path="a"}; $q.WhatIf=$true; Remove-Item @p
+$p=@{Path="C:\";Recurse=$true;WhatIf=$false}; $p.Add('WhatIf',$true); Remove-Item @p
+$p=@{Path="C:\";Recurse=$true;WhatIf=$false}; $p += @{WhatIf=$true}; Remove-Item @p
+$p=@{Path="C:\"}; $r=$p; $r.Recurse=$true; $p=@{Path="C:\work"; WhatIf=$true}; Remove-Item @p
+$p=@{Path="a"}; $r=$p; $p=@{Path="b"}; $q=$p; $q.Recurse=$true; Remove-Item @p
+$p=@{Path="a"}; $r=$p; $p=@{Path="b"}; $r.Recurse=$true; Remove-Item @p
+$p=@{Path="a";WhatIf=$true}; $r=$p; $p=@{Path="b"}; $p=$r; Remove-Item @p
+$p=@{Path="a"}; $q=$p; $p+=@{Recurse=$true}; Remove-Item @q
+$p=@{Path="a"}; $q=$p; if ($x) { $q=@{Path="b"} }; $q.Recurse=$true; Remove-Item @p
+wsl rm -rf /mnt/c/work
+wsl ls
+wsl rm a.txt
+Start-Process rm.exe
+Start-Process rm.exe -ArgumentList '-rf','C:\work'
+Start-Process 'C:\Program Files\Git\usr\bin\rm.exe' -ArgumentList '-rf','C:\work'
+Start-Process rm -ArgumentList '-rf','C:\work'
+Start-Process /bin/rm '-rf /work'
+rm.exe -rf C:\work
+& 'C:\Program Files\Git\usr\bin\rm.exe' -rf C:\work
+/bin/rm -rf /work
+rm.exe a.txt
+rm.exe --help
+Start-Process rmdir.exe 'a'
+Start-Process rm.exe -ArgumentList '-rf','C:\work' -WhatIf
+cmd /c rm.exe -rf C:\work
+bash -c 'rm -rf /work'
+del.exe a.txt

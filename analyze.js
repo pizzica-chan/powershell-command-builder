@@ -61,7 +61,7 @@
    */
   function knownVars(ast) {
     const writes = new Map(); // 変数の名前 → 値を入れている所の一覧 { node, at, plus }
-    const edits = []; // 名前と値の組を、あとから変えている所 { name, at, pairs, gone }
+    const edits = []; // 名前と値の組を、あとから変えている所 { name, at, pairs, gone, fresh }。fresh は、同じ名前がもうあると、エラーになって何も変わらないもの
     const same = []; // $q = $p のように、同じ中身を指すもの [q, p]
     const passed = new Set(); // 関数やコマンドに、そのまま渡している変数
     const often = new Set(); // 何が入るか決まらない変数
@@ -73,7 +73,7 @@
     const left = new Set(); // 値を入れる側に書いてある変数
     const plain = new Set(); // 中身を変えないと分かっている使い方
     const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
-    const add = (name, w) => { const low = name.toLowerCase(); const l = writes.get(low); if (l) l.push(w); else writes.set(low, [w]); };
+    const add = (name, x) => { const low = name.toLowerCase(); const w = { ...x, name: low }; const l = writes.get(low); if (l) l.push(w); else writes.set(low, [w]); };
     const nameOf = (v) => { const y = v && bare(v); return y && y.type === 'string' ? literal(y) : null; };
     // [ordered]@{ } の中の @{ }
     const inHash = (h) => { let y = h; while (y && y.type === 'cast' && /^(?:ordered|hashtable|(?:system\.)?collections\.hashtable)$/i.test(y.to.name || '')) y = bare(y.child); return y; };
@@ -112,7 +112,7 @@
           if (l.scope.toLowerCase() === 'variable') { drop(l.name); continue; }
           left.add(l);
           const more = x.op === '+=' && to === l && value && pairsOf(bare(value));
-          if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more }); add(l.name, { node: null, at: x, plus: true }); continue; }
+          if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more, fresh: true }); add(l.name, { node: null, at: x, plus: true }); continue; }
           const from = to === l && value && x.op === '=' ? bare(value) : null;
           if (from && from.type === 'var') { same.push([l.name.toLowerCase(), from.name.toLowerCase()]); plain.add(from); }
           add(l.name, { node: x.op === '=' && to === l ? value : null, at: x, wide: /^(?:script|global)$/i.test(l.scope) });
@@ -127,7 +127,7 @@
         const key = nameOf(x.args[0]);
         const low = x.target.name.toLowerCase();
         if (/^cont|^clone/.test(how) || how === 'clear' || key) plain.add(x.target);
-        if (how === 'add' && key) edits.push({ name: low, at: x, pairs: [{ name: key, value: x.args[1] || null }] });
+        if (how === 'add' && key) edits.push({ name: low, at: x, pairs: [{ name: key, value: x.args[1] || null }], fresh: true });
         else if (how === 'remove' && key) edits.push({ name: low, at: x, pairs: [], gone: key.toLowerCase() });
         else if (how === 'clear') edits.push({ name: low, at: x, pairs: [], gone: '*' });
       } else if (x.type === 'member' && !x.static && /^(?:psvariable|invokecommand)$/i.test(nameOf(x.name) || '')) {
@@ -269,6 +269,8 @@
         flatWrites: own.every((w) => !gates(w.at).length),
         flat: list.every((e) => !doors(e.at).length && !openGates(e.at).length) && !(handed && edits.some((e) => !names.has(e.name) && rooms(e.at).length)),
         tracks: new Map(),
+        // 上から順に、必ず通る所だけで変えているか
+        steady: own.every((w) => !gates(w.at).length && !w.wide) && !all.some((n) => often.has(n) || touched.has(n)),
       };
       groups.set(root, g);
       return g;
@@ -285,7 +287,9 @@
     function change({ now, maybe }, e, real) {
       const doubt = (p) => { const l = maybe.get(key(p)); if (l) l.push(p); else maybe.set(key(p), [p]); };
       const hit = e.gone === '*' ? [...now.keys()] : [...(e.gone ? [e.gone] : []), ...e.pairs.map(key)];
-      if (real) {
+      const taken = e.fresh && e.pairs.some((p) => now.has(key(p)));
+      if (real && taken) return;
+      if (real && !(e.fresh && e.pairs.some((p) => maybe.has(key(p))))) {
         if (e.gone === '*') maybe.clear();
         for (const n of hit) { now.delete(n); maybe.delete(n); }
         for (const p of e.pairs) if (p.value) now.set(key(p), p); else doubt(p);
@@ -295,9 +299,43 @@
       for (const n of hit) if (now.has(n)) { doubt(now.get(n)); now.delete(n); }
       e.pairs.forEach(doubt);
     }
+    // 変数がどの @{ } を指しているかを、上から順にたどる。使う所は上から順に調べるので、前の続きから進める
+    function trace(g, v) {
+      if (!g.events) g.events = [...g.writes.filter((w) => !w.plus), ...g.list].sort((x, y) => x.at.start - y.at.start);
+      const { count, end } = before(g.events, v);
+      if (end > v.start) return undefined;
+      if (!g.walk || g.walk.count > count) g.walk = { vars: new Map(), count: 0 };
+      const { vars } = g.walk;
+      for (; g.walk.count < count; g.walk.count++) {
+        const e = g.events[g.walk.count];
+        if (e.pairs) {
+          let box = vars.get(e.name);
+          if (!box) continue;
+          // 同じ名前がもうあると、エラーになって、何も変わらない。あるかどうか決まらないときは、ここから先はたどれない
+          if (e.fresh && e.pairs.some((p) => box.now.has(key(p)))) continue;
+          if (e.fresh && e.pairs.some((p) => box.maybe.has(key(p)))) g.walk.lost = true;
+          // $p += @{ } は、新しいものを作って入れ直す。$q = $p の $q は、もとのまま
+          if (e.at.type === 'assign' && e.fresh) { box = { now: new Map(box.now), maybe: new Map([...box.maybe].map(([k, l]) => [k, [...l]])) }; vars.set(e.name, box); }
+          change(box, e, true);
+          continue;
+        }
+        const h = e.node && bare(e.node);
+        const pairs = h && pairsOf(h);
+        const box = h && h.type === 'var' && !h.scope ? vars.get(h.name.toLowerCase()) : pairs && pairs.every((p) => p.name !== null && p.value) ? { now: new Map(pairs.map((p) => [key(p), p])), maybe: new Map() } : null;
+        vars.set(e.name, box || null);
+      }
+      return g.walk.lost ? undefined : vars.get(v.name.toLowerCase());
+    }
     function hashOf(v) {
       const low = v.name.toLowerCase();
       if (v.scope || often.has(low)) return null;
+      const g = groupOf(low);
+      // 書いてある順番のとおりに動く所か
+      const plain = !loops(v).length && !jobs(v).length && !wild.length && parents.has(v);
+      if (plain && g.flat && g.steady) {
+        const box = trace(g, v);
+        if (box) return { sure: true, pairs: [...box.now.values()], maybe: [...box.maybe.values()].flat() };
+      }
       let w = last(low, v);
       // $q = $p の $q は、$p の中身を見る
       for (let k = 0; w && k < 5 && bare(w.node).type === 'var'; k++) { const y = bare(w.node); const next = !y.scope && !often.has(y.name.toLowerCase()) ? last(y.name.toLowerCase(), y) : null; w = next && { ...next, sure: next.sure && w.sure, from: y.name.toLowerCase() }; }
@@ -310,11 +348,8 @@
         return items && items.every(Boolean) && !w.from ? { sure: w.sure && !touched.has(low), pairs: [], maybe: [], items } : null;
       }
       if (pairs.some((p) => p.name === null || !p.value)) return null;
-      const g = groupOf(low);
       const { names } = g;
       const own = (e) => e.name === low && !w.from;
-      // 書いてある順番のとおりに動く所か
-      const plain = !loops(v).length && !jobs(v).length && !wild.length && parents.has(v);
       // $q = $p のあとは、どれも同じ中身を指すか。v より後ろで入れるものは、まだ関係がない
       let one = g.single;
       if (one && plain && g.flatWrites) one = before(g.writes, v).end <= v.start;
