@@ -3,7 +3,7 @@
  *
  * program(name, code, x)  python、perl、ruby、node、php のプログラム
  * awk(code, x)            awk のプログラム
- * sed(code)               sed の命令。動かすものと書き込み先を { runs, files } で返す
+ * sed(code)               sed の命令。動かすものと書き込み先を { runs, files, clears } で返す。clears は、どの行にも何も残らないか
  *
  * x は、見つけたものを渡す先。run(行) はシェルで動かすもの、say(重さ, 文) は注意、file(場所, 書き足すだけか) は書き込み先
  */
@@ -173,7 +173,13 @@
     }
   }
 
-  function sed(src) {
+  // quiet は、-n があるか
+  function sed(src, quiet = false) {
+    let gone = false; // すべての行を消す d があるか
+    let blank = false; // すべての行を空にする z のあとか
+    let prints = false;
+    let maybe = false; // b や t で、先に進むことがあるか
+    const blocks = []; // { } ごとに、いつも動くか
     const runs = []; // null は、読み込んだ行をそのまま動かすもの
     const files = [];
     let i = 0;
@@ -195,17 +201,26 @@
       if (src[i] === '/' || src[i] === '\\') { const d = src[i] === '/' ? '/' : src[++i]; i++; until(d, true); eat(/^[IM]+/); }
     };
     while (i < src.length) {
-      eat(/^[\s;{}]+/);
+      for (const ch of eat(/^[\s;{}]+/)) if (ch === '{') blocks.push(true); else if (ch === '}') blocks.pop();
+      const from = i;
       address();
       if (eat(/^[ \t]*,[ \t]*/)) address();
       eat(/^[ \t!]*/);
+      const always = !maybe && blocks.every(Boolean) && /^(?:1[ \t]*,[ \t]*\$)?[ \t]*$/.test(src.slice(from, i));
       const c = src[i++];
       if (c === undefined) break;
+      if (c === '{') { blocks.push(always); continue; }
+      if (/[dD]/.test(c) && always && !prints) gone = true;
+      if (c === 'z' && always) blank = true;
+      if (/[sGgxyN]/.test(c)) blank = false;
+      if (/[btTnNqQ]/.test(c)) maybe = true;
+      if (/[pPl=aicFrRe]/.test(c)) prints = true;
       if (c === 's' || c === 'y') {
         const d = src[i++];
         until(d, c === 's');
         const to = until(d, false);
         const flags = eat(/^[ \t]*[gpiIMm\d]*(?:e[gpiIMm\d]*)?/);
+        if (c === 's' && /[pe]/.test(flags)) prints = true;
         if (c === 's' && /e/.test(flags)) runs.push(null, /\\\d|(?:^|[^\\])&/.test(to) ? '' : to.replace(/\\([\s\S])/g, '$1'));
         if (c === 's' && src[i] === 'w') { i++; files.push(eat(/^[^\n]*/).trim()); }
       } else if (c === 'w' || c === 'W') files.push(eat(/^[^\n]*/).trim());
@@ -215,7 +230,7 @@
       else if (/[:btTv]/.test(c)) eat(/^[^\n;}]*/);
       else if (/[qQlL]/.test(c)) eat(/^[ \t]*\d*/);
     }
-    return { runs, files: files.filter(Boolean) };
+    return { runs, files: files.filter(Boolean), clears: gone || ((quiet || blank) && !prints) };
   }
 
   root.CmdletUnixCode = { program, awk, sed, codeAt, fromInput, LANG, LOST, STDIN, DIR, FILE, REMOTE };
