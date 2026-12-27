@@ -19,7 +19,7 @@ for (const cmd of ["Get-ChildItem -Path '$HOME'", "Get-ChildItem -Path '(foo)', 
 }
 // 消すと残りが読めなくなるコマンドは消せない
 for (const [cmd, k, want] of [['Get-Date && ls', 1, null], ['$x = Get-Date', 0, null], ['if (Get-Date) { ls }', 0, null], ['"$(Get-Date)"', 0, null], ['a; b', 1, 'a'], ['ls | sort | ft', 1, 'ls | ft'], ['ls | ? { Get-Date }', 2, 'ls | ? {  }'], ['ls | % { gi a | ft }', 3, 'ls | % { gi a }']]) { const r = B.removeCommand(cmd, commands(cmd)[k]); same(`${cmd} から消す`, r && r.text, want); }
-for (const [cmd, k, how, want] of [['Get-Date && ls', 0, '\n', 'Get-Date && ls\nNew'], ['if (Get-Date) { ls }', 0, '\n', 'if (Get-Date) { ls }\nNew'], ['ls > a.txt', 0, '|', null], ['a # note\nb', 0, '\n', 'a # note\nNew\nb']]) { const r = B.append(cmd, commands(cmd)[k], how, 'New'); same(`${cmd} に足す`, r && r.text, want); }
+for (const [cmd, k, how, want] of [['Get-Date && ls', 0, '\n', 'Get-Date && ls\nNew'], ['if (Get-Date) { ls }', 0, '\n', 'if (Get-Date) { ls }\nNew'], ['ls > a.txt', 0, '|', null], ['a # note\nb', 0, '\n', 'a # note\nNew\nb'], ['function F {\n  ls\n}\nF', 0, '\n', 'function F {\n  ls\n  New\n}\nF'], ['function F {\n  ls\n}\nF', 0, 'after', 'function F {\n  ls\n}\nNew\nF']]) { const r = B.append(cmd, commands(cmd)[k], how, 'New'); same(`${cmd} に足す`, r && r.text, want); }
 const changed = B.changeCommand('Get-ChildItem -Path a -Unknown foo @b > c.txt', commands('Get-ChildItem -Path a -Unknown foo @b > c.txt')[0], 'Get-Item');
 same('取り替える', changed.text, 'Get-Item -Path a > c.txt');
 same('外したもの', changed.lost.join(' '), '-Unknown foo @b');

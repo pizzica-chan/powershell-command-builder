@@ -74,7 +74,7 @@
 
   /**
    * command の引数を割り当てる。
-   * splatted は、@p の中身を { sure, pairs } で返す関数。中身が決まっていれば、書いたのと同じように割り当てる（hidden と from が付く）
+   * splatted は、@p の中身を { sure, pairs, maybe, items } で返す関数。中身が決まっていれば、書いたのと同じように割り当てる（hidden と from が付く）。items は、順番に渡す値
    * maybe   @p で付くかもしれない引数の名前と値。$p の中身が決まらないときのもの
    * bound   { param, value（なければ null）, node（名前を書いた所。順番で決まったものは null）, arg }
    * unknown 当てはまる引数がないもの { node, reason: 'name' | 'many' | 'extra' | 'value', near }
@@ -86,13 +86,15 @@
     let splat = false;
     const spread = [];
     const maybe = [];
+    const origin = new Map(); // @a で渡した値 → その @a
     let rest = false;
     for (let k = 0; k < args.length; k++) {
       const a = args[k];
       if (a.type === 'dashdash') { rest = true; continue; }
       if (a.type === 'var' && a.splat) {
         const p = splatted && splatted(a);
-        if (p && p.sure) spread.push([a, p.pairs]); else { splat = true; if (p) maybe.push(...p.pairs); }
+        if (p) maybe.push(...p.maybe);
+        if (p && p.sure) { spread.push([a, p.pairs]); if (p.maybe.length) splat = true; for (const v of p.items || []) { loose.push(v); origin.set(v, a); } } else { splat = true; if (p) maybe.push(...p.pairs); }
         bound.push({ param: null, splat: true, value: a, node: null, arg: a });
         continue;
       }
@@ -117,6 +119,7 @@
     for (const [arg, pairs] of spread) for (const { name, value } of pairs) {
       const [p, more] = find(spec, name);
       if (p && !more && !bound.some((b) => b.param === p)) bound.push({ param: p, value, node: null, arg, hidden: true, from: arg });
+      else if (!p || more) unknown.push({ node: arg, reason: 'splat', near: p ? [] : nearest(spec, name), name });
     }
     // 書いた名前から、使える引数の組を絞る
     const all = spec.sets.length ? spec.sets : ['*'];
@@ -157,8 +160,8 @@
       return best;
     };
     const best = tryAll(sets);
-    for (const g of best.got) bound.push({ param: g.p, value: g.v, node: null, arg: g.v, bad: g.bad });
-    for (const v of best.left) unknown.push({ node: v, reason: 'extra', near: [] });
+    for (const g of best.got) { const from = origin.get(g.v); bound.push({ param: g.p, value: g.v, node: null, arg: from || g.v, bad: g.bad, ...(from ? { hidden: true, from } : {}) }); }
+    for (const v of best.left) unknown.push(origin.has(v) ? { node: origin.get(v), reason: 'splat', near: [], value: v, name: '' } : { node: v, reason: 'extra', near: [] });
     bound.sort((a, b) => a.arg.start - b.arg.start);
     const get = (name) => bound.find((b) => b.param && b.param.name === name) || null;
     return { spec, bound, unknown, splat, maybe: maybe.flatMap(({ name, value }) => { const [p, more] = find(spec, name); return p && !more && !get(p.name) ? [{ param: p, value }] : []; }), set: best.s, need: splat || clash ? [] : best.need, clash, get };

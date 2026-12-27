@@ -415,8 +415,10 @@
     io.file::writeallbytes | c | {1} に、バイトの並びを書き込む（もとの中身は消える）
     io.file::appendalltext | c | {1} の終わりに {2} を[3:、{3} で]書き足す
     io.file::appendalllines | c | {1} の終わりに {2} を 1 行ずつ書き足す
-    io.file::copy | c | {1} を {2} にコピーする
-    io.file::move | c | {1} を {2} に移す
+    io.file::copy | c | {1} を {2} にコピーする[3:（{3} が True なら、同じ名前があれば上書きする）][!3:（同じ名前があればエラーになる）]
+    io.file::move | c | {1} を {2} に移す[3:（{3} が True なら、同じ名前があれば上書きする）][!3:（同じ名前があればエラーになる）]
+    io.file::replace | c | {2} の中身を {1} のものに置き換えて、{1} をなくす（もとの中身は {3} に残す）
+    io.file::createtext | c | ファイル {1} を作って、書き込めるように開く（もとの中身は消える）
     io.file::delete | c | ファイル {1} を消す
     io.file::create | c | ファイル {1} を作る（同じ名前があれば空にする）
     io.file::openread | r | {1} を読むために開く

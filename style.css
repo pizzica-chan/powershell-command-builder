@@ -769,3 +769,7 @@ body.wide .site-header { max-width: 1500px; }
 .prop-chips { margin: 0 0 6px 24px; }
 .prop-chips .chip { font-family: inherit; padding: 1px 8px; font-size: 0.82rem; }
 .script-editor .err { background: var(--error-bg); text-decoration: underline wavy var(--error); }
+
+/* 長い入力を打っている間の、まだ前の入力のものになっている説明 */
+.pending .board, .pending #error, .pending #script-result, .pending #script-error { opacity: 0.45; }
+.pending #script-result { pointer-events: none; }

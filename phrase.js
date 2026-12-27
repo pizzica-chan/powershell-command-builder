@@ -279,7 +279,11 @@
           case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': return `${code(y)} をビットごとに計算する`;
           case '??': return `${l} が空（\u0001$null\u0002）なら ${r} を、そうでなければ ${l} を使う`;
           case '..': return `${l} から ${r} までの${letters(y) ? '文字' : '数'}を順に作る`;
-          default: return `${cond(y).replace(/の$/, '')}かを調べる`;
+          default: {
+            const some = bare(y.left);
+            if (/^(?:array|arrayexpr)$/.test(some.type) || (some.type === 'binary' && some.op === '..')) { const t = cond(y); if (/ の中に、.*ものがある$/.test(t)) return t.replace(/ の中に、(.*)ものがある$/, ' から、$1ものだけを取り出す'); }
+            return `${cond(y).replace(/の$/, '')}かを調べる`;
+          }
         }
       }
       if (y.type === 'unary') {
@@ -343,7 +347,10 @@
         }
         if ((op === 'eq' || op === 'ne') && right.type === 'var' && /^(?:true|false)$/i.test(right.name)) return cond(x.left, ((op === 'eq') === /^true$/i.test(right.name)) === no);
         if ((op === 'eq' || op === 'ne') && right.type === 'string' && right.value === '' && !right.parts && !right.missing) return `${noun(x.left)} が空の文字列${(op === 'eq') !== no ? 'の' : 'ではない'}`;
-        const lk = a.kinds.get(bare(x.left)) || '';
+        // 左が配列なら、True か False ではなく、合うものだけが残る。条件では、残ったものがあるかを見る
+        const many = bare(x.left);
+        if ((many.type === 'array' || many.type === 'arrayexpr' || (many.type === 'binary' && many.op === '..')) && COMPARE[op] && !/^(?:not)?(?:contains|in)$|^is/.test(op)) return `${noun(x.left)} の中に、${COMPARE[op][0].replace(/^が ?/, '').replace('{b}', () => noun(x.right)).replace(/の$/, '')}ものが${no ? 'ない' : 'ある'}`;
+        const lk = a.kinds.get(many) || '';
         const dated = DATE[op] && (isDate(x.left) || isDate(x.right) || lk === 'date');
         const form = (dated ? DATE : COMPARE)[op];
         if (form) return tidy(`${noun(x.left)} ${form[k].replace('{b}', () => (op === 'is' || op === 'isnot' ? (right.type === 'type' ? Net.typeText(right.name) || code(right) : noun(right)) : noun(x.right)))}`).replace(/ (?=[がの])/, ' ') + caseNote(raw);

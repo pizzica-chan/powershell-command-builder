@@ -131,6 +131,10 @@
     > ^export\\b | c | レジストリの中身を、ファイルに書き出す
     regedit | m | レジストリを直す画面を開く
     regsvr32 | c | DLL を登録する
+    cscript | m | VBScript や JScript のスクリプトを動かし、結果を文字で出す
+    > (?:^|\\s)([^\\s/-]\\S*\\.(?:vbs|vbe|js|jse|wsf))(?=\\s|$) | m | スクリプト {1} を動かし、結果を文字で出す
+    wscript | m | VBScript や JScript のスクリプトを動かす
+    > (?:^|\\s)([^\\s/-]\\S*\\.(?:vbs|vbe|js|jse|wsf))(?=\\s|$) | m | スクリプト {1} を動かす
     schtasks | m | タスクスケジューラのタスクを調べるか、変える
     > [/-]query\\b | r | タスクの一覧を出す
     > [/-]create\\b | c | タスクを登録する

@@ -34,6 +34,10 @@
     painted = src;
     chosen = null;
     lines(src);
+    // 下のまとめと図は、まだ前のスクリプトのもの
+    $('tab-script').classList.add('pending');
+    const head = $('script-summary').querySelector('h2');
+    if (head) head.textContent = 'まとめ（読み直し中…）';
   }
   function lines(src) {
     let at = 0;
@@ -64,6 +68,7 @@
   const lineOf = (i) => input.value.slice(0, i).split('\n').length;
   // スクリプトの中の場所を見せる
   function jump(range) {
+    if (timer) return;
     chosen = range;
     paint();
     const line = view.children[lineOf(range.start) - 1];
@@ -93,7 +98,9 @@
   }
 
   function render() {
+    clearTimeout(timer);
     timer = 0;
+    $('tab-script').classList.remove('pending');
     // 説明の中でコードの始まりと終わりに使う文字は、入力にあれば空白として読む
     try { now = explain(input.value.replace(/[\u0001\u0002]/g, ' ')); } catch (e) {
       console.error(e);
@@ -168,6 +175,7 @@
     main.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); main.classList.add('dropping'); });
     main.addEventListener('dragleave', (e) => { if (!main.contains(e.relatedTarget)) main.classList.remove('dropping'); });
     main.addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); main.classList.remove('dropping'); if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
+    window.addEventListener('pagehide', () => { if (timer) render(); });
     window.KindApp.watch(main, (t) => {
       if (t === input) return now.src === input.value ? { el: view, base: 0, now } : null;
       const c = t.closest('code');
@@ -180,5 +188,5 @@
     render();
   }
 
-  window.ScriptApp = { start, open: (text) => set(text, '前のスクリプトと入れ替えました'), shown: () => paint() };
+  window.ScriptApp = { start, open: (text) => set(text, '前のスクリプトと入れ替えました'), shown: () => (timer ? render() : paint()) };
 })();

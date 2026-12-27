@@ -104,6 +104,12 @@
     painted = inputEl.value;
     viewEl.innerHTML = paintText(painted, (i) => marks[i]);
     autosize();
+    // 下の説明は、まだ前のコマンドのもの。古い印を今のコマンドのものと取り違えないようにする
+    $('tab-command').classList.add('pending');
+    $('effect-badge').hidden = false;
+    $('effect-badge').className = 'badge maybe';
+    $('effect-badge').textContent = '読み直し中…';
+    $('alert-badge').hidden = true;
     clearTimeout(later);
     later = window.setTimeout(typed, 300);
   }
@@ -249,10 +255,13 @@
     if (!typing) for (const b of document.querySelectorAll('.toast button')) b.parentElement.remove();
     clearTimeout(later);
     later = 0;
+    $('tab-command').classList.remove('pending');
     const k = current ? now.commands.indexOf(current) : -1;
+    spot.at = moved(spot, now.src, inputEl.value, inputEl.selectionStart);
     now = read(inputEl.value);
     setSubs('command', [now]);
-    current = now.commands[k] && editable(now.commands[k]) ? now.commands[k] : editableCommands()[0] || null;
+    const list = editableCommands();
+    current = list.find((c) => c.nameNode.start === spot.at) || (now.commands[k] && editable(now.commands[k]) ? now.commands[k] : list[0] || null);
     hover = null;
     renderView();
     autosize();
@@ -261,6 +270,19 @@
     renderMeaning();
     markCurrentRow();
     keep();
+  }
+  // old を src に書き換えたとき、名前が at から size 文字にあったコマンドは、どこに動いたか。名前の所が変わっていたら -1。
+  // 同じ文字が続くと、どこを変えたのかが文字だけでは決まらないので、カーソルより後ろは変えていないものとして調べる
+  function moved({ at, size }, old, src, caret) {
+    if (at < 0) return -1;
+    const most = Math.min(old.length, src.length);
+    const end = Math.min(most, src.length - caret);
+    let b = 0;
+    while (b < end && src[src.length - 1 - b] === old[old.length - 1 - b]) b++;
+    let a = 0;
+    while (a < most - b && src[a] === old[a]) a++;
+    if (at + size <= a) return at;
+    return at >= old.length - b ? at + src.length - old.length : -1;
   }
   const editable = (c) => c.nameNode && c.nameNode.type === 'string' && c.word !== null;
   const editableCommands = () => now.commands.filter(editable);
@@ -272,8 +294,9 @@
 
   // builder.js の結果を入力欄に入れる
   // typing は組み立てる欄の入力欄で文字を打っているとき。打っている入力欄を作り直すと、変換中の文字が消えるので、欄は描き直さない
-  /** @param {any} result @param {{ typing?: boolean, select?: number }} [options] */
-  function commit(result, { typing = false, select } = {}) {
+  // same は、選んでいるコマンドの名前の書き方だけを変えたとき
+  /** @param {any} result @param {{ typing?: boolean, select?: number, same?: boolean }} [options] */
+  function commit(result, { typing = false, select, same = false } = {}) {
     write(result.text, result.at === undefined ? result.text.length : result.at);
     // 知らせを出す書き換えは、続けて打った分とまとめない。知らせの「元に戻す」で、それだけを戻せるようにする
     const back = backTo();
@@ -281,6 +304,7 @@
     const field = typing && document.activeElement ? /** @type {HTMLElement} */ (document.activeElement).dataset.key : '';
     update(typing && field === noted);
     if (select !== undefined) selectAt(select);
+    if (same && current) spot.at = current.nameNode.start;
     renderView();
     if (typing) { dirty = true; syncChecks(); }
     else renderBuild();
@@ -291,7 +315,8 @@
   // 今の状態に戻す関数
   function backTo() {
     const goal = past.list[past.i];
-    return () => { const k = past.list.indexOf(goal); if (k >= 0) travel(k - past.i); };
+    // たくさん書き換えて、覚えている中から外れていても、戻せるようにする
+    return () => { const k = past.list.indexOf(goal); if (k >= 0) travel(k - past.i); else { picker = null; commit({ text: goal.text, at: goal.at }); selectAt(goal.at); renderView(); renderBuild(); } };
   }
 
   // ---------- 組み立てる ----------
@@ -316,7 +341,7 @@
   const moreQuery = new Map(); // 「引数を探す」に入れた言葉
   const moreProps = new Set(); // すべて出してある、項目の一覧
   let filter = { text: '', prop: '', op: '-eq', value: '' }; // 「条件を作る」に入れてあるもの
-  let last = '';
+  const spot = { at: -1, size: 0, id: '' }; // 上の状態が、どのコマンドのものか。at は名前の位置
   let turn = 0; // コマンドを丸ごと入れ替えた回数。同じ名前のコマンドでも、前の欄の状態を持ち越さない
 
   // 描き直す前に選んでいた入力欄を、描き直したあとも選んだままにする
@@ -326,8 +351,10 @@
     const a = document.activeElement;
     const key = a && buildEl.contains(a) ? a.dataset.key : null;
     const range = key && a.matches('input[type="text"], input[type="search"], textarea') ? [a.selectionStart, a.selectionEnd] : null;
-    const id = current ? `${turn} ${now.commands.indexOf(current)} ${current.name}` : '';
-    if (id !== last) { for (const x of [waiting, custom, moreOpen, moreQuery, moreProps]) x.clear(); filter = { text: '', prop: '', op: '-eq', value: '' }; last = id; }
+    const at = current ? current.nameNode.start : -1;
+    const id = current ? `${turn} ${current.name}` : '';
+    if (id !== spot.id || at !== spot.at) { for (const x of [waiting, custom, moreOpen, moreQuery, moreProps]) x.clear(); filter = { text: '', prop: '', op: '-eq', value: '' }; }
+    Object.assign(spot, { at, size: current ? current.nameNode.end - at : 0, id });
     const list = editableCommands();
     buildEl.replaceChildren(...(picker || !list.length ? [pickerPanel(list)] : [chainPanel(list), commandPanel(current), linkPanel(current)]).filter(Boolean));
     if (key) focusKey(key, range);
@@ -379,6 +406,7 @@
   function removeCurrent() {
     const r = B.removeCommand(inputEl.value, current);
     if (!r) return;
+    turn++;
     commit(r);
     // 同じボタンを選んだままにすると、Enter を続けて押したときに、次のコマンドまで消える
     focusKey(picker || !current ? 'pick' : 'replace');
@@ -390,12 +418,19 @@
     box.append(h('div', { class: 'now-command' },
       h('p', { class: 'now-name', html: `<code>${esc(c.word)}</code> ${alias}${rich(sum)}` }),
       h('div', { class: 'now-tools' },
-        c.alias && !c.alias.own ? h('button', { type: 'button', text: `${c.name} と書く`, title: '別名を、もとの名前に書き換える', 'data-key': 'full', onclick: () => commit(B.setName(inputEl.value, current, current.name), { select: current.start }) }) : null,
+        c.alias && !c.alias.own ? h('button', { type: 'button', text: `${c.name} と書く`, title: '別名を、もとの名前に書き換える', 'data-key': 'full', onclick: () => commit(B.setName(inputEl.value, current, current.name), { select: current.start, same: true }) }) : null,
         h('button', { type: 'button', text: 'ほかのコマンドに替える', 'data-key': 'replace', onclick: () => openPicker('replace') }),
         // && でつないだものや、変数に入れるコマンドは、それだけを消すと残りが読めなくなるので、ボタンを出さない
         B.removeCommand(inputEl.value, c) ? h('button', { type: 'button', text: 'このコマンドを消す', 'data-key': 'remove', onclick: removeCurrent }) : null)));
     if (c.kind !== 'cmdlet') {
       box.append(h('p', { class: 'hint', text: { function: 'この入力の中で作った関数です。引数は上の欄で書き換えてください。', native: 'Windows のプログラムは、項目を選んで組み立てられません。引数は上の欄で書き換えてください。' }[c.kind] || 'このコマンドは、このツールの辞書にありません。上の欄で書き換えてください。' }));
+      return box;
+    }
+    // dir /s のような cmd の書き方のままでは、引数を足しても動かない
+    const hint = now.a.foreign(c);
+    if (hint && hint[4]) {
+      box.append(h('p', { class: 'hint', html: rich(`\u0001${hint[0]}\u0002 は cmd の書き方なので、PowerShell では動きません。PowerShell の書き方に直すと、引数を選んで組み立てられます。`) }),
+        h('div', { class: 'now-tools' }, h('button', { type: 'button', text: `${hint[4]} に直す`, 'data-key': 'native', onclick: () => { const { start } = current.nameNode; commit({ text: inputEl.value.slice(0, start) + hint[4] + inputEl.value.slice(B.tail(current)), at: start + hint[4].length }, { select: start }); focusKey('replace'); } })));
       return box;
     }
     box.append(...whereForm(c), ...paramFields(c));
@@ -562,7 +597,7 @@
 
   // ---- 条件を作る（Where-Object） ----
 
-  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）'], ['-in', 'のどれかと同じ（a, b のように並べる）'], ['-notin', 'のどれとも違う（a, b のように並べる）']];
+  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）'], ['-in', 'のどれかと同じ（a, b のように並べる）'], ['-notin', 'のどれとも違う（a, b のように並べる）'], ['-contains', 'を含む（項目に値がいくつも入るとき。文字の一部なら -like）'], ['-notcontains', 'を含まない（項目に値がいくつも入るとき）'], ['-is', 'の型である（[datetime] のように書く）']];
   function whereForm(c) {
     if (c.name !== 'Where-Object') return [];
     const props = propsOf(c.getKind);
@@ -625,7 +660,9 @@
     const redir = (op, v, options) => commit(B.setRedir(inputEl.value, current, op, v), { select: c.start, ...options });
     // 途中のコマンドの結果をファイルに書くと、次のコマンドに渡らなくなるので、最後のコマンドにだけ出す
     const last = c.at === c.pipe.elems.length - 1;
-    const next = [link('|', '結果を次のコマンドに渡す（|）'), link('\n', '次の行で、別のコマンドを動かす')].filter(Boolean);
+    // { } の中にあるときは、中に足すか、外に足すかを選べるようにする
+    const deep = B.nested(src, c);
+    const next = [link('|', '結果を次のコマンドに渡す（|）'), link('\n', deep ? '同じ { } の中の、次の行で、別のコマンドを動かす' : '次の行で、別のコマンドを動かす'), deep ? link('after', '{ } の外の、次の行で、別のコマンドを動かす') : null].filter(Boolean);
     return h('div', { class: 'link-panel' },
       out || last ? h('h3', { text: '結果の行き先' }) : null,
       out && out.target ? h('div', {},
@@ -648,7 +685,7 @@
 
   const POPULAR = ['Get-ChildItem', 'Copy-Item', 'Move-Item', 'Remove-Item', 'New-Item', 'Get-Content', 'Set-Content', 'Select-String', 'Get-Process', 'Stop-Process', 'Get-Service', 'Restart-Service', 'Get-Date', 'Test-NetConnection', 'Get-NetTCPConnection', 'Invoke-WebRequest', 'Invoke-RestMethod', 'Get-WinEvent', 'Import-Csv', 'Compress-Archive', 'Invoke-Command', 'Get-Help'];
   const FILTERS = ['Where-Object', 'Sort-Object', 'Select-Object', 'ForEach-Object', 'Measure-Object', 'Group-Object', 'Select-String', 'Format-Table', 'Format-List', 'Export-Csv', 'ConvertTo-Json', 'Set-Content', 'Out-File', 'Tee-Object', 'Out-GridView', 'Set-Clipboard', 'Get-Member', 'Remove-Item', 'Copy-Item', 'Stop-Process', 'Out-Null'];
-  const TITLES = { new: 'コマンドを選ぶ', replace: '替えるコマンドを選ぶ', '|': '結果を渡す、次のコマンドを選ぶ', '\n': '次の行で動かすコマンドを選ぶ' };
+  const TITLES = { new: 'コマンドを選ぶ', replace: '替えるコマンドを選ぶ', '|': '結果を渡す、次のコマンドを選ぶ', '\n': '次の行で動かすコマンドを選ぶ', after: '{ } の外の、次の行で動かすコマンドを選ぶ' };
 
   // 長い一覧の下のほうを押して中身が替わったとき、組み立てる欄の始まりが見えるように、上へ動かす
   function showBuildTop() {
@@ -901,6 +938,11 @@
     return text.split('\n').length >= 8 && now.steps.some((s) => s.kind !== 'do' && s.kind !== 'keep');
   }
 
+  // 名前ごと選んで打ち替えるときは、同じ名前になっても、別のコマンドとして扱う
+  function replaced() {
+    if (inputEl.selectionStart < inputEl.selectionEnd && inputEl.selectionStart <= spot.at && spot.at + spot.size <= inputEl.selectionEnd) spot.at = -1;
+  }
+
   function setupInput() {
     inputEl.addEventListener('input', (e) => {
       // 補完で入れた分は、手で打った分とは別に戻せるようにする
@@ -920,11 +962,13 @@
       const plain = text.slice(0, lead) + (lead < text.length ? fixPrompt(text.slice(lead)) : '');
       if (plain === raw) return;
       e.preventDefault();
+      replaced();
       inputEl.setRangeText(plain, inputEl.selectionStart, inputEl.selectionEnd, 'end');
       inputEl.dispatchEvent(new Event('input'));
       if (plain !== text) toast('行の先頭の「PS …>」は、PowerShell の画面に出ている印なので外しました');
     });
     inputEl.addEventListener('beforeinput', (e) => {
+      if (!/^history/.test(e.inputType)) replaced();
       if (e.inputType === 'historyUndo') { e.preventDefault(); travel(-1); }
       if (e.inputType === 'historyRedo') { e.preventDefault(); travel(1); }
     });

@@ -20,7 +20,7 @@
     WhatIf | 実際にはせず、何が起きるかだけを出す
     Confirm | 実行の前に、1 つずつ確かめる
     Name | 名前を {v} に絞る
-    InputObject | 対象にするもの（ふつうは、パイプで受け取る）
+    InputObject | {v} を対象にする（ふつうは、パイプで受け取る）
     ThrottleLimit | 同時に動かす数を {v} までにする
     CimSession | {v} のパソコンで行う
     AsJob | バックグラウンドで動かす（ジョブにする）
@@ -295,6 +295,7 @@
     Set-Content,Add-Content,Out-File.Force | 読み取り専用のファイルにも書き込む
     Out-File,Export-Csv,Export-Clixml.NoClobber | 同じ名前のファイルがもうあれば、書き込まない
     Out-File.InputObject | 書き込むものを {v} にする
+    Write-Output.InputObject | 次に渡すものを {v} にする
     Select-String.Pattern | 探すものを {v} にする（正規表現）
     Select-String.SimpleMatch | 正規表現ではなく、書いた文字のまま探す
     Select-String.NotMatch | 合わない行を出す
@@ -800,7 +801,7 @@
     RouteMetric | 経路の優先度の値が {v} のものにする
     New-NetRoute,Set-NetRoute,Add-VpnConnectionRoute.RouteMetric | 経路の優先度の値を {v} にする（小さいほうを先に使う）
     New-NetRoute,Set-NetRoute.Publish | 経路をほかの機器に知らせるかを {v} にする
-    Get-NetRoute,Remove-NetRoute.Publish | 経路をほかの機器に知らせるかが {v} のものにする
+    Get-NetRoute,Remove-NetRoute.Publish | ほかの機器に知らせるかどうかの設定が {v} の経路だけを対象にする
     New-NetNeighbor,Set-NetNeighbor.State | 状態を {v} にする
     New-NetIPsecRule,Set-NetIPsecRule.User | 通信するユーザーが {v} のときに当てはまる規則にする
     Get-NetNeighbor.LinkLayerAddress | MAC アドレスが {v} のものにする
@@ -1974,7 +1975,7 @@
 
   root.CmdletDict.CHOICES = {
     ActionPreference: { SilentlyContinue: 'メッセージを出さずに続ける', Stop: 'そこで止める（try / catch で受け取れる）', Continue: 'メッセージを出して続ける（ふつうの動き）', Inquire: '続けるかを聞く', Ignore: 'なかったことにして続ける（記録にも残さない）', Suspend: 'いったん止める（ワークフローだけ）', Break: 'デバッガーで止める' },
-    ExecutionPolicy: { RemoteSigned: '自分で作ったものは動く。インターネットから入手したものは、署名か、ブロックの解除（Unblock-File）が要る', Unrestricted: 'すべて動く。インターネットから入手したものは、動かす前に聞かれる', Restricted: 'スクリプトを動かせない（1 つずつ打つコマンドは動く）', AllSigned: '自分で作ったものにも、署名が要る', Bypass: '何も聞かれずに、すべて動く', Undefined: 'この範囲の設定を消す（ほかの範囲の設定か、既定が使われる）', Default: 'Restricted と同じ値で、スクリプトを動かせなくなる' },
+    ExecutionPolicy: { RemoteSigned: '自分で作ったものは動く。インターネットから入手したものは、署名か、ブロックの解除（Unblock-File）が要る', Unrestricted: 'すべて動く。インターネットから入手したものは、動かす前に聞かれる', Restricted: 'スクリプトを動かせない（1 つずつ打つコマンドは動く）', AllSigned: '自分で作ったものにも、署名が要る', Bypass: '何も聞かれずに、すべて動く', Undefined: 'この範囲の設定を消す（ほかの範囲の設定か、既定が使われる）', Default: 'Restricted と同じ値で、スクリプトを動かせなくなる（公式の説明では、Windows Server だけは RemoteSigned）' },
     e: { UTF8: 'UTF-8（Windows PowerShell 5.1 では BOM という印が付き、PowerShell 7 では付かない）', String: 'UTF-16（Unicode と同じ）', Unknown: 'UTF-16（Unicode と同じ）', utf8BOM: 'UTF-8 で、BOM という印を付ける。Excel で開く CSV に向く（PowerShell 7 だけ）', utf8NoBOM: 'UTF-8 で、BOM という印を付けない（PowerShell 7 だけ）', Default: 'Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8', ansi: 'Windows の昔からの文字コード（日本語では Shift_JIS。PowerShell 7.4 から）', ASCII: '半角の英数字と記号だけ（日本語は ? になる）', Unicode: 'UTF-16', BigEndianUnicode: 'UTF-16（ビッグエンディアン）', UTF32: 'UTF-32', BigEndianUTF32: 'UTF-32（ビッグエンディアン）', OEM: 'コマンドプロンプトの文字コード（日本語では Shift_JIS）', UTF7: 'UTF-7（古い形）', Byte: 'バイトのまま（Windows PowerShell 5.1 だけ）' },
     ItemType: { Directory: 'フォルダー', File: 'ファイル', SymbolicLink: 'シンボリックリンク', Junction: 'ジャンクション（フォルダーへのリンク）', HardLink: 'ハードリンク' },
     PathType: { Leaf: 'ファイル（レジストリのキーには、いつも当てはまらない）', Container: 'フォルダー（レジストリではキー）', Any: 'どちらでも' },

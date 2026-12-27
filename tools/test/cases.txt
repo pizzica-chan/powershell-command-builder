@@ -235,3 +235,108 @@ New-NetRoute -Publish Yes
 kill -9 123
 set FOO=bar
 start /wait notepad
+$p=@{Path='C:\'}; $p.Recurse=$true; Remove-Item @p
+$p=@{Path='C:\'}; $p['Recurse']=$true; Remove-Item @p
+$p=@{Path='C:\'}; $p.Add('Recurse',$true); Remove-Item @p
+$p=@{Path='C:\'}; $q=$p; $q.Recurse=$true; Remove-Item @p
+$p=@{Path='C:\'}; $q=$p; $q.Recurse=$true; Remove-Item @q
+$p=@{Path='C:\'}; $p += @{Recurse=$true}; Remove-Item @p
+function A($h) { $h.Recurse=$true }; $p=@{Path='C:\'}; A $p; Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; $p.Remove('WhatIf'); Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; if ($x) { $p.Remove('WhatIf') }; Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; if ($x) { $p.WhatIf=$false }; Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; Write-Host $p.Count; Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true}; if ($f) { $p.Force=$true }; Remove-Item @p
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; Remove-Item @p; $p.WhatIf=$false
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; foreach ($i in 1,2) { Remove-Item @p; $p.WhatIf=$false }
+$p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; function D { Remove-Item @p }; $p.WhatIf=$false; D
+$a=@('C:\'); Remove-Item @a -Recurse
+$a='C:\','D:\'; Remove-Item @a -Recurse
+$a=@('C:\'); $a += 'D:\'; Remove-Item @a -Recurse
+$p=@{Foo=1}; Get-ChildItem @p
+. { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+& { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; $dry=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$false; $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; if ($x) { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; foreach ($i in 1,2) { Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$false }
+$dry=$true; function D { Remove-Item C:\ -Recurse -WhatIf:$dry }; $dry=$false; D
+$dry=$true; 1 | % { Remove-Item C:\ -Recurse -WhatIf:$dry }
+$dry=$true; $sb={ Remove-Item C:\ -Recurse -WhatIf:$dry }; $dry=$false; & $sb
+$dry=$true; function F { $dry=$false }; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; function F { $script:dry=$false }; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; $script:dry=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+Set-Variable dry $true; Remove-Item C:\ -Recurse -WhatIf:$dry
+New-Variable -Name dry -Value $true; Remove-Item C:\ -Recurse -WhatIf:$dry
+Set-Variable dry $true; Set-Variable dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+Set-Variable dry $true -Scope 1; Remove-Item C:\ -Recurse -WhatIf:$dry
+iex (-join @('Remove-Item ','C:\ -Recurse'))
+iex ('Remove-Item C:\ -Recurse' -replace 'C:','D:')
+iex ([string]::Concat('Remove-Item ','C:\ -Recurse'))
+iex ('Remove-Item X -Recurse'.Replace('X','C:\'))
+$s='ls'; $s='Remove-Item C:\ -Recurse'; iex $s
+while ($true) { $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$false }
+powershell -File cleanup.ps1
+.\cleanup.ps1
+. .\config.ps1
+& "$PSScriptRoot\a.ps1"
+Start-Process cleanup.bat
+Start-Process notepad
+Start-Process powershell -ArgumentList '-File','cleanup.ps1'
+cmd /c start /b del /s /q C:\work\*
+cmd /c start "" del /s /q C:\work\*
+cmd /c start /d C:\x /wait x.bat
+cmd /c start notepad
+cmd /c call cleanup.bat
+cmd /c cleanup.bat
+cmd /c call del a.txt
+cmd /c foo
+Register-ScheduledTask -TaskName x -Action (New-ScheduledTaskAction -Execute powershell -Argument '-Command Remove-Item C:\ -Recurse')
+$a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -File C:\b.ps1'
+New-ScheduledTaskAction -Execute notepad.exe
+schtasks /create /tn x /tr "powershell -Command Remove-Item C:\ -Recurse" /sc daily
+Set-Content a.txt x
+ls > a.txt
+ls > $null
+ls | Tee-Object -Variable x
+ls | Out-File a.txt -NoClobber
+Copy-Item a.txt b.txt -Force
+Move-Item a.txt b.txt -Force
+[IO.File]::WriteAllText("C:\a.txt", "x")
+[IO.File]::Copy('a','b',$true)
+[IO.File]::Copy('a','b')
+Copy-Item C:\work D:\backup -Recurse
+Move-Item Env:FOO .\out.txt
+winget install Git.Git
+Get-ChildItem --% C:\
+Invoke-WebRequest https://x -OutFile a.zip
+function F { $script:dry=$false }; $dry=$true; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+function F { $p.WhatIf=$false }; $p=@{WhatIf=$true}; F; Remove-Item C:\ -Recurse @p
+$sb={ $script:dry=$false }; $dry=$true; & $sb; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; . { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; 1 | % { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; @(1).ForEach({ $dry=$false }); Remove-Item C:\ -Recurse -WhatIf:$dry
+$dry=$true; iex '$dry=$false'; Remove-Item C:\ -Recurse -WhatIf:$dry
+$a=@('a','b','c'); Get-ChildItem @a
+$h=@{a=1;A=2}
+ForEach-Object -ThrottleLimit 10 { $_ }
+dir /s C:\work
+del /s /q C:\work
+if (1,2,3 -eq 2) { ls }
+if (-not (1,2,3 -gt 2)) { ls }
+$x = 1,2,3 -gt 1
+$x = 'a','ab' -match 'b'
+if ($s -match 'abc') { ls }
+if ($a -and $b) { ls }
+[IO.File]::Replace('a','b',$null)
+[IO.File]::Replace('a','b','c')
+ls | Export-Csv a.csv -NoClobber
+Copy-Item a.txt b.txt
+Write-Output -InputObject 'hello'
+Move-Item a.txt b.txt
+Get-Content a.csv -Encoding '932'
+Invoke-Command -ComputerName pc1 -FilePath .\a.ps1
+python a.py
+python -c "print(1)"
+cscript //nologo x.vbs
+cmd /c cscript x.vbs

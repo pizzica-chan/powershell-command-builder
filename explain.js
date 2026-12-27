@@ -200,6 +200,7 @@
               else if (/\.(?:txt|csv|log|html?|pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|zip|xml|json|md)$|[\\/]$|^\.{1,2}$/i.test(f)) t = t.replace('を別に動かす', 'を、決まっているアプリで開く');
             }
           }
+          if (on(c.bind.get('NoClobber'))) t = t.replace('もとの中身は消える', 'もうあれば、書き込まずにエラーになる');
           // 名前を { } で決めるとき
           if (low === 'rename-item' && c.bind.get('NewName') && c.bind.get('NewName').value && c.bind.get('NewName').value.type === 'scriptblock') t = t.replace(/ を \u0001[^\u0002]*\u0002 に変える/, ' を、次のように決めたものに変える').replace(/名前を \u0001[^\u0002]*\u0002 に変える/, '名前を、次のように決めたものに変える');
           const w = c.bind.get('WhatIf');
@@ -256,7 +257,7 @@
       // 文字列で渡したコマンドは、別に読んだもの。入力欄の範囲は、その文字列の全体にする
       const place = (x) => ({ ...x, start: other.at.start, end: other.at.end, cmd: undefined, own: undefined, kids: x.kids.map(place) });
       if (other && other.inner) s.kids.push(...other.inner.steps.map(place));
-      const run = root.CmdletShellCall.ofText(c, a);
+      const run = root.CmdletShellCall.ofText(c, a) || root.CmdletShellCall.ofTask(c, a);
       if (run) { const put = (x) => ({ ...x, start: e.start, end: e.end, cmd: undefined, own: undefined, kids: x.kids.map(put) }); s.kids.push(...run.inner.steps.map(put)); }
       // 辞書にないコマンドや関数に { } を渡しているときも、中身を出す
       if (c.kind !== 'cmdlet' && !other) for (const y of e.args) { const v = y.type === 'param' ? y.value : y; if (v && v.type === 'scriptblock') s.kids.push(...stepsOf(blockBody(v.body))); }
@@ -563,6 +564,7 @@
     // 片方の版では別名になっている引数は、どちらでも使える
     const both = (p, c) => c.spec.params.some((x) => x !== p && (x.aliases.includes(p.name) || p.aliases.includes(x.name)));
     a.core = core;
+    a.foreign = cmdHint;
     a.both = both;
     const wild = (t) => [/\*/.test(t) && `${q('*')} は、どんな文字の並びにも合う`, /\?/.test(t) && `${q('?')} は、どれか 1 文字に合う`].filter(Boolean).join('。');
 
@@ -576,8 +578,12 @@
 
     function bindRows(c) {
       const out = [];
+      const foreign = cmdHint(c);
+      const odd = (foreign && foreign[5]) || [];
+      const oddRow = (x) => row(x, odd.includes(x) ? 'cmd の書き方のオプション。PowerShell では使えない' : '渡す値', { kind: odd.includes(x) ? 'unknown' : 'arg' });
       for (const b of c.bind.bound) {
         if (b.hidden) continue;
+        if (odd.length && !b.node) { out.push(oddRow(b.value)); continue; }
         if (b.splat) { out.push(row(b.value, '変数に入れておいた引数を、まとめて渡す', { note: `${q('@')} を付けると、ハッシュテーブルの名前と値が、そのまま引数になる`, kids: c.bind.bound.filter((x) => x.from === b.value).map((x) => row(x.value, tidy((Dict.paramText(c.name, x.param.name) || `${q(`-${x.param.name}`)} を {v} にする`).replace(/\{v\}/g, () => P.value(x, c))), { src: `-${x.param.name}` })) })); continue; }
         const p = b.param;
         const v = b.value;
@@ -600,8 +606,9 @@
         out.push(row(at, t, { kind: b.node ? 'opt' : 'arg', note: notes.join('。'), kids }));
       }
       for (const u of c.bind.unknown) {
-        if (u.reason === 'value' || u.reason === 'twice') continue;
+        if (/^(?:value|twice|splat)$/.test(u.reason)) continue;
         if (u.node.name === '?') { out.push(row(u.node, '動かさずに、コマンドの説明を出す', { kind: 'opt' })); continue; }
+        if (odd.length && u.reason === 'extra') { out.push(oddRow(u.node)); continue; }
         const end = u.value ? u.value.end : u.node.end;
         out.push(row({ start: u.node.start, end }, u.reason === 'extra' ? '余っている値' : u.reason === 'many' ? `どの引数のことか決められません（${u.near.slice(0, 5).map((n) => q(`-${n}`)).join('、')}）` : `${q(c.name)} にない引数`, { kind: 'unknown' }));
       }
@@ -616,7 +623,7 @@
       });
     }
 
-    const LOGIC = { and: '左と右の両方が合うとき', or: '左と右のどちらかが合うとき', xor: '左と右の片方だけが合うとき', not: '続く条件の逆', '!': '続く条件の逆' };
+    const LOGIC = { and: '左と右の両方が合うとき（左が合わなければ、右は調べない）', or: '左と右のどちらかが合うとき（左が合えば、右は調べない）', xor: '左と右の片方だけが合うとき', not: '続く条件の逆', '!': '続く条件の逆' };
     const isRegex = (op) => /^(?:not)?match$|^replace$|^split$/.test(op);
     function regexNote(t) {
       const out = [];
@@ -804,8 +811,9 @@
         } else if (u.reason === 'many') say2(`${q(`-${name}`)} だけでは、どの引数か決まりません（${u.near.slice(0, 5).map((n) => q(`-${n}`)).join('、')}${u.near.length > 5 ? ' など' : ''}）`, u.node, { incomplete: last });
         else if (u.reason === 'twice') say2(`${q(`-${u.near[0]}`)} を 2 回書いています`, u.node);
         else if (u.reason === 'value') say2(`${q(`-${u.near[0]}`)} のあとに、値が要ります`, u.node, { incomplete: last || /^\s*$/.test(src.slice(u.node.end)) });
+        else if (u.reason === 'splat') { if (u.name) say2(`${code(u.node)} の中の ${q(u.name)} は、${q(c.name)} の引数にありません${u.near.length ? `。${u.near.map(q).join(' か ')} ではありませんか` : ''}`, u.node); else say2(`${code(u.node)} の中の ${code(u.value)} を受け取る引数がありません`, u.node); }
         else if (u.reason === 'extra' && c.spec.loose) continue;
-        else if (u.reason === 'extra') say2(`${code(u.node)} を受け取る引数がありません。空白を含む値なら、${q('"')} か ${q("'")} で囲みます`, u.node);
+        else if (u.reason === 'extra') say2(`${code(u.node)} を受け取る引数がありません${u.node.type === 'string' ? `。空白を含む値なら、${q('"')} か ${q("'")} で囲みます` : ''}`, u.node);
       }
       for (const b of c.bind.bound) if (b.param && b.param.sw && b.value && !b.hidden && (bare(b.value) || {}).type === 'string') say2(`${q(`-${b.param.name}:`)} に書けるのは、${q('$true')} か ${q('$false')} です`, b.value);
       if (c.bind.clash) say2(`${q(c.name)} では、${c.bind.bound.filter((b) => b.param && !b.param.common && !b.param.sets.has('*')).map((b) => q(`-${b.param.name}`)).join(' と ')} を一緒に使えません`, c.node);
@@ -819,6 +827,12 @@
         if (t !== null && b.bad && b.param.kind === 'n') say2(`${q(`-${b.param.name}`)} には、数を書きます`, b.value);
       }
     }
+    // 同じ名前は 2 回書けない
+    root.PsParse.walk(a.ast, (x) => {
+      if (x.type !== 'hash') return;
+      const seen = new Set();
+      for (const p of x.pairs) { const t = literal(p.key); if (t === null) continue; if (seen.has(t.toLowerCase())) say2(`${q('@{ }')} の中に、${q(t)} を 2 回書いています`, p.key); seen.add(t.toLowerCase()); }
+    });
     // dir /s や kill -9 のような、cmd や Linux でのオプション
     function cmdHint(c) {
       if (!c.alias) return null;
@@ -850,7 +864,9 @@
       const [head] = all[0].split(' ');
       const plain = all.every((t) => !t.includes('|'));
       const text = plain ? [head, ...new Set(all.flatMap((t) => t.split(' ').slice(1)))].join(' ') : all[0];
-      return [`${c.word} ${opts.map((x) => x.value).join(' ')}`, `は ${q(text)} です`, opts[0]];
+      // 組み立ての欄で、PowerShell の書き方に直すときの文
+      const rest = c.node.args.filter((x) => !opts.includes(x)).map((x) => a.textOf(x));
+      return [`${c.word} ${opts.map((x) => x.value).join(' ')}`, `は ${q(text)} です`, opts[0], '', text.replace(/^\S+/, (n) => [n, ...rest].join(' ')), opts];
     }
     // ls -la のような、Linux でのオプション
     function unixHint(c, name) {

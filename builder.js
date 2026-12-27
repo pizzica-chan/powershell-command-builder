@@ -142,14 +142,13 @@
     return { text: text.slice(0, start - from) + text.slice(end), at: start - from };
   }
 
-  const JOIN = { '|': ' | ', '\n': '\n' };
-  // c を含む文のうち、いちばん内側のもの
-  function statementOf(src, c) {
+  // c を含む文のうち、いちばん内側のもの。outer なら、いちばん外側のもの
+  function statementOf(src, c, outer = false) {
     let best = null;
     (function go(x) {
       if (Array.isArray(x)) { x.forEach(go); return; }
       if (!x || typeof x !== 'object') return;
-      if (Array.isArray(x.body) && x.type !== 'subexpr' && x.type !== 'arrayexpr') for (const s of x.body) if (s.start <= c.node.start && c.node.end <= s.end) best = s;
+      if (Array.isArray(x.body) && x.type !== 'subexpr' && x.type !== 'arrayexpr') for (const s of x.body) if (s.start <= c.node.start && c.node.end <= s.end && !(outer && best)) best = s;
       for (const [k, v] of Object.entries(x)) if (v && typeof v === 'object' && k !== 'tree') go(v);
     }(root.PsParse.parse(src).ast));
     return best;
@@ -160,19 +159,26 @@
     const b = root.CmdletAnalyze.analyze(text);
     return b.tree.errors.length <= a.tree.errors.length && b.commands.length === a.commands.length + n;
   }
-  // c のパイプの後ろか、c を含む文の次の行に、コマンドを足す。足せない所なら null
+  // c が { } などの中にあって、内側と外側の文が違うか
+  function nested(src, c) {
+    const [s, t] = [statementOf(src, c), statementOf(src, c, true)];
+    return Boolean(s && t && (s.start !== t.start || s.end !== t.end));
+  }
+  // c のパイプの後ろか、c を含む文の次の行に、コマンドを足す。how が after なら、いちばん外側の文の次の行。足せない所なら null
   function append(src, c, how, text) {
     if (how === '|') {
       // ファイルに書いた結果は、次のコマンドには渡らない
       if (c.node.redirs.some((r) => !r.from || r.from === '1' || r.from === '*')) return null;
-      const r = put(src, c.node.end, c.node.end, JOIN[how] + text);
+      const r = put(src, c.node.end, c.node.end, ` | ${text}`);
       return safe(src, r.text, 1) ? r : null;
     }
-    const s = statementOf(src, c);
+    const s = statementOf(src, c, how === 'after');
     if (!s) return null;
+    // { } の中の行にそろえる
+    const lead = /(?:^|\n)([ \t]*)$/.exec(src.slice(0, s.start));
     // 行の最後のコメントは、そのままにする
     const end = s.end + /^(?:[ \t]*#[^\n]*)?/.exec(src.slice(s.end))[0].length;
-    const r = put(src, end, end, JOIN[how] + text);
+    const r = put(src, end, end, `\n${lead ? lead[1] : ''}${text}`);
     return safe(src, r.text, 1) ? r : null;
   }
   // c を、前後のパイプの記号ごと消す。消すと残りが読めなくなるときは null
@@ -209,5 +215,5 @@
     return put(src, c.node.end, c.node.end, text);
   }
 
-  root.CommandBuilder = { write, shown, setName, changeCommand, rivals, dropRivals, addParam, setParam, removeParam, append, removeCommand, setRedir, outs, tail, commas, isExpr, oneValue };
+  root.CommandBuilder = { write, shown, setName, changeCommand, rivals, dropRivals, addParam, setParam, removeParam, append, nested, removeCommand, setRedir, outs, tail, commas, isExpr, oneValue };
 }(typeof window === 'undefined' ? globalThis : window));

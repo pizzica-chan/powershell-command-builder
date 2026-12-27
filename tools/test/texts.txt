@@ -39,10 +39,12 @@
 # Copy-Item -Path .\config.json -Destination .\config.bak.json
 [change]
 - `.\config.json` を `.\config.bak.json` にコピーする
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
 
 # Copy-Item -Path C:\work -Destination D:\backup -Recurse
 [change]
 - `C:\work` を `D:\backup` にコピーする（中のものも、すべて）
+pitfall: `D:\backup` がもうあるときは、その中に `work` というフォルダーができます。ないときは、`D:\backup` がコピーしたフォルダーになります。中身だけをコピーするなら `C:\work\*` と書きます
 
 # Move-Item -Path .\report.xlsx -Destination D:\archive
 [change]
@@ -118,6 +120,7 @@ pitfall: 展開する所に同じ名前のファイルがあると、エラー�
 - `(Get-Content .\config.txt)` の、正規表現 `'localhost'` に合う所を `'db01'` に置き換えて、次に渡す
   - 先に、`.\config.txt` の中身を読む
 - `.\config.new.txt` に受け取ったものを書き込む（もとの中身は消える。文字コードは `UTF8`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # Add-Content -Path .\memo.txt -Value '終わりました' -Encoding UTF8
 [change]
@@ -134,6 +137,7 @@ pitfall: UTF-8 のファイルとして読みます。Excel で保存した CSV 
 - すべてのサービスの状態を出す
 - 受け取ったものから、サービスの名前（`Name`）、状態（`Status`）、始まり方（`StartType`）だけを取り出す
 - 受け取ったものを CSV にして `.\services.csv` に書き込む（文字コードは `UTF8`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日本語が文字化けすることがあります。Excel で開くなら、7 では `utf8BOM` と書きます
 
 # (Get-Content .\package.json -Raw | ConvertFrom-Json).version
@@ -224,10 +228,12 @@ pitfall: `Get-SecureRandom` は PowerShell 7 だけのコマンドです。Windo
 - プロセス `notepad` を止める
 caution: そのアプリで保存していない作業は消えます。同じ名前のプロセスは、すべて止まります
 
-# Get-Process -Id (Get-NetTCPConnection -LocalPort 8080).OwningProcess
+# Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Get-Process -Id $_ }
 [read]
-- 動いているプロセス（ID は `(Get-NetTCPConnection -LocalPort 8080).OwningProcess`）の一覧を出す
-  - 先に、TCP の接続（ローカルポートが `8080`）の一覧を出す
+- TCP の接続（ローカルポートが `8080`）の一覧を出す
+- 受け取ったものから、使っているプロセス ID（`OwningProcess`）の中身だけを取り出す（同じものは 1 つにする。大文字と小文字は区別する）
+- 受け取ったものを 1 つずつ処理する
+  - 動いているプロセス（ID は `$_`）の一覧を出す
 
 # Get-Service | Where-Object Status -eq Running
 [read]
@@ -315,6 +321,7 @@ caution: 保存していない作業は消えます
 # Invoke-WebRequest -Uri https://example.com/data.zip -OutFile .\data.zip -UseBasicParsing
 [change]
 - `https://example.com/data.zip` に要求を送り、返ってきたページを受け取る。中身は `.\data.zip` に保存する
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # Invoke-RestMethod -Uri https://api.example.com/users
 [read]
@@ -345,6 +352,7 @@ caution: 保存していない作業は消えます
 # Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
 [change]
 - スクリプトを動かしてよいかの設定（実行ポリシー）を `RemoteSigned` に変える（`CurrentUser` だけ）
+pitfall: 会社や学校のパソコンでは、組織の決まり（グループポリシー）が優先されて、変えても効かないことがあります。`Get-ExecutionPolicy -List` で確かめられます
 
 # (Get-Acl C:\work).Access
 [read]
@@ -370,6 +378,8 @@ caution: ごみ箱の中のものは、元に戻せなくなります
 - タスクスケジューラに、タスク `Backup` を登録する（動かすものは `(New-ScheduledTaskAction -Execute powershell.exe -Argument …`）
   - 先に、タスクを動かすタイミング（毎日 `3am`）を用意する
   - 先に、タスクで動かすもの（`powershell.exe` `'-File C:\work\backup.ps1'`）を用意する
+    - Windows PowerShell 5.1 で、スクリプト `C:\work\backup.ps1` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします（登録したタスクが動いたときの注意です）
 
 # Get-ScheduledTask | Where-Object State -eq Running
 [read]
@@ -397,6 +407,7 @@ caution: ごみ箱の中のものは、元に戻せなくなります
 # winget install Git.Git
 [change]
 - アプリ `Git.Git` を入れる
+pitfall: 使うための条件があるアプリや、はじめて使うときは、同意するかを聞かれて、そこで止まります。聞かれずに進めるなら、条件を読んだうえで `--accept-package-agreements --accept-source-agreements` を付けます
 
 # Install-Module -Name Pester -Scope CurrentUser
 [change]
@@ -486,6 +497,7 @@ pitfall: 同じ名前の zip がもうあると、エラーで止まります。
   - 次の項目を持つデータ（`サイズ`、`更新日時`、`場所`）を出す
     - 先に、この入力で作った関数 `Get-SizeText` を動かす
 - 受け取ったものを CSV にして `.\big-files.csv` に書き込む（文字コードは `UTF8`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: PowerShell 7 では BOM が付かないので、Excel で開くと日本語が文字化けすることがあります。Excel で開くなら、7 では `utf8BOM` と書きます
 
 # param([string]$Server = 'db01', [int]$Port = 3306)
@@ -570,6 +582,7 @@ pitfall: Windows PowerShell 5.1 では、`-UseBasicParsing` を付けないと�
 - `a.txt` の中身を読む
 - `a.txt` に受け取ったものを書き込む（もとの中身は消える）
 danger: 読んでいるのと同じファイル `a.txt` に書き込もうとしています。エラーになるか、中身が空になります。`(Get-Content a.txt)` のように `( )` で囲むと、すべて読み終えてから書き込みます
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: 書き込む文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では Shift_JIS です。そろえるなら `-Encoding UTF8` を付けます
 
 # Get-Process | Format-Table | Export-Csv a.csv
@@ -577,6 +590,7 @@ pitfall: 書き込む文字コードは、PowerShell 7 では UTF-8、Windows Po
 - 動いているプロセスの一覧を出す
 - 受け取ったものを表の形で出す
 - 受け取ったものを CSV にして `a.csv` に書き込む
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: `Format-Table` の結果は、表示用のデータに変わっているので、`Export-Csv` では正しく使えません。項目を選ぶだけなら `Select-Object` を使います
 pitfall: Windows PowerShell 5.1 では、日本語が「?」になります。`-Encoding UTF8` を付けると、日本語も書けます
 pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`）が入ります。要らなければ `-NoTypeInformation` を付けます
@@ -639,6 +653,7 @@ pitfall: `条件 ? 値 : 値` の書き方は、PowerShell 7 だけで使えま�
 # powershell -ExecutionPolicy Bypass -File .\a.ps1 x
 [maybe]
 - Windows PowerShell 5.1 で、スクリプト `.\a.ps1` を動かす（実行ポリシーは、この 1 回だけ `Bypass`）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
 
 # powershell -Command "ls | % { $_.Name }"
 [maybe]
@@ -723,6 +738,7 @@ pitfall: CSV から読んだ値は文字列なので、`-gt` は数ではなく�
 # winget install Git.Git
 [change]
 - アプリ `Git.Git` を入れる
+pitfall: 使うための条件があるアプリや、はじめて使うときは、同意するかを聞かれて、そこで止まります。聞かれずに進めるなら、条件を読んだうえで `--accept-package-agreements --accept-source-agreements` を付けます
 
 # Get-Content a.txt -Encoding utf8NoBOM
 [read]
@@ -732,6 +748,7 @@ pitfall: 文字コードの `utf8NoBOM` は、PowerShell 7 だけで使えます
 # Set-Content a.txt 'x' -Encoding Default
 [change]
 - `a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `Default`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: 文字コードの `Default` は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります
 
 # $home = 'C:\a'
@@ -962,6 +979,7 @@ caution: そのアプリで保存していない作業は消えます
 # echo --% %USERPROFILE%
 [read]
 - `--%`、`%USERPROFILE%` を次に渡す（渡す先がなければ、画面に出る）
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # ping --% %USERNAME%
 [read]
@@ -1111,6 +1129,7 @@ pitfall: `@{ }` は、ここでは 1 つの値として渡ります。引数を�
 # Set-ExecutionPolicy Bypass -Scope Process
 [shell]
 - スクリプトを動かしてよいかの設定（実行ポリシー）を `Bypass` に変える（`Process` だけ）
+pitfall: 会社や学校のパソコンでは、組織の決まり（グループポリシー）が優先されて、変えても効かないことがあります。`Get-ExecutionPolicy -List` で確かめられます
 
 # class Foo { [int]$a }
 [shell]
@@ -1219,11 +1238,13 @@ pitfall: `C:\work` がフォルダーのときは、中身はコピーされま�
 # Set-Content .\a.txt 'x' -Encoding Default
 [change]
 - `.\a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `Default`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: 文字コードの `Default` は、Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8 になります
 
 # Set-Content .\a.txt 'x' -Encoding latin1
 [change]
 - `.\a.txt` に `'x'` を書き込む（もとの中身は消える。文字コードは `latin1`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: 文字コードの `latin1` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
 # Add-Content .\log.txt 'x'
@@ -1241,6 +1262,7 @@ pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`�
 [change]
 - `.\a.txt` の中身を読む
 - 結果を `.\b.txt` に書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります（PowerShell 7 では UTF-8）。そろえるなら、`| Set-Content` に `-Encoding UTF8` を付けて書きます
 
 # if (Read-Host 'x') { ls }
@@ -1286,6 +1308,7 @@ pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります
 # [IO.File]::WriteAllText('a','b')
 [change]
 - `'a'` に `'b'` を書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # $m = 'a' -match '[+]\w'
 [shell]
@@ -1403,7 +1426,7 @@ caution: 保存していない作業は消えます
 [read]
 - `1` から `3` までの数を順に作る
 - 受け取ったものを 1 つずつ処理する
-誤り: `{ $_ }` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
+誤り: `{ $_ }` を受け取る引数がありません
 pitfall: `-ThrottleLimit` は、`-Parallel` と一緒のときだけ使えます。このままではエラーになります
 pitfall: `-ThrottleLimit` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
@@ -1447,6 +1470,7 @@ caution: 文字列をそのままコマンドとして動かします。外か�
 # Set-ExecutionPolicy RemoteSigned
 [change]
 - スクリプトを動かしてよいかの設定（実行ポリシー）を `RemoteSigned` に変える
+pitfall: 会社や学校のパソコンでは、組織の決まり（グループポリシー）が優先されて、変えても効かないことがあります。`Get-ExecutionPolicy -List` で確かめられます
 pitfall: `-Scope` を書かないと、パソコン全体の設定になり、管理者の権限が要ります。自分だけなら `-Scope CurrentUser` を付けます
 
 # Set-Service a -StartupType Manual
@@ -1518,12 +1542,13 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - スクリプト `.\config.ps1` を、今の PowerShell の中で動かす（中の変数や関数が残る）
 - `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
 
 # $dry=$true; Set-Variable dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
 [change]
 - 変数 `$dry` に `$true` を入れる
 - 変数 `dry` に `$false` を入れる
-- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+- `C:\` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
 
 # $dry=0; Remove-Item C:\ -Recurse -WhatIf:$dry
@@ -1570,7 +1595,7 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - 変数 `$p` に名前と値の組（`Recurse`）を入れる
 - `$f` が空でも False でもないとき
   - `$p.Force` に `$true` を入れる
-- `C:\` を消す
+- `C:\` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
 
 # $p=@{WhatIf=$true; Recurse=$true}; Remove-Item C:\ @p -WhatIf:$false
@@ -1667,6 +1692,7 @@ caution: 管理者の権限で動くので、パソコンのすべてを変え�
 # echo --% hello world
 [read]
 - `--%`、`hello world` を次に渡す（渡す先がなければ、画面に出る）
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # 8 -shr 1 -eq 4
 [read]
@@ -1797,6 +1823,7 @@ pitfall: 書き足す文字コードは、PowerShell 7 では UTF-8、Windows Po
 # Set-Content a.txt x -Encoding 932
 [change]
 - `a.txt` に `x` を書き込む（もとの中身は消える。文字コードは `932`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: 文字コードの `932` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
 
 # dir /s
@@ -1870,6 +1897,7 @@ pitfall: `-AllStats` は PowerShell 7 だけで使えます。Windows PowerShell
 # [IO.File]::WriteAllText('a.txt','x',[Text.Encoding]::UTF8)
 [change]
 - `'a.txt'` に `'x'` を、文字コード UTF-8 で書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # [int]::TryParse('1',[ref]$n)
 [shell]
@@ -1927,6 +1955,7 @@ caution: 消したコンテナやデータは、元に戻せません
 # Set-ExecutionPolicy Default
 [change]
 - スクリプトを動かしてよいかの設定（実行ポリシー）を `Default` に変える
+pitfall: 会社や学校のパソコンでは、組織の決まり（グループポリシー）が優先されて、変えても効かないことがあります。`Get-ExecutionPolicy -List` で確かめられます
 pitfall: `-Scope` を書かないと、パソコン全体の設定になり、管理者の権限が要ります。自分だけなら `-Scope CurrentUser` を付けます
 
 # ConvertTo-Json -InputObject $x -AsArray -EnumsAsStrings -EscapeHandling EscapeNonAscii
@@ -1939,6 +1968,7 @@ pitfall: `-EscapeHandling` は PowerShell 7 だけで使えます。Windows Powe
 # Export-Csv a.csv -NoHeader -UseQuotes Never
 [change]
 - … を CSV にして `a.csv` に書き込む（1 行目の列の名前を書かない。引用符を付けるかは `Never`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 pitfall: Windows PowerShell 5.1 では、日本語が「?」になります。`-Encoding UTF8` を付けると、日本語も書けます
 pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`）が入ります。要らなければ `-NoTypeInformation` を付けます
 pitfall: `-NoHeader` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
@@ -1988,6 +2018,7 @@ pitfall: `-CaseInsensitive` は PowerShell 7 だけで使えます。Windows Pow
 [change]
 - `"a"` を次に渡す
 - 受け取ったものを `a.txt` に書き込む（もとの中身は消える。文字コードは `utf8`）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # Get-WinEvent -FilterHashtable $h
 [read]
@@ -2034,3 +2065,643 @@ caution: そのアプリで保存していない作業は消えます
 [maybe]
 - `start /wait` をする（cmd の書き方なので、このままでは動かない）
 誤り: `start /wait` は cmd の書き方です。PowerShell では `Start-Process -Wait` です
+
+# $p=@{Path='C:\'}; $p.Recurse=$true; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p.Recurse` に `$true` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'}; $p['Recurse']=$true; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p` の `'Recurse'` の値に `$true` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'}; $p.Add('Recurse',$true); Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p` に `'Recurse'`、`$true` を足す
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'}; $q=$p; $q.Recurse=$true; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に `$p` を入れる
+- `$q.Recurse` に `$true` を入れる
+- `'C:\'` を消す
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'}; $q=$p; $q.Recurse=$true; Remove-Item @q
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に `$p` を入れる
+- `$q.Recurse` に `$true` を入れる
+- `'C:\'` を消す
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'}; $p += @{Recurse=$true}; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$p` に名前と値の組（`Recurse`）を足す
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# function A($h) { $h.Recurse=$true }; $p=@{Path='C:\'}; A $p; Remove-Item @p
+[change]
+- 関数 `A` を作る（受け取る引数は `$h`）
+  - `$h.Recurse` に `$true` を入れる
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- この入力で作った関数 `A` を動かす
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; $p.Remove('WhatIf'); Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$p` から `'WhatIf'` を取り除く
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; if ($x) { $p.Remove('WhatIf') }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$x` が空でも False でもないとき
+  - `$p` から `'WhatIf'` を取り除く
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; if ($x) { $p.WhatIf=$false }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$x` が空でも False でもないとき
+  - `$p.WhatIf` に `$false` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; Write-Host $p.Count; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `$p.Count` を画面に出す
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\'` を消す（中のものも、すべて）
+
+# $p=@{Path='C:\'; Recurse=$true}; if ($f) { $p.Force=$true }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`）を入れる
+- `$f` が空でも False でもないとき
+  - `$p.Force` に `$true` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; Remove-Item @p; $p.WhatIf=$false
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\'` を消す（中のものも、すべて）
+- `$p.WhatIf` に `$false` を入れる
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; foreach ($i in 1,2) { Remove-Item @p; $p.WhatIf=$false }
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- `1`、`2` を 1 つずつ `$i` に入れて、次のことを繰り返す
+  - `'C:\'` を消す（中のものも、すべて）
+  - `$p.WhatIf` に `$false` を入れる
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\'; Recurse=$true; WhatIf=$true}; function D { Remove-Item @p }; $p.WhatIf=$false; D
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`、`WhatIf`）を入れる
+- 関数 `D` を作る
+  - `'C:\'` を消す（中のものも、すべて）
+- `$p.WhatIf` に `$false` を入れる
+- この入力で作った関数 `D` を動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $a=@('C:\'); Remove-Item @a -Recurse
+[change]
+- 変数 `$a` に `'C:\'` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $a='C:\','D:\'; Remove-Item @a -Recurse
+[change]
+- 変数 `$a` に `'C:\'`、`'D:\'` を入れる
+- `'C:\'` を消す（中のものも、すべて）
+誤り: `@a` の中の `'D:\'` を受け取る引数がありません
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $a=@('C:\'); $a += 'D:\'; Remove-Item @a -Recurse
+[change]
+- 変数 `$a` に `'C:\'` を入れる
+- 変数 `$a` に `'D:\'` を足す
+- まとめて渡した引数を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Foo=1}; Get-ChildItem @p
+[shell]
+- 変数 `$p` に名前と値の組（`Foo`）を入れる
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+誤り: `@p` の中の `Foo` は、`Get-ChildItem` の引数にありません
+
+# . { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- { } の中を動かす
+  - 変数 `$dry` に `$true` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# & { $dry=$true }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- { } の中を動かす
+  - 変数 `$dry` に `$true` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $dry=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$false; $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `$dry` に `$false` を入れる
+- 変数 `$dry` に `$true` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; if ($x) { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `$x` が空でも False でもないとき
+  - 変数 `$dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; foreach ($i in 1,2) { Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$false }
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `1`、`2` を 1 つずつ `$i` に入れて、次のことを繰り返す
+  - `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+  - 変数 `$dry` に `$false` を入れる
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; function D { Remove-Item C:\ -Recurse -WhatIf:$dry }; $dry=$false; D
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 関数 `D` を作る
+  - `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+- 変数 `$dry` に `$false` を入れる
+- この入力で作った関数 `D` を動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; 1 | % { Remove-Item C:\ -Recurse -WhatIf:$dry }
+[shell]
+- 変数 `$dry` に `$true` を入れる
+- `1` を次に渡す
+- 受け取ったものを 1 つずつ処理する
+  - 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; $sb={ Remove-Item C:\ -Recurse -WhatIf:$dry }; $dry=$false; & $sb
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$sb` に `{ Remove-Item C:\ -Recurse -WhatIf:$dry }` を入れる
+- 変数 `$dry` に `$false` を入れる
+- `$sb` に入っているコマンドを動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; function F { $dry=$false }; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `$dry` に `$true` を入れる
+- 関数 `F` を作る
+  - 変数 `$dry` に `$false` を入れる
+- この入力で作った関数 `F` を動かす
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# $dry=$true; function F { $script:dry=$false }; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 関数 `F` を作る
+  - 変数 `$script:dry` に `$false` を入れる
+- この入力で作った関数 `F` を動かす
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; $script:dry=$false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- 変数 `$script:dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Set-Variable dry $true; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `dry` に `$true` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# New-Variable -Name dry -Value $true; Remove-Item C:\ -Recurse -WhatIf:$dry
+[shell]
+- 変数 `dry`（値は `$true`）を作る
+- 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+
+# Set-Variable dry $true; Set-Variable dry $false; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `dry` に `$true` を入れる
+- 変数 `dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# Set-Variable dry $true -Scope 1; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `dry` に `$true` を入れる（`1` の範囲で）
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iex (-join @('Remove-Item ','C:\ -Recurse'))
+[change]
+- `-join @('Remove-Item ','C:\ -Recurse')` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iex ('Remove-Item C:\ -Recurse' -replace 'C:','D:')
+[change]
+- `('Remove-Item C:\ -Recurse' -replace 'C:','D:')` を、PowerShell のコマンドとして動かす
+  - `D:\` を消す（中のものも、すべて）
+danger: `D:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iex ([string]::Concat('Remove-Item ','C:\ -Recurse'))
+[change]
+- `[string]::Concat('Remove-Item ','C:\ -Recurse')` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# iex ('Remove-Item X -Recurse'.Replace('X','C:\'))
+[change]
+- `'Remove-Item X -Recurse'.Replace('X','C:\')` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $s='ls'; $s='Remove-Item C:\ -Recurse'; iex $s
+[change]
+- 変数 `$s` に `'ls'` を入れる
+- 変数 `$s` に `'Remove-Item C:\ -Recurse'` を入れる
+- `$s` を、PowerShell のコマンドとして動かす
+  - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# while ($true) { $dry=$true; Remove-Item C:\ -Recurse -WhatIf:$dry; $dry=$false }
+[shell]
+- break などで抜けるまで、ずっと繰り返す
+  - 変数 `$dry` に `$true` を入れる
+  - 次のことを、実際にはせず、何が起きるかだけを出す: `C:\` を消す（中のものも、すべて）
+  - 変数 `$dry` に `$false` を入れる
+
+# powershell -File cleanup.ps1
+[maybe]
+- Windows PowerShell 5.1 で、スクリプト `cleanup.ps1` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# .\cleanup.ps1
+[maybe]
+- スクリプト `.\cleanup.ps1` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# . .\config.ps1
+[maybe]
+- スクリプト `.\config.ps1` を、今の PowerShell の中で動かす（中の変数や関数が残る）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# & "$PSScriptRoot\a.ps1"
+[maybe]
+- スクリプト `"$PSScriptRoot\a.ps1"` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process cleanup.bat
+[maybe]
+- `cleanup.bat` を別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process notepad
+[maybe]
+- `notepad` を別に動かす
+
+# Start-Process powershell -ArgumentList '-File','cleanup.ps1'
+[maybe]
+- `powershell` を `'-File'`、`'cleanup.ps1'` を付けて別に動かす
+  - Windows PowerShell 5.1 で、スクリプト `cleanup.ps1` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# cmd /c start /b del /s /q C:\work\*
+[change]
+- コマンドプロンプト（cmd）で `start /b del /s /q C:\work\*` を動かす（`C:\work\*` を、中のフォルダーのものまで消す）
+danger: フォルダーの中のファイルを、中のフォルダーのものまで消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c start "" del /s /q C:\work\*
+[change]
+- コマンドプロンプト（cmd）で `start "" del /s /q C:\work\*` を動かす（`C:\work\*` を、中のフォルダーのものまで消す）
+danger: フォルダーの中のファイルを、中のフォルダーのものまで消します。ごみ箱には入らず、元に戻せません
+
+# cmd /c start /d C:\x /wait x.bat
+[maybe]
+- コマンドプロンプト（cmd）で `start /d C:\x /wait x.bat` を動かす（スクリプト `x.bat` を動かす）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# cmd /c start notepad
+[read]
+- コマンドプロンプト（cmd）で `start notepad` を動かす（メモ帳で開く）
+
+# cmd /c call cleanup.bat
+[maybe]
+- コマンドプロンプト（cmd）で `call cleanup.bat` を動かす（スクリプト `cleanup.bat` を動かす）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# cmd /c cleanup.bat
+[maybe]
+- コマンドプロンプト（cmd）で `cleanup.bat` を動かす（スクリプト `cleanup.bat` を動かす）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# cmd /c call del a.txt
+[change]
+- コマンドプロンプト（cmd）で `call del a.txt` を動かす（`a.txt` を消す）
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# cmd /c foo
+[maybe]
+- コマンドプロンプト（cmd）で `foo` を動かす
+
+# Register-ScheduledTask -TaskName x -Action (New-ScheduledTaskAction -Execute powershell -Argument '-Command Remove-Item C:\ -Recurse')
+[change]
+- タスクスケジューラに、タスク `x` を登録する（動かすものは `(New-ScheduledTaskAction -Execute powershell -Argument '-Co…`）
+  - 先に、タスクで動かすもの（`powershell` `'-Command Remove-Item C:\ -Recurse'`）を用意する
+    - Windows PowerShell 5.1 で、次のコマンドを動かす
+      - `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（登録したタスクが動いたときの注意です）
+
+# $a = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument '-NoProfile -File C:\b.ps1'
+[shell]
+- タスクで動かすもの（`'powershell.exe'` `'-NoProfile -File C:\b.ps1'`）を用意する
+  - Windows PowerShell 5.1 で、スクリプト `C:\b.ps1` を動かす
+- 結果を変数 `$a` に入れる
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします（登録したタスクが動いたときの注意です）
+
+# New-ScheduledTaskAction -Execute notepad.exe
+[read]
+- タスクで動かすもの（`notepad.exe`）を用意する
+
+# schtasks /create /tn x /tr "powershell -Command Remove-Item C:\ -Recurse" /sc daily
+[change]
+- タスクを登録する
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません（登録したタスクが動いたときの注意です）
+
+# Set-Content a.txt x
+[change]
+- `a.txt` に `x` を書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+pitfall: 書き込む文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では Shift_JIS です。そろえるなら `-Encoding UTF8` を付けます
+
+# ls > a.txt
+[change]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 結果を `a.txt` に書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります（PowerShell 7 では UTF-8）。そろえるなら、`| Set-Content` に `-Encoding UTF8` を付けて書きます
+
+# ls > $null
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 結果を捨てて、画面に出さない
+
+# ls | Tee-Object -Variable x
+[shell]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 受け取ったものを変数 `x` に入れながら、次にも渡す
+
+# ls | Out-File a.txt -NoClobber
+[change]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 受け取ったものを `a.txt` に書き込む（もうあれば、書き込まずにエラーになる）
+pitfall: 書き込む文字コードは、PowerShell 7 では UTF-8、Windows PowerShell 5.1 では UTF-16 です。そろえるなら `-Encoding UTF8` を付けます
+
+# Copy-Item a.txt b.txt -Force
+[change]
+- `a.txt` を `b.txt` にコピーする
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
+
+# Move-Item a.txt b.txt -Force
+[change]
+- `a.txt` を `b.txt` に移す（移す先に同じ名前のファイルがあれば、置き換える）
+caution: 移す先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
+
+# [IO.File]::WriteAllText("C:\a.txt", "x")
+[change]
+- `"C:\a.txt"` に `"x"` を書き込む（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# [IO.File]::Copy('a','b',$true)
+[change]
+- `'a'` を `'b'` にコピーする（`$true` が True なら、同じ名前があれば上書きする）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# [IO.File]::Copy('a','b')
+[change]
+- `'a'` を `'b'` にコピーする（同じ名前があればエラーになる）
+
+# Copy-Item C:\work D:\backup -Recurse
+[change]
+- `C:\work` を `D:\backup` にコピーする（中のものも、すべて）
+pitfall: `D:\backup` がもうあるときは、その中に `work` というフォルダーができます。ないときは、`D:\backup` がコピーしたフォルダーになります。中身だけをコピーするなら `C:\work\*` と書きます
+
+# Move-Item Env:FOO .\out.txt
+[shell]
+- `Env:FOO` を `.\out.txt` に移す
+pitfall: `Move-Item` は、環境変数や変数などには使えず、エラーになります。名前を変えるなら `Rename-Item` を使います
+
+# winget install Git.Git
+[change]
+- アプリ `Git.Git` を入れる
+pitfall: 使うための条件があるアプリや、はじめて使うときは、同意するかを聞かれて、そこで止まります。聞かれずに進めるなら、条件を読んだうえで `--accept-package-agreements --accept-source-agreements` を付けます
+
+# Get-ChildItem --% C:\
+[read]
+- `--%` の中にある `C:\` に合うファイルとフォルダーの一覧を出す
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Get-ChildItem` では、`--%` という文字が、そのまま値として渡ります
+
+# Invoke-WebRequest https://x -OutFile a.zip
+[change]
+- `https://x` に要求を送り、返ってきたページを受け取る。中身は `a.zip` に保存する
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+pitfall: Windows PowerShell 5.1 では、`-UseBasicParsing` を付けないと、ページのスクリプトが動くことがあります。2025 年 12 月の更新からは、続けるかを聞かれて、そこで止まります
+
+# function F { $script:dry=$false }; $dry=$true; F; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 関数 `F` を作る
+  - 変数 `$script:dry` に `$false` を入れる
+- 変数 `$dry` に `$true` を入れる
+- この入力で作った関数 `F` を動かす
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# function F { $p.WhatIf=$false }; $p=@{WhatIf=$true}; F; Remove-Item C:\ -Recurse @p
+[change]
+- 関数 `F` を作る
+  - `$p.WhatIf` に `$false` を入れる
+- 変数 `$p` に名前と値の組（`WhatIf`）を入れる
+- この入力で作った関数 `F` を動かす
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $sb={ $script:dry=$false }; $dry=$true; & $sb; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$sb` に `{ $script:dry=$false }` を入れる
+- 変数 `$dry` に `$true` を入れる
+- `$sb` に入っているコマンドを動かす
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; . { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- { } の中を動かす
+  - 変数 `$dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; 1 | % { $dry=$false }; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `1` を次に渡す
+- 受け取ったものを 1 つずつ処理する
+  - 変数 `$dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; @(1).ForEach({ $dry=$false }); Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `1` の 1 つずつに `{ $dry=$false }` をする
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $dry=$true; iex '$dry=$false'; Remove-Item C:\ -Recurse -WhatIf:$dry
+[change]
+- 変数 `$dry` に `$true` を入れる
+- `'$dry=$false'` を、PowerShell のコマンドとして動かす
+  - 変数 `$dry` に `$false` を入れる
+- `C:\` を消す（中のものも、すべて。`$dry` が True なら、実際にはせず、何が起きるかだけを出す）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $a=@('a','b','c'); Get-ChildItem @a
+[shell]
+- 変数 `$a` に `'a'`、`'b'`、`'c'` を入れる
+- `'a'` の中にある `'b'` に合うファイルとフォルダーの一覧を出す
+誤り: `@a` の中の `'c'` を受け取る引数がありません
+
+# $h=@{a=1;A=2}
+[shell]
+- 変数 `$h` に名前と値の組（`a`、`A`）を入れる
+誤り: `@{ }` の中に、`A` を 2 回書いています
+
+# ForEach-Object -ThrottleLimit 10 { $_ }
+[read]
+- 受け取ったものを 1 つずつ処理する
+誤り: `{ $_ }` を受け取る引数がありません
+pitfall: `-ThrottleLimit` は、`-Parallel` と一緒のときだけ使えます。このままではエラーになります
+pitfall: `-ThrottleLimit` は PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# dir /s C:\work
+[read]
+- `dir /s` をする（cmd の書き方なので、このままでは動かない）
+誤り: `dir /s` は cmd の書き方です。PowerShell では `Get-ChildItem -Recurse` です
+
+# del /s /q C:\work
+[change]
+- `del /s /q` をする（cmd の書き方なので、このままでは動かない）
+誤り: `del /s /q` は cmd の書き方です。PowerShell では `Remove-Item -Recurse` です
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# if (1,2,3 -eq 2) { ls }
+[read]
+- `1`、`2`、`3` の中に、`2` と同じものがあるとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# if (-not (1,2,3 -gt 2)) { ls }
+[read]
+- `1`、`2`、`3` の中に、`2` より大きいものがないとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# $x = 1,2,3 -gt 1
+[shell]
+- `1`、`2`、`3` から、`1` より大きいものだけを取り出して、変数 `$x` に入れる
+
+# $x = 'a','ab' -match 'b'
+[shell]
+- `'a'`、`'ab'` から、正規表現 `'b'` に合うものだけを取り出して、変数 `$x` に入れる
+
+# if ($s -match 'abc') { ls }
+[read]
+- `$s` が正規表現 `'abc'` に合うとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# if ($a -and $b) { ls }
+[read]
+- `$a` が空でも False でもない、かつ、`$b` が空でも False でもないとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# [IO.File]::Replace('a','b',$null)
+[change]
+- `'b'` の中身を `'a'` のものに置き換えて、`'a'` をなくす（もとの中身は `$null` に残す）
+
+# [IO.File]::Replace('a','b','c')
+[change]
+- `'b'` の中身を `'a'` のものに置き換えて、`'a'` をなくす（もとの中身は `'c'` に残す）
+
+# ls | Export-Csv a.csv -NoClobber
+[change]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 受け取ったものを CSV にして `a.csv` に書き込む
+pitfall: Windows PowerShell 5.1 では、日本語が「?」になります。`-Encoding UTF8` を付けると、日本語も書けます
+pitfall: Windows PowerShell 5.1 では、1 行目に型の名前（`#TYPE …`）が入ります。要らなければ `-NoTypeInformation` を付けます
+
+# Copy-Item a.txt b.txt
+[change]
+- `a.txt` を `b.txt` にコピーする
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
+
+# Write-Output -InputObject 'hello'
+[read]
+- `'hello'` を次に渡す（渡す先がなければ、画面に出る）
+
+# Move-Item a.txt b.txt
+[change]
+- `a.txt` を `b.txt` に移す
+
+# Get-Content a.csv -Encoding '932'
+[read]
+- `a.csv` の中身を読む（文字コードは `'932'`）
+pitfall: 文字コードの番号は、引用符で囲まずに `-Encoding 932` と書きます。囲むとエラーになります
+pitfall: 文字コードの `932` は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 ではエラーになります
+
+# Invoke-Command -ComputerName pc1 -FilePath .\a.ps1
+[maybe]
+- `pc1` で `.\a.ps1` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# python a.py
+[maybe]
+- Python のスクリプト `a.py` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# python -c "print(1)"
+[maybe]
+- 書いた Python のコードを動かす
+
+# cscript //nologo x.vbs
+[maybe]
+- スクリプト `x.vbs` を動かし、結果を文字で出す
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# cmd /c cscript x.vbs
+[maybe]
+- コマンドプロンプト（cmd）で `cscript x.vbs` を動かす（スクリプト `x.vbs` を動かし、結果を文字で出す）
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします

@@ -52,7 +52,7 @@
       起動してから CPU を多く使ったプロセスを 10 個出す | Get-Process | Sort-Object CPU -Descending | Select-Object -First 10
       メモリを多く使っているプロセスを出す | Get-Process | Sort-Object WorkingSet64 -Descending | Select-Object -First 10 Name, Id, WorkingSet64
       同じ名前のプロセスを、すべて止める | Stop-Process -Name notepad
-      ポート 8080 を使っているプロセスを調べる | Get-Process -Id (Get-NetTCPConnection -LocalPort 8080).OwningProcess
+      ポート 8080 を使っているプロセスを調べる | Get-NetTCPConnection -LocalPort 8080 -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Get-Process -Id $_ }
       動いているサービスだけを出す | Get-Service | Where-Object Status -eq Running
       サービスを再起動する | Restart-Service -Name Spooler
       サービスを、パソコンの起動だけでは始まらないようにする | Set-Service -Name Spooler -StartupType Manual
