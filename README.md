@@ -52,6 +52,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `shell-call.js` | `powershell -File …`、`cmd /c …`、タスクで動かすもののように、別に動かす書き方を読む |
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
+| `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
 | `unix.js`、`unix-code.js` | `bash -c …` のような、Linux のシェルで動くものの注意を出す。`unix-code.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる |
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
