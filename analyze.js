@@ -4,7 +4,7 @@
  */
 (function (root) {
   'use strict';
-  const { parse, kidsOf } = root.PsParse;
+  const { parse, partsOf } = root.PsParse;
   const Bind = root.CmdletBind;
   const Dict = root.CmdletDict;
   const Net = root.NetText;
@@ -85,9 +85,17 @@
     const copied = (y) => (y && y.type === 'call' && !y.static && !y.args.length && y.target.type === 'var' && !y.target.scope && /^clone$/i.test(nameOf(y.name) || '') ? y.target : null);
     // @{ } + $p のように、名前と値の組をつなぐものか。左の端が @{ } と分かっているものだけ。右の端までの、つなぐものの一覧
     const tableVar = (y) => { const l = y.type === 'var' && !y.scope && writes.get(y.name.toLowerCase()); return Boolean(l && l.every((w) => w.table || w.plus)); };
-    const isTable = (y) => Boolean(pairsOf(y) || (copied(y) && tableVar(copied(y))) || tableVar(y) || (y.type === 'binary' && y.op === '+' && isTable(bare(y.left))));
-    const terms = (y) => (y.type === 'binary' && y.op === '+' ? [...terms(bare(y.left)), ...terms(bare(y.right))] : [y]);
-    const summed = (y) => (y && y.type === 'binary' && y.op === '+' && isTable(y) && terms(y).every((t) => pairsOf(t) || copied(t) || (t.type === 'var' && !t.scope && !t.splat)) ? terms(y) : null);
+    const isOne = (y) => Boolean(pairsOf(y) || (copied(y) && tableVar(copied(y))) || tableVar(y));
+    const isPlus = (y) => y.type === 'binary' && y.op === '+';
+    const headOf = (x) => { let y = x; while (isPlus(y)) y = bare(y.left); return y; };
+    const isTable = (y) => isOne(headOf(y));
+    const terms = (x) => {
+      const out = [];
+      const rest = [x];
+      while (rest.length) { const y = rest.pop(); if (isPlus(y)) rest.push(bare(y.right), bare(y.left)); else out.push(y); }
+      return out;
+    };
+    const summed = (y) => (y && isPlus(y) && isTable(y) && terms(y).every((t) => pairsOf(t) || copied(t) || (t.type === 'var' && !t.scope && !t.splat)) ? terms(y) : null);
     // ($a = $p).WhatIf = … や $a = $b = $p のように、入れたものを、さらに使うか
     const reused = (parent) => !(parent && /^(?:script|block|scriptblock|subexpr|arrayexpr|for|foreach|while|dowhile|if|function|try|switch)$/.test(parent.type));
     // Set-Variable 名前 値。範囲が決まらないときや、ほかの引数があるときは、決まらないものとする
@@ -477,7 +485,7 @@
 
     (function find(x) {
       if (x.type === 'function' && x.kind !== 'class') funcs.set(String(x.name).toLowerCase().replace(/^(?:global|script|local|private):/, ''), x);
-      for (const k of kidsOf(x)) find(k);
+      for (const k of partsOf(x)) find(k);
     }(tree.ast));
 
     // 書いたまま決まる文字列。決まった値を入れた変数と、+ などでつないだものも読む。分からなければ null。
@@ -747,7 +755,7 @@
           break;
         default:
       }
-      for (const k of kidsOf(x)) visit(k, ctx);
+      for (const k of partsOf(x)) visit(k, ctx);
     }
     visit(tree.ast, { item: '', parent: null, func: null });
     commands.sort((a, b) => a.start - b.start || b.end - a.end);

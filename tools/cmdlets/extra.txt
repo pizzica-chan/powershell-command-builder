@@ -47,6 +47,25 @@
 = Suspend-BitsTransfer BitsJob 0!~
 = Resume-BitsTransfer BitsJob 0!~
 = Remove-BitsTransfer BitsJob 0!~
+= Unlock-BitLocker MountPoint 0!~
+= Disable-BitLockerAutoUnlock MountPoint 0!~
+= Remove-BitLockerKeyProtector MountPoint 0!~
+= Remove-BitLockerKeyProtector KeyProtectorId 1!~
+= BackupToAAD-BitLockerKeyProtector MountPoint 0!~
+= BackupToAAD-BitLockerKeyProtector KeyProtectorId 1!~
+= Complete-BitsTransfer BitsJob 0!~
+= Get-PfxData FilePath 0!
+= Test-Certificate Cert 0!~
+= Get-PackageProvider Name 0
+= Find-PackageProvider Name 0
+= Import-PackageProvider Name 0!
+= Get-InstalledScript Name 0
+= Find-DSCResource Name 0
+= Find-RoleCapability Name 0
+= New-ScriptFileInfo Path 0
+= Update-ModuleManifest Path 0!
+= Save-Module Path 1
+= Save-Script Path 1!
 #   % で始まる行     引数の値の候補を足す（PowerShell 7 の本物で確かめたもの）
 #   @ で始まる行     続くコマンドのモジュール。? で始まる行は、型と、その値の候補
 

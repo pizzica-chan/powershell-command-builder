@@ -33,6 +33,20 @@ while (Date.now() < until) {
   }
   slow = Math.max(slow, Date.now() - from);
 }
+// 長くつないだ式。例外が出ないことと、時間が長さの 2 乗で伸びないことを見る
+const LONG = {
+  '+': ['$x = $a', ' + $b'], '+（文字列）': ["$x = 'a'", " + 'b'"], '+（かっこの中）': ["Get-Item ('a'", " + 'b'", ')'], '+（名前と値の組）': ['$p = @{}', ' + $q', '; Get-Item @p'],
+  '*': ['$x = 1', ' * 2'], '-and': ['if ($a', ' -and $b', ') { 1 }'], '-and と -or': ['ls | ? { $_.Name', ' -and $b -or $c', ' }'], '-xor': ['if ($a', ' -xor $b', ') { 1 }'], '-eq $true': ['if ($a', ' -eq $true', ') { 1 }'],
+  '-replace': ['$x = $a', " -replace 'a','b'"], '..': ['$x = 1', '..2'], '??': ['$x = $a', ' ?? $b'], '-f': ['$x = $a', ' -f 1'],
+  項目: ['$x = $a', '.b'], '.Replace()': ['$x = $a', ".Replace('a','b')"], '[ ]': ['$x = $a', '[0]'],
+};
+for (const [name, [head, part, tail = '']] of Object.entries(LONG)) {
+  for (const count of [100, 1500, 10000]) {
+    const from = Date.now();
+    try { globalThis.CmdletExplain.explain(head + part.repeat(count) + tail); } catch (e) { failed.set(`${name} を ${count} 個: ${e.message}`, head + part); break; }
+    if (Date.now() - from > 3000) { failed.set(`${name} を ${count} 個: ${Date.now() - from} ms かかる`, head + part); break; }
+  }
+}
 for (const [k, s] of [...failed].slice(0, 20)) process.stdout.write(`${k}\n   ${JSON.stringify(s).slice(0, 300)}\n`);
 process.stdout.write(`${n} 件、例外 ${failed.size} 種類、最も遅いもの ${slow} ms\n`);
 process.exitCode = failed.size ? 1 : 0;

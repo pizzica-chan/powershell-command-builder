@@ -158,7 +158,7 @@
           if (level !== 'read') out.push({ level, text: level === 'shell' ? '' : m.text });
         } else if (!/^(?:get|is|to|has|find|compare|equals|parse|tryparse|new)/i.test(name)) out.push({ level: 'maybe', text: P.verb(x) });
       }
-      for (const k of kidsOf(x)) parts(k, out, inFunc);
+      for (const k of root.PsParse.partsOf(x)) parts(k, out, inFunc);
     }
 
     function total(list) {

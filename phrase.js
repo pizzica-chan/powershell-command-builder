@@ -158,9 +158,19 @@
       return `${t} の ${code(x.index)} の所`;
     }
 
+    // 中へたどりすぎたら、そこから先は、書いたままを返す
+    const MAX_DEEP = 200;
+    let deep = 0;
+    function shallow(x, fn) {
+      if (deep > MAX_DEEP) return code(x);
+      deep++;
+      try { return fn(); } finally { deep--; }
+    }
     function noun(x) {
       if (x && x.missing) return '（まだ書いていない値）';
-      if (!x) return '';
+      return x ? shallow(x, () => nounOf(x)) : '';
+    }
+    function nounOf(x) {
       switch (x.type) {
         case 'var': return /^lastexitcode$/i.test(x.name) ? `直前に動かしたプログラムの終了コード（${code(x)}）` : code(x);
         case 'member': return member(x);
@@ -288,6 +298,23 @@
     }
     const typeName = (name) => { const t = Net.typeText(name || ''); return t ? `${t}（\u0001[${name}]\u0002）` : `\u0001${name}\u0002`; };
 
+    const isReplace = (y) => y.type === 'binary' && base(y.op) === 'replace';
+    // 正規表現 … に合う所を … に置き換える
+    function replacing(y) {
+      const p = y.right.type === 'array' ? y.right.items : [y.right];
+      return `正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${/^c/i.test(y.op) ? '（大文字と小文字を区別して）' : ''}`;
+    }
+    // -replace を続けて書いたもの
+    function replaced(x) {
+      const steps = [];
+      let from = x;
+      for (; isReplace(bare(from)); from = bare(from).left) steps.push(replacing(bare(from)));
+      steps.reverse();
+      const last = steps.pop();
+      const to = [...steps.map((t) => t.replace(/(置き換え|取り除い?)[くる](（[^（）]*）)?$/, (_, w, n) => `${w === '取り除' ? '取り除い' : w}て${n || ''}`)), last];
+      return `${noun(from)} の、${to.join('、さらに、')}`;
+    }
+
     // 計算の演算子。文の形
     function verb(x) {
       const y = bare(x);
@@ -305,10 +332,7 @@
         const r = noun(y.right);
         switch (op) {
           case 'replace': {
-            const p = y.right.type === 'array' ? y.right.items : [y.right];
-            const first = bare(y.left);
-            const chained = first.type === 'binary' && base(first.op) === 'replace' && verb(first).replace(/(置き換え|取り除い?)[くる](（[^（）]*）)?$/, (_, w, n) => `${w === '取り除' ? '取り除い' : w}て${n || ''}`);
-            return `${chained ? `${chained}、さらに` : `${l} の`}、正規表現 ${noun(p[0])} に合う所を${p[1] ? ` ${noun(p[1])} に置き換える` : 'すべて取り除く'}${cs}`;
+            return replaced(y);
           }
           case 'split': {
             // 右は、区切り、多くても何個か、読み方の順
@@ -359,14 +383,23 @@
     }
     // 'a'..'z' のような、文字の並び
     const letters = (x) => [x.left, x.right].every((v) => /^\D$/.test(literal(bare(v)) || ''));
-    const stringy = (x) => { const y = bare(x); return y.type === 'string' || (y.type === 'binary' && y.op === '+' && (stringy(y.left) || stringy(y.right))); };
-    const chain = (x) => { const y = bare(x); return y.type === 'binary' && y.op === '+' ? [...chain(y.left), ...chain(y.right)] : [x]; };
+    const stringy = (x) => chain(x).some((y) => bare(y).type === 'string');
+    // + でつないだものを、左から順に
+    function chain(x) {
+      const out = [];
+      const rest = [x];
+      while (rest.length) { const z = rest.pop(); const y = bare(z); if (y.type === 'binary' && y.op === '+') rest.push(y.right, y.left); else out.push(z); }
+      return out;
+    }
 
     // 条件。no が真なら、合わないときの言い方。「とき」や「もの」が続く形で返す
     function cond(x, no = false) {
       if (x && x.missing) return '（まだ書いていない条件）に合う';
-      const k = no ? 1 : 0;
       if (!x) return '';
+      return deep > MAX_DEEP ? `${code(x)} が ${no ? 'False' : 'True'} になる` : shallow(x, () => condOf(x, no));
+    }
+    function condOf(x, no) {
+      const k = no ? 1 : 0;
       if (x.type === 'pipeline' || x.type === 'block' || x.type === 'body') {
         const y = only(x);
         if (y) return cond(y, no);
@@ -394,9 +427,17 @@
       if (x.type === 'binary') {
         const raw = x.op.toLowerCase().replace(/^-/, '');
         const op = base(raw);
+        const opOf = (y) => base(y.op.toLowerCase().replace(/^-/, ''));
         if (op === 'and' || op === 'or') {
-          const both = (op === 'and') !== no;
-          return `${wrap(x.left, op, no).replace(/の$/, '')}、${both ? 'かつ、' : 'または、'}${wrap(x.right, op, no)}`;
+          const l = root.PsParse.chainOf(x, (y) => /^(?:and|or)$/.test(opOf(y)));
+          const out = [wrap(l[0].left, opOf(l[0]), no)];
+          let opens = 0;
+          l.forEach((y, k) => {
+            out.push(out.pop().replace(/の$/, ''));
+            if (k && opOf(l[k - 1]) !== opOf(y)) { opens++; out.push('」という'); }
+            out.push((opOf(y) === 'and') !== no ? '、かつ、' : '、または、', wrap(y.right, opOf(y), no));
+          });
+          return '「'.repeat(opens) + out.join('');
         }
         if (op === 'xor') return `「${cond(x.left, false).replace(/の$/, '')}」と「${cond(x.right, false).replace(/の$/, '')}」の${no ? '両方か、どちらでもない' : '片方だけが当てはまる'}`;
         const right = bare(x.right);
@@ -538,7 +579,7 @@
       return noun(v);
     }
 
-    return { code, noun, verb, cond, member, propName, propText, methodOf, openingOf, openingBy, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
+    return { code, noun, verb, cond, member, propName, propText, methodOf, openingOf, openingBy, replacing, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
   }
 
   root.CmdletPhrase = { make, codeOf, tidy, base };

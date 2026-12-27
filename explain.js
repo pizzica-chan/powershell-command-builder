@@ -245,7 +245,7 @@
       if (!x) return out;
       if (x.type === 'scriptblock' || x.type === 'command' || P.isNow(x)) return out;
       if (x.type === 'pipeline' && x.elems.some((e) => e.type === 'command')) { out.push(...pipeline(x).map((s, k) => (k ? s : { ...s, link: '先に、' }))); return out; }
-      for (const k of root.PsParse.kidsOf(x)) inner(k, out);
+      for (const k of root.PsParse.partsOf(x)) inner(k, out);
       return out;
     }
 
@@ -648,6 +648,7 @@
       return out.join('、');
     }
 
+    const LONG = 30;
     // 式の中の、説明の要る所を並べる
     function exprRows(x, o = {}) {
       if (!x) return [];
@@ -690,11 +691,20 @@
         }
         case 'index': return [row(x, noun(x), { note: x.index.type === 'number' ? '番号は 0 から数える' : '', kids: [...(bare(x.target).type === 'var' ? [] : go(x.target)), ...(x.index.type === 'string' || x.index.type === 'number' ? [] : go(x.index))] })];
         case 'binary': {
-          const op = base(x.op.replace(/^-/, ''));
-          if (LOGIC[op]) return [...go(x.left), row({ start: x.opStart, end: x.opEnd }, LOGIC[op], { kind: 'op' }), ...go(x.right)];
+          const opOf = (y) => base(y.op.replace(/^-/, ''));
+          const op = opOf(x);
+          if (LOGIC[op]) {
+            const l = root.PsParse.chainOf(x, (y) => LOGIC[opOf(y)]);
+            return [...go(l[0].left), ...l.flatMap((y) => [row({ start: y.opStart, end: y.opEnd }, LOGIC[opOf(y)], { kind: 'op' }), ...go(y.right)])];
+          }
           const isCmp = /^(?:eq|ne|gt|ge|lt|le|(?:not)?(?:like|match|contains|in)|is|isnot)$/.test(op);
-          const sides = [x.left, x.right].flatMap((y) => { const z = bare(y); return (z.type === 'member' && P.isIt(bare(z.target))) || (z.type === 'var' && !/^_$/.test(z.name)) || z.type === 'string' || z.type === 'type' ? (z.type === 'string' ? go(z).flatMap((r) => r.kids) : []) : go(y); });
-          const t = isRegex(op) ? literal(x.right.type === 'array' ? x.right.items[0] : x.right) : null;
+          // 長くつないだものは、途中までの段を並べず、つないだものだけを並べる
+          const steps = root.PsParse.chainOf(x, (y) => !LOGIC[opOf(y)]);
+          const long = steps.length > LONG;
+          const sides = (long ? [steps[0].left, ...steps.map((y) => y.right)] : [x.left, x.right]).flatMap((y) => { const z = bare(y); return (z.type === 'member' && P.isIt(bare(z.target))) || (z.type === 'var' && !/^_$/.test(z.name)) || z.type === 'string' || z.type === 'type' ? (z.type === 'string' ? go(z).flatMap((r) => r.kids) : []) : go(y); });
+          const patternOf = (y) => (isRegex(opOf(y)) ? literal(y.right.type === 'array' ? y.right.items[0] : y.right) : null);
+          const t = patternOf(x);
+          if (long && steps.every((y) => opOf(y) === 'replace')) return [row(x, verb(x), { kids: [...go(steps[0].left).filter((r) => r.kind !== 'expand'), ...steps.map((y) => row({ start: y.opStart, end: y.end }, P.replacing(y), { note: patternOf(y) ? regexNote(patternOf(y)) : '' }))] })];
           const l = /like$/.test(op) ? literal(x.right) : null;
           return [row(x, isCmp && !/から、.*ものだけを取り出す$/.test(verb(x)) ? cond(x).replace(/の$/, '') : verb(x) || noun(x), { note: t ? [regexNote(t), /^(?:not)?match$/.test(op) && /[a-z]/i.test(t.replace(/\\./g, '')) && !/^-?c/i.test(x.op) ? '大文字と小文字は区別しない' : '', op === 'match' && bare(x.left).type !== 'array' ? `見つかった部分は ${q('$Matches')} に入る` : ''].filter(Boolean).join('。') : l ? wild(l) : '', kids: sides })];
         }

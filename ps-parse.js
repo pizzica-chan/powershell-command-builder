@@ -44,6 +44,8 @@
   const SEVEN = { '&&': '`&&` と `||` でのつなぎ', '?:': '`条件 ? 値 : 値` の書き方', '??': '`??` と `??=`', '?.': '`?.` と `?[]`', back: '最後の `&`（裏で動かす）', esc: '文字列の中の `\u0060e`', uni: '文字列の中の `\u0060u{ }`', clean: '`clean` のブロック' };
 
   const MAX_DEPTH = 200;
+  // $a.b.c.d … と続けて書ける数
+  const MAX_MEMBERS = 500;
   const dash = (c) => c !== '' && DASH.test(c);
   const isSq = (c) => c !== '' && SQ.test(c);
   const isDq = (c) => c !== '' && DQ.test(c);
@@ -763,10 +765,15 @@
     // 値のあとに続く .名前 と [番号] と ( )
     function postfix(x, inCommand) {
       const { start } = x;
-      for (;;) {
+      for (let count = 0; ; count++) {
         let k = i;
         while (starts('<#')) blockComment();
         const c = at();
+        if (count >= MAX_MEMBERS && (c === '.' || c === '[' || c === ':' || c === '?')) {
+          error(`${code('.')} や ${code('[ ]')} が続きすぎるので、ここから先は読めません`, i, n);
+          i = n;
+          return x;
+        }
         let mark = '';
         if (c === '.' && at(1) !== '.') mark = '.';
         else if (starts('::')) mark = '::';
@@ -1598,10 +1605,28 @@
     }
     return out;
   }
+  // $a + $b + $c + … は、左の中に左が入っていく。長いと、関数の呼び出しを重ねてたどれないので、続きを配列にする
+  /** 左の端から外へ向かう、演算子の一覧。same を渡すと、それに合う間だけ */
+  function chainOf(x, same = () => true) {
+    const out = [];
+    for (let y = x; y && y.type === 'binary' && same(y); y = y.left) out.push(y);
+    return out.reverse();
+  }
+  /** 子の部品。演算子でつないだものは、つないだもの全部を左から順に返す */
+  function partsOf(x) {
+    if (x.type !== 'binary') return kidsOf(x);
+    const l = chainOf(x);
+    return [l[0].left, ...l.map((y) => y.right)].filter(isNode);
+  }
   function walk(x, fn, parent = null) {
-    if (fn(x, parent) === false) return;
-    for (const k of kidsOf(x)) walk(k, fn, x);
+    const rest = [[x, parent]];
+    while (rest.length) {
+      const [y, p] = rest.pop();
+      if (fn(y, p) === false) continue;
+      const kids = kidsOf(y);
+      for (let k = kids.length - 1; k >= 0; k--) rest.push([kids[k], y]);
+    }
   }
 
-  root.PsParse = { parse, walk, kidsOf, KEYWORDS };
+  root.PsParse = { parse, walk, kidsOf, partsOf, chainOf, KEYWORDS };
 }(typeof window === 'undefined' ? globalThis : window));

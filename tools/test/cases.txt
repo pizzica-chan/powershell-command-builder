@@ -674,3 +674,19 @@ $p=@{Online=$true;RestoreHealth=$true}; Repair-WindowsImage @p
 $p=@{Online=$true;ScanHealth=$true}; Repair-WindowsImage @p
 Repair-WindowsImage -Online -ScanHealth @x
 Repair-WindowsImage @x
+Unlock-BitLocker E: -Password $pw
+Disable-BitLockerAutoUnlock E:
+Remove-BitLockerKeyProtector C: '{A1}'
+Complete-BitsTransfer $job
+Get-PfxData C:\work\a.pfx
+Test-Certificate $c -DNSName example.com
+Get-PackageProvider NuGet
+Import-PackageProvider NuGet
+Update-ModuleManifest C:\work\a.psd1 -ModuleVersion 1.2.0
+New-ScriptFileInfo C:\work\a.ps1 -Description 'x'
+Get-InstalledScript Get-Foo
+Save-Module Pester C:\work
+Save-Script Get-Foo C:\work
+BackupToAAD-BitLockerKeyProtector C: '{A1}'
+('x' + $b) -replace 'a','b' -creplace 'c'
+if ($a -and $b -or $c -and -not $d) { 1 }

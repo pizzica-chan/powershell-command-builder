@@ -4540,3 +4540,69 @@ pitfall: `-Path`、`-Remount` を書いていないので、動かすと入力�
 # Repair-WindowsImage @x
 [maybe]
 - Windows の部品が壊れていないかを調べて直す（引数は `@x` の中身）
+
+# Unlock-BitLocker E: -Password $pw
+[change]
+- 暗号化したドライブ `E:` のロックを外して、読めるようにする
+
+# Disable-BitLockerAutoUnlock E:
+[change]
+- データ用のドライブ `E:` のロックが、自動では外れないようにする
+
+# Remove-BitLockerKeyProtector C: '{A1}'
+[change]
+- ドライブ `C:` の、BitLocker のロックの外し方 `'{A1}'` を消す
+caution: 消した外し方では、ドライブを開けなくなります。ほかの外し方（回復パスワードなど）が残っているかを、先に確かめてください
+
+# Complete-BitsTransfer $job
+[change]
+- 終わったバックグラウンドの転送を片付けて、受け取ったファイルを使えるようにする
+
+# Get-PfxData C:\work\a.pfx
+[read]
+- 証明書のファイル（.pfx）`C:\work\a.pfx` の中身を、入れずに調べる
+
+# Test-Certificate $c -DNSName example.com
+[read]
+- 証明書 `$c` が正しいかを調べる（サーバーの名前は `example.com`）
+
+# Get-PackageProvider NuGet
+[read]
+- パッケージプロバイダー（パッケージの入手方法）`NuGet` の一覧を出す
+
+# Import-PackageProvider NuGet
+[shell]
+- パッケージプロバイダー（パッケージの入手方法）`NuGet` を読み込む
+
+# Update-ModuleManifest C:\work\a.psd1 -ModuleVersion 1.2.0
+[change]
+- モジュールの説明ファイル `C:\work\a.psd1` を書き直す
+
+# New-ScriptFileInfo C:\work\a.ps1 -Description 'x'
+[change]
+- 公開するときに要る情報（版、作者など）を付けた、スクリプトのファイル `C:\work\a.ps1` を作る
+
+# Get-InstalledScript Get-Foo
+[read]
+- Install-Script で入れたスクリプト `Get-Foo` の一覧を出す
+
+# Save-Module Pester C:\work
+[change]
+- モジュール `Pester` を、入れずに `C:\work` に保存する
+
+# Save-Script Get-Foo C:\work
+[change]
+- 公開されているスクリプト `Get-Foo` を、入れずに `C:\work` に保存する
+
+# BackupToAAD-BitLockerKeyProtector C: '{A1}'
+[change]
+- ドライブ `C:` の、BitLocker の回復の情報を Microsoft Entra ID に保存する
+
+# ('x' + $b) -replace 'a','b' -creplace 'c'
+[read]
+- `('x' + $b)` の、正規表現 `'a'` に合う所を `'b'` に置き換えて、さらに、正規表現 `'c'` に合う所をすべて取り除いて（大文字と小文字を区別して）、結果を出す
+
+# if ($a -and $b -or $c -and -not $d) { 1 }
+[read]
+- 「「`$a` が空でも False でもない、かつ、`$b` が空でも False でもない」という、または、`$c` が空でも False でもない」という、かつ、`$d` が空か False のとき
+  - `1` を出す
