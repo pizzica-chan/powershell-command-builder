@@ -121,7 +121,7 @@ try {
     aws s3 cp $zip "$Bucket/daily/$name"
     Assert-Success 'S3 への保存'
 
-    # 保存できたかを確かめる（なければ、終了コードが 1 になる）
+    # 保存できたかを確かめる（なければ、終了コードが 0 以外になる）
     aws s3 ls "$Bucket/daily/$name" --human-readable
     Assert-Success '保存できたかの確認'
     Write-Host "保存しました: $Bucket/daily/$name"

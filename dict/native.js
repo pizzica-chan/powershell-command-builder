@@ -197,17 +197,17 @@
     > ^uninstall\\s+([^\\s-]\\S*) | c | アプリ {1} を消す（Scoop）
     bash | m | Linux のシェル（bash）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:rm|mv|cp|mkdir|touch|chmod)\\s.*)$ | c | Linux のシェル（bash）で {1} を動かす
+    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（bash）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（bash）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（bash）で、スクリプト {1} を動かす
     sh | m | Linux のシェル（sh）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:rm|mv|cp|mkdir|touch|chmod)\\s.*)$ | c | Linux のシェル（sh）で {1} を動かす
+    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（sh）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（sh）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（sh）で、スクリプト {1} を動かす
     zsh | m | Linux のシェル（zsh）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:rm|mv|cp|mkdir|touch|chmod)\\s.*)$ | c | Linux のシェル（zsh）で {1} を動かす
+    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（zsh）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（zsh）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（zsh）で、スクリプト {1} を動かす
     wsl | m | Windows の中で Linux を動かす

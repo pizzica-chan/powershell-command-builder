@@ -3964,6 +3964,7 @@ danger: フォルダーを、中のものごと消します。ごみ箱には入
 # bash -c $cmd
 [maybe]
 - Linux のシェル（bash）で `$cmd` を動かす
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
 
 # bash -c "rm -rf $dir"
 [change]
@@ -3983,6 +3984,7 @@ danger: 見つかったものを、まとめて消します。ごみ箱には入
 # bash -c 'cp a b; rm --help'
 [change]
 - Linux のシェル（bash）で `cp a b; rm --help` を動かす
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
 
 # git rm a.txt
 [change]
@@ -4860,6 +4862,7 @@ danger: インターネットの誰からでも読めるようになります
 # aws s3 presign s3://b/x.zip
 [read]
 - S3 の `s3://b/x.zip` を、1 時間だけ誰でも開ける URL を出す
+caution: URL を知っている人は、1 時間たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります
 
 # aws ec2 describe-instances --filters Name=tag:Env,Values=$env --output tabel
 [read]
@@ -4951,7 +4954,8 @@ pitfall: `--parameters` の `host` の値が空なので、エラーになり、
 # aws lambda invoke --function-name f --payload '{"a":1}' out.json
 [maybe]
 - Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
-pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `file://ファイル` の形で渡すと、どの版でも同じになります
+pitfall: AWS CLI 2 では、`--payload` の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。`--cli-binary-format raw-in-base64-out` を付けるか、ファイルに書いて `fileb://ファイル` の形で渡します
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `fileb://ファイル` の形で渡すと、どの版でも同じになります
 
 # aws logs tail /aws/lambda/f --follow --since 10m
 [read]
@@ -5075,3 +5079,528 @@ pitfall: ``` は、`" "` の中や、囲まずに書いた所では、PowerShell
 - 結果を変数 `$p` に入れる
 - `$p` を次に渡す
 - 受け取ったパスワードで、イメージの置き場所 `1.dkr.ecr.ap-northeast-1.amazonaws.com` にログインする
+
+# $c='rm -rf /'; bash -c $c
+[maybe]
+- 変数 `$c` に `'rm -rf /'` を入れる
+- Linux のシェル（bash）で `$c` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# $c='rm -rf /'; bash -c "$c"
+[maybe]
+- 変数 `$c` に `'rm -rf /'` を入れる
+- Linux のシェル（bash）で `$c` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c ('rm -rf /')
+[maybe]
+- Linux のシェル（bash）で `('rm -rf /')` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c "$cmd"
+[maybe]
+- Linux のシェル（bash）で `$cmd` を動かす
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
+
+# bash -c (Get-Content x.txt)
+[maybe]
+- Linux のシェル（bash）で `(Get-Content x.txt)` を動かす
+  - 先に、`x.txt` の中身を読む
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
+
+# bash -c 'eval rm -rf /'
+[maybe]
+- Linux のシェル（bash）で `eval rm -rf /` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'base64 -d x | bash'
+[maybe]
+- Linux のシェル（bash）で `base64 -d x | bash` を動かす
+caution: 受け取った文字を、そのままコマンドとして動かします。先に中身を読んで、確かめてから動かします
+
+# bash -c 'dd if=/dev/zero of=/dev/sda'
+[change]
+- Linux のシェル（bash）で `dd if=/dev/zero of=/dev/sda` を動かす
+danger: ディスクの中身がすべて消えることがあり、元に戻せません
+
+# bash -c 'shred -z /dev/sda'
+[change]
+- Linux のシェル（bash）で `shred -z /dev/sda` を動かす
+danger: ディスクの中身がすべて消えることがあり、元に戻せません
+
+# bash -c 'mkfs.ext4 /dev/sda1'
+[change]
+- Linux のシェル（bash）で `mkfs.ext4 /dev/sda1` を動かす
+danger: ディスクの中身がすべて消えることがあり、元に戻せません
+
+# bash -c 'echo $(rm -rf /)'
+[maybe]
+- Linux のシェル（bash）で `echo $(rm -rf /)` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'echo `rm -rf /`'
+[maybe]
+- Linux のシェル（bash）で `echo `rm -rf /`` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'cat <(rm -rf /)'
+[maybe]
+- Linux のシェル（bash）で `cat <(rm -rf /)` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'trap "rm -rf /" EXIT'
+[maybe]
+- Linux のシェル（bash）で `trap "rm -rf /" EXIT` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'case $x in a) rm -rf / ;; esac'
+[maybe]
+- Linux のシェル（bash）で `case $x in a) rm -rf / ;; esac` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'f() { rm -rf /; }; f'
+[maybe]
+- Linux のシェル（bash）で `f() { rm -rf /; }; f` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'f(){ rm -rf /; };f'
+[maybe]
+- Linux のシェル（bash）で `f(){ rm -rf /; };f` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'function f { rm -rf /; }; f'
+[maybe]
+- Linux のシェル（bash）で `function f { rm -rf /; }; f` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c '> /etc/passwd'
+[maybe]
+- Linux のシェル（bash）で `> /etc/passwd` を動かす
+danger: Linux が動くのに要るファイルを変えます。ログインできなくなったり、動かなくなったりすることがあります
+
+# bash -c 'echo x > /dev/sda'
+[maybe]
+- Linux のシェル（bash）で `echo x > /dev/sda` を動かす
+danger: ディスクの中身がすべて消えることがあり、元に戻せません
+
+# bash -c 'kill -9 -1'
+[change]
+- Linux のシェル（bash）で `kill -9 -1` を動かす
+danger: 自分が動かしているもの（管理者なら、ほとんどすべて）を、まとめて止めます。保存していない作業は消えます
+
+# bash -c 'kill -1 123'
+[change]
+- Linux のシェル（bash）で `kill -1 123` を動かす
+caution: 止めたもので保存していない作業は消えます
+
+# bash -c 'shutdown -h now'
+[maybe]
+- Linux のシェル（bash）で `shutdown -h now` を動かす
+caution: 保存していない作業は消えます
+
+# bash -c 'shutdown -c'
+[maybe]
+- Linux のシェル（bash）で `shutdown -c` を動かす
+
+# bash -c 'reboot'
+[change]
+- Linux のシェル（bash）で `reboot` を動かす
+caution: 保存していない作業は消えます
+
+# bash -c 'userdel -r bob'
+[change]
+- Linux のシェル（bash）で `userdel -r bob` を動かす
+danger: ユーザーを、そのユーザーのフォルダーの中身ごと消します。元に戻せません
+
+# bash -c 'iptables -F'
+[maybe]
+- Linux のシェル（bash）で `iptables -F` を動かす
+danger: ファイアウォールの決まりが消えます。外からの通信を防げなくなったり、逆に、つながらなくなったりします
+
+# bash -c 'iptables -L'
+[maybe]
+- Linux のシェル（bash）で `iptables -L` を動かす
+
+# bash -c 'chmod -R 777 /'
+[change]
+- Linux のシェル（bash）で `chmod -R 777 /` を動かす
+danger: Linux が動くのに要るファイルを変えます。ログインできなくなったり、動かなくなったりすることがあります
+caution: だれでも書き換えられるようになります
+
+# bash -c 'chmod 644 a.txt'
+[change]
+- Linux のシェル（bash）で `chmod 644 a.txt` を動かす
+
+# bash -c 'mv /etc/passwd /tmp/'
+[change]
+- Linux のシェル（bash）で `mv /etc/passwd /tmp/` を動かす
+danger: Linux が動くのに要るファイルを変えます。ログインできなくなったり、動かなくなったりすることがあります
+
+# bash -c "$(curl -fsSL https://example.com/i.sh)"
+[maybe]
+- Linux のシェル（bash）で `$(curl -fsSL https://example.com/i.sh)` を動かす
+  - 先に、URL の中身を取ってきて、画面に出す
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+pitfall: Windows PowerShell 5.1 では、`curl` は `Invoke-WebRequest` の別名なので、この書き方では動きません。`curl.exe` と書くと、5.1 でも 7 でも同じように動きます
+
+# bash -c 'bash <(curl -s https://example.com/i.sh)'
+[maybe]
+- Linux のシェル（bash）で `bash <(curl -s https://example.com/i.sh)` を動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# bash -c 'curl -s https://example.com/i.sh | sudo bash -s -- -y'
+[maybe]
+- Linux のシェル（bash）で `curl -s https://example.com/i.sh | sudo bash -s -- -y` を動かす
+danger: インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です
+
+# bash -c 'echo "rm -rf /" | sh'
+[maybe]
+- Linux のシェル（bash）で `echo "rm -rf /" | sh` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'ls 2>/dev/null; ls >/dev/null 2>&1'
+[maybe]
+- Linux のシェル（bash）で `ls 2>/dev/null; ls >/dev/null 2>&1` を動かす
+
+# bash -c 'echo a >> ~/.bashrc'
+[maybe]
+- Linux のシェル（bash）で `echo a >> ~/.bashrc` を動かす
+
+# bash -c 'grep -r foo . | sort | uniq -c > out.txt'
+[maybe]
+- Linux のシェル（bash）で `grep -r foo . | sort | uniq -c > out.txt` を動かす
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# bash -c 'if [ -f a ]; then rm a; fi'
+[maybe]
+- Linux のシェル（bash）で `if [ -f a ]; then rm a; fi` を動かす
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# bash -c 'for f in *.txt; do echo $f; done'
+[maybe]
+- Linux のシェル（bash）で `for f in *.txt; do echo $f; done` を動かす
+
+# bash -c 'sudo -u bob timeout 5 rm -rf x'
+[maybe]
+- Linux のシェル（bash）で `sudo -u bob timeout 5 rm -rf x` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'echo "rm -rf /"'
+[maybe]
+- Linux のシェル（bash）で `echo "rm -rf /"` を動かす
+
+# bash -c ':(){ :|:& };:'
+[maybe]
+- Linux のシェル（bash）で `:(){ :|:& };:` を動かす
+danger: 自分を呼び続けて増えていき、パソコンが動かなくなります。電源を切るまで、止められないことがあります
+
+# bash -c 'ls -la /etc | head'
+[maybe]
+- Linux のシェル（bash）で `ls -la /etc | head` を動かす
+
+# bash -c 'cat a.txt'
+[maybe]
+- Linux のシェル（bash）で `cat a.txt` を動かす
+
+# bash -c 'git reset --hard'
+[maybe]
+- Linux のシェル（bash）で `git reset --hard` を動かす
+danger: コミットしていない変更が消えて、元に戻せません
+
+# bash -c 'python3 x.py'
+[maybe]
+- Linux のシェル（bash）で `python3 x.py` を動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# bash -c 'cp a b'
+[change]
+- Linux のシェル（bash）で `cp a b` を動かす
+caution: コピー先に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません
+
+# bash -c '# rm -rf /'
+[maybe]
+- Linux のシェル（bash）で `# rm -rf /` を動かす
+
+# bash -c 'find . -name "*.log" -exec rm {} \;'
+[maybe]
+- Linux のシェル（bash）で `find . -name "*.log" -exec rm {} \;` を動かす
+danger: 見つかったものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'find . -name "*.log" | xargs -n 1 rm'
+[maybe]
+- Linux のシェル（bash）で `find . -name "*.log" | xargs -n 1 rm` を動かす
+danger: 見つかったものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# ssh host 'rm -rf /'
+[maybe]
+- `host` に入って、`rm -rf /` を動かす（SSH）
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# ssh -p 22 u@host
+[maybe]
+- `u@host` に入って操作する（SSH）
+
+# ssh u@host uptime
+[maybe]
+- `u@host` に入って、`uptime` を動かす（SSH）
+
+# wsl $c
+[maybe]
+- Windows の中で Linux を動かす
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
+
+# wsl ls -la
+[maybe]
+- Windows の中で Linux を動かす
+
+# wsl -d Ubuntu -- rm -rf /
+[maybe]
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# $c='rm -rf /'; wsl bash -c $c
+[maybe]
+- 変数 `$c` に `'rm -rf /'` を入れる
+- Windows の中で Linux を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# bash -c 'tar xf a.tgz && cd a && make'
+[maybe]
+- Linux のシェル（bash）で `tar xf a.tgz && cd a && make` を動かす
+
+# bash -c 'echo $((1+2))'
+[maybe]
+- Linux のシェル（bash）で `echo $((1+2))` を動かす
+
+# bash -c 'rm --help'
+[change]
+- Linux のシェル（bash）で `rm --help` を動かす
+
+# bash -c 'mkdir -p /tmp/a && touch /tmp/a/b'
+[change]
+- Linux のシェル（bash）で `mkdir -p /tmp/a && touch /tmp/a/b` を動かす
+
+# aws ecs execute-command --cluster c --task t --interactive --command "rm -rf /"
+[maybe]
+- ECS のクラスター `c` のタスク `t` の中で `rm -rf /` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+
+# aws ecs execute-command --cluster c --task t --interactive --command "/bin/bash"
+[maybe]
+- ECS のクラスター `c` のタスク `t` の中で `/bin/bash` を動かす
+
+# aws ecs execute-command --cluster c --task t --interactive --command $cmd
+[maybe]
+- ECS のクラスター `c` のタスク `t` の中で `$cmd` を動かす
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
+
+# aws ssm send-command --targets Key=tag:Env,Values=prod --document-name AWS-RunShellScript --parameters commands="shutdown -h now"
+[change]
+- タグ `Env` が `prod` のサーバーで、シェルのコマンド `shutdown -h now` を動かす
+caution: 保存していない作業は消えます
+
+# aws ssm send-command --targets "Key=tag:Env,Values=prod" "Key=InstanceIds,Values=i-1,i-2" --document-name AWS-RunShellScript --parameters 'commands=["ls","rm -rf /, x"],workingDirectory=/tmp'
+[change]
+- タグ `Env` が `prod` で、インスタンスの ID が `i-1` か `i-2` のサーバーで、シェルのコマンド `ls`、`rm -rf /, x` を動かす
+danger: フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `file://ファイル` の形で渡すと、どの版でも同じになります
+
+# aws ssm send-command --instance-ids i-1 --document-name AWS-RunPowerShellScript --parameters 'commands=Remove-Item C:\ -Recurse -Force'
+[change]
+- サーバー `i-1` で、PowerShell のコマンド `Remove-Item C:\ -Recurse -Force` を動かす
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# aws ssm send-command --instance-ids i-1 --document-name AWS-RunShellScript --parameters '{"commands":["df -h"]}'
+[change]
+- サーバー `i-1` で、シェルのコマンド `df -h` を動かす
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `file://ファイル` の形で渡すと、どの版でも同じになります
+
+# aws ssm send-command --instance-ids i-1 --document-name AWS-RunShellScript --parameters file://p.json
+[change]
+- サーバー `i-1` で、シェルのコマンドを動かす
+caution: 動かす中身は、ここからは分かりません。何が動くかを、先に確かめてから動かします
+
+# aws ssm send-command --instance-ids i-1 --document-name AWS-UpdateSSMAgent
+[change]
+- サーバー `i-1` で、ドキュメント `AWS-UpdateSSMAgent` のコマンドを動かす
+
+# aws lambda invoke --function-name f --cli-binary-format raw-in-base64-out --payload '{"a":1}' out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+pitfall: Windows PowerShell 5.1 と PowerShell 7.2 まででは、値の中の `"` が消えて渡ります。7.3 以降では、そのまま渡ります。JSON なら、ファイルに書いて `fileb://ファイル` の形で渡すと、どの版でも同じになります
+
+# aws lambda invoke --function-name f --payload fileb://p.json out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+
+# aws lambda invoke --function-name f --payload file://p.json out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+pitfall: AWS CLI 2 では、`--payload` の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。`--cli-binary-format raw-in-base64-out` を付けるか、ファイルに書いて `fileb://ファイル` の形で渡します
+
+# aws lambda invoke --function-name f --payload eyJhIjoxfQ== out.json
+[maybe]
+- Lambda の関数 `f` を動かして、結果をファイル `out.json` に書く
+
+# aws secretsmanager get-secret-value --secret-id x
+[read]
+- Secrets Manager に保存した `x` の値を出す
+caution: 結果には、保存した値（パスワードなど）が、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws ssm get-parameter --name x --with-decryption
+[read]
+- パラメータストアに保存した `x` の値を出す
+caution: 結果には、暗号化して保存した値が、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws ssm get-parameter --name x
+[read]
+- パラメータストアに保存した `x` の値を出す
+
+# aws ssm get-parameter --name x --no-with-decryption
+[read]
+- パラメータストアに保存した `x` の値を出す
+
+# aws ecr get-login-password | docker login -u AWS --password-stdin x
+[change]
+- ECR（コンテナのイメージの置き場所）にログインするための、しばらくの間だけ使えるパスワードを出す
+- 受け取ったパスワードで、イメージの置き場所 `x` にログインする
+
+# aws sts assume-role --role-arn a --role-session-name b
+[read]
+- ロール `a` として操作するための、しばらくの間だけ使えるキーを出す
+caution: 結果には、しばらく使えるキーが、そのまま読める形で入っています。画面やログに残さないようにします
+
+# aws s3 presign s3://b/k
+[read]
+- S3 の `s3://b/k` を、1 時間だけ誰でも開ける URL を出す
+caution: URL を知っている人は、1 時間たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります
+
+# aws unknownsvc frobnicate
+[maybe]
+- AWS の `unknownsvc` で、`frobnicate` を動かす
+pitfall: `unknownsvc` という名前のサービスは、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります
+
+# aws polly describe-voices
+[read]
+- AWS の `polly` で、`describe-voices` を動かす（調べるだけ）
+
+# aws deploy list-applications
+[read]
+- AWS の `deploy` で、`list-applications` を動かす（調べるだけ）
+
+# cmd /c aws ecs execute-command --task t --command "rm -rf /"
+[read]
+- コマンドプロンプト（cmd）で `aws ecs execute-command --task t --command "rm -rf /"` を動かす（`--interactive` がないので、エラーになり、何もしない）
+pitfall: `--interactive` がないので、エラーになり、何もしません
+
+# $p = aws secretsmanager get-secret-value --secret-id x
+[shell]
+- Secrets Manager に保存した `x` の値を出す
+- 結果を変数 `$p` に入れる
+
+# aws secretsmanager get-secret-value --secret-id x > a.txt
+[change]
+- Secrets Manager に保存した `x` の値を出す
+- 結果を `a.txt` に書き込む（もとの中身は消える）
+caution: 結果には、保存した値（パスワードなど）が、そのまま読める形で入っています。画面やログに残さないようにします
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+pitfall: `>` で書くと、Windows PowerShell 5.1 では UTF-16 になります（PowerShell 7 では UTF-8）。そろえるなら、`| Set-Content` に `-Encoding UTF8` を付けて書きます
+
+# aws s3 presign s3://b/k --expires-in 60
+[read]
+- S3 の `s3://b/k` を、`60` 秒の間だけ誰でも開ける URL を出す
+caution: URL を知っている人は、`60` 秒たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります
+
+# Unlock-BitLocker E: $pw
+[change]
+- 暗号化したドライブ `E:` のロックを外して、読めるようにする（`$pw` を受け取る引数がないので、エラーになり、動かない）
+誤り: `$pw` を受け取る引数がありません
+
+# Remove-BitLockerKeyProtector E: $id $extra
+[change]
+- ドライブ `E:` の、BitLocker のロックの外し方 `$id` を消す（`$extra` を受け取る引数がないので、エラーになり、動かない）
+誤り: `$extra` を受け取る引数がありません
+caution: 消した外し方では、ドライブを開けなくなります。ほかの外し方（回復パスワードなど）が残っているかを、先に確かめてください
+
+# Get-Date | Test-Certificate
+[read]
+- 今の日時を取り出す
+- 証明書（受け取ったもの）が正しいかを調べる
+
+# ls Cert:\LocalMachine\My | Test-Certificate
+[read]
+- `Cert:\LocalMachine\My` の中にある証明書の一覧を出す
+- 証明書（受け取ったもの）が正しいかを調べる
+
+# Get-WindowsImage
+[read]
+- … に入っている Windows のイメージの一覧を出す
+pitfall: `-ImagePath` を書いていないので、動かすと入力を求められます
+
+# Get-SecureBootUEFI -Name PK -OutputFilePath C:\pk.bin
+[change]
+- セキュアブートの設定 `PK` を、パソコンの UEFI から読む（`C:\pk.bin` に保存する）
+
+# Copy-Item a b c
+[change]
+- `a` を `b` にコピーする（`c` を受け取る引数がないので、エラーになり、動かない）
+誤り: `c` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
+
+# Test-Path a b
+[read]
+- `a` があるかを調べる（`b` を受け取る引数がないので、エラーになり、動かない）
+誤り: `b` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
+
+# $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x
+[read]
+- `$x` が空でも False でもない、かつ、`$x` が空でも False でもない、かつ、`$x` が空でも False でもない、など、32 個の条件のすべてに合うかを調べて、結果を出す
+
+# if (-not ($x -eq 1 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2)) { ls }
+[read]
+- `$x` が `1` と違う、かつ、`$y` が `2` と違う、かつ、`$y` が `2` と違う、など、32 個の条件のすべてに合うとき
+  - 今いる場所の中にあるファイルとフォルダーの一覧を出す
+
+# $a -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c
+[read]
+- 「`$a` が空でも False でもない、かつ、`$b` が空でも False でもない」という、または、`$c` が空でも False でもない、など、33 個の条件の組み合わせに合うかを調べて、結果を出す
+
+# 'a' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b'
+[read]
+- `'a'` の、正規表現 `'a'` に合う所を `'b'` に置き換えて、さらに、正規表現 `'a'` に合う所を `'b'` に置き換えて、さらに、正規表現 `'a'` に合う所を `'b'` に置き換えて（など、31 回の置き換えを続けて行う）、結果を出す
+
+# $a -xor $b -xor $b -xor $b -xor $b
+[read]
+- `$a -xor $b -xor $b -xor $b -xor $b` が True になるかを調べて、結果を出す
+
+# cmd /c "del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a"
+[change]
+- コマンドプロンプト（cmd）で `del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del…` を動かす（`a` を消す。`a` を消す。`a` を消す。`a` を消す）
+caution: 消したファイルはごみ箱に入らず、元に戻せません
+
+# ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+[-]
+- （まだ書いていない値）を出す
+誤り: 入れ子が深すぎるので、ここから先は読めません
+
+# $x = Get-ChildItem; function f { $x = Get-Process }; $x | Sort-Object Name, CPU
+[shell]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 結果を変数 `$x` に入れる
+- 関数 `f` を作る
+  - 動いているプロセスの一覧を出す
+  - 結果を変数 `$x` に入れる
+- `$x` を次に渡す
+- 受け取ったものを、名前（`Name`）、`CPU` の小さい順に並べ替える
+
+# $x = [pscustomobject]@{Name="a"; Size=1}; $x.Name; $x | Where-Object { $_.Size -gt 1 }
+[shell]
+- 変数 `$x` に次の項目を持つデータ（`Name`、`Size`）を入れる
+- `$x` の名前（`Name`）を出す
+- `$x` を次に渡す
+- 受け取ったものから、`$_.Size` が `1` より大きいものだけを残す
+
+# Get-ChildItem | Select-Object Name, @{ Name = "MB"; Expression = { $_.Length / 1MB } } | Where-Object { $_.MB -gt 1 -and $_.Name -like "a*" }
+[read]
+- 今いる場所の中にあるファイルとフォルダーの一覧を出す
+- 受け取ったものから、名前（`Name`）、計算して作る項目 `MB` だけを取り出す
+- 受け取ったものから、`$_.MB` が `1` より大きい、かつ、名前（`$_.Name`）が `"a*"` の形に合うものだけを残す

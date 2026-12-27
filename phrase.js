@@ -83,8 +83,8 @@
     // 項目の名前の意味。kind は、項目を持つものの種類
     function propText(name, kind) {
       const low = String(name).toLowerCase();
-      const own = kind && Net.PROPS[kind] && Net.PROPS[kind].get(low);
-      return own || (!kind || !Net.PROPS[kind] ? Net.PROPS.any.get(low) || '' : low === 'count' ? '個数' : '');
+      const all = Net.propsOf(kind || '');
+      return all.get(low) || (!all.size ? Net.PROPS.any.get(low) || '' : low === 'count' ? '個数' : '');
     }
     const propName = (name, kind) => { const t = propText(name, kind); return t ? `${t}（\u0001${name}\u0002）` : `\u0001${name}\u0002`; };
 
@@ -160,6 +160,9 @@
 
     // 中へたどりすぎたら、そこから先は、書いたままを返す
     const MAX_DEEP = 200;
+    // これより長くつないだ条件や置き換えは、はじめの FEW 個だけを文にする
+    const MANY = 30;
+    const FEW = 3;
     let deep = 0;
     function shallow(x, fn) {
       if (deep > MAX_DEEP) return code(x);
@@ -310,9 +313,11 @@
       let from = x;
       for (; isReplace(bare(from)); from = bare(from).left) steps.push(replacing(bare(from)));
       steps.reverse();
+      const count = steps.length;
+      if (count > MANY) steps.length = FEW;
       const last = steps.pop();
       const to = [...steps.map((t) => t.replace(/(置き換え|取り除い?)[くる](（[^（）]*）)?$/, (_, w, n) => `${w === '取り除' ? '取り除い' : w}て${n || ''}`)), last];
-      return `${noun(from)} の、${to.join('、さらに、')}`;
+      return `${noun(from)} の、${to.join('、さらに、')}${count > MANY ? `（など、${count} 回の置き換えを続けて行う）` : ''}`;
     }
 
     // 計算の演算子。文の形
@@ -429,7 +434,10 @@
         const op = base(raw);
         const opOf = (y) => base(y.op.toLowerCase().replace(/^-/, ''));
         if (op === 'and' || op === 'or') {
-          const l = root.PsParse.chainOf(x, (y) => /^(?:and|or)$/.test(opOf(y)));
+          const all = root.PsParse.chainOf(x, (y) => /^(?:and|or)$/.test(opOf(y)));
+          // 長くつないだものは、はじめのいくつかだけを書く
+          const l = all.length > MANY ? all.slice(0, FEW - 1) : all;
+          const more = all.length > MANY ? `、など、${all.length + 1} 個の条件の${all.some((y) => opOf(y) !== opOf(all[0])) ? '組み合わせ' : (opOf(x) === 'and') !== no ? 'すべて' : 'どれか'}に合う` : '';
           const out = [wrap(l[0].left, opOf(l[0]), no)];
           let opens = 0;
           l.forEach((y, k) => {
@@ -437,8 +445,9 @@
             if (k && opOf(l[k - 1]) !== opOf(y)) { opens++; out.push('」という'); }
             out.push((opOf(y) === 'and') !== no ? '、かつ、' : '、または、', wrap(y.right, opOf(y), no));
           });
-          return '「'.repeat(opens) + out.join('');
+          return '「'.repeat(opens) + (more ? out.join('').replace(/の$/, '') + more : out.join(''));
         }
+        if (op === 'xor' && root.PsParse.chainOf(x, (y) => opOf(y) === 'xor').length > 3) return `${code(x)} が ${no ? 'False' : 'True'} になる`;
         if (op === 'xor') return `「${cond(x.left, false).replace(/の$/, '')}」と「${cond(x.right, false).replace(/の$/, '')}」の${no ? '両方か、どちらでもない' : '片方だけが当てはまる'}`;
         const right = bare(x.right);
         if ((op === 'eq' || op === 'ne') && (isNull(right) || isNull(bare(x.left)))) {

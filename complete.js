@@ -56,27 +56,58 @@
     const has = (x) => x.start <= at && at + MARK.length <= x.end;
     const top = { up: null, func: false };
     s.scope = top;
-    const rest = [[tree.ast, null, top]];
+    const rest = [[tree.ast, null, top, null]];
     while (rest.length) {
-      const [x, parent, scope] = rest.pop();
+      const [x, parent, scope, soft] = rest.pop();
       const here = has(x);
       if (here) { if (x.type && x.type !== 'text') s.path.push(x); s.scope = scope; }
       // すぐ前で終わっているもの。いちばん外側のものを残す
       else if (x.type && x.type !== 'param' && x.end <= at && (!s.before || x.end > s.before.end)) s.before = x;
       let inner = scope;
-      if (x.type === 'assign' && !here) s.assigns.push(x);
+      if (x.type === 'assign' && !here) noteAssign(s, x, scope, soft);
       if (x.type === 'function') { s.funcs.push({ node: x, scope }); inner = { up: scope, func: true }; }
       else if (x.type === 'method') inner = { up: scope, func: true };
       else if (x.type === 'scriptblock' && !(parent && parent.type === 'command' && parent.name && (parent.inv === '.' || SAME_SCOPE.test(parent.name.value)))) inner = { up: scope, func: false };
       else if (x.type === 'var' && !here) s.vars.push({ node: x, parent, scope });
-      else if (x.type === 'command' && !here && x.name && x.name.type === 'string') noteAlias(s, x, scope);
+      else if (x.type === 'command' && !here && x.name && x.name.type === 'string') { noteAlias(s, x, scope); noteVariable(s, x, scope, soft); }
       if (here && inner !== scope) s.scope = inner;
       // 文字列の中の $名前 は、使っているもの。書き間違いかもしれないので、候補の元にはしない
       if (x.type === 'string' && !here) continue;
       const kids = root.PsParse.kidsOf(x);
-      for (let k = kids.length - 1; k >= 0; k--) if (!(x.type === 'string' && kids[k].type === 'var' && !has(kids[k]))) rest.push([kids[k], x, inner]);
+      for (let k = kids.length - 1; k >= 0; k--) if (!(x.type === 'string' && kids[k].type === 'var' && !has(kids[k]))) rest.push([kids[k], x, inner, maybeOf(x, kids[k], soft, has)]);
     }
     return s;
+  }
+  // x の中の kid が、動かないかもしれない { } なら { node, up }。カーソルを含むものは、もう動いている
+  function maybeOf(x, kid, soft, has) {
+    if (!/^(?:if|switch|while|for|foreach|try)$/.test(x.type) || has(kid)) return soft;
+    if (x.type === 'if' ? false : x.type === 'try' ? !(x.catches || []).includes(kid) : x.type === 'switch' ? kid === x.value : kid !== x.body) return soft;
+    return { node: x, part: kid, up: soft };
+  }
+  // 変数に入れている所。{ start, end, names, scope, soft 動かないかもしれない所, whole 前の値と関係なく入れるか, typed 型を決めているか, clear 消しているか }
+  function noteAssign(s, x, scope, soft) {
+    let l = x.left;
+    let typed = false;
+    for (; l.type === 'cast' && l.child; l = l.child) typed = true;
+    const vars = (l.type === 'array' ? l.items || [] : [l]).filter((v) => v.type === 'var' && v.name);
+    if (vars.length) s.assigns.push({ start: x.start, end: x.end, names: vars.map((v) => v.name.toLowerCase()), scope: vars.some((v) => /^(?:script|global)$/i.test(v.scope)) ? null : scope, soft, whole: x.op === '=', typed });
+  }
+  // Set-Variable などで入れるか、消すコマンド
+  function noteVariable(s, x, scope, soft) {
+    const m = /^(?:(set-variable|sv|set|new-variable|nv)|remove-variable|rv|clear-variable|clv)$/i.exec(x.name.value);
+    if (!m) return;
+    const got = {};
+    const loose = [];
+    for (let k = 0; k < x.args.length; k++) {
+      const y = x.args[k];
+      if (y.type !== 'param') { loose.push(y); continue; }
+      const p = ['Name', 'Value', 'Scope'].find((n) => n.toLowerCase().startsWith(y.name.toLowerCase()));
+      if (p) got[p] = y.value || x.args[++k];
+    }
+    const name = got.Name || loose[0];
+    const text = (y) => (y && y.type === 'string' && !y.parts ? y.value.toLowerCase() : '');
+    const names = (name && name.type === 'array' ? name.items : [name]).map(text).filter(Boolean);
+    if (names.length) s.assigns.push({ start: x.start, end: x.end, names, scope: /^(?:script|global)$/.test(text(got.Scope)) ? null : scope, soft, whole: true, typed: false, clear: !m[1] });
   }
   // 別名を付けるか、消すコマンド
   function noteAlias(s, x, scope) {
@@ -367,28 +398,52 @@
     });
     // 残した所に出てくる変数に、カーソルより前で最後に入れている所を探す。その中の変数も、同じように探す
     const last = new Map();
-    for (const x of s.assigns.sort((y, z) => y.end - z.end)) if (x.end <= at && x.end - x.start < 2000) {
-      let l = x.left;
-      while (l.type === 'cast') l = l.child;
-      for (const v of l.type === 'array' ? l.items || [] : [l]) if (v.type === 'var') { const n = v.name.toLowerCase(); last.set(n, [...(last.get(n) || []), x]); }
-    }
+    for (const x of s.assigns.sort((y, z) => y.end - z.end)) if (x.end <= at && x.end - x.start < 2000 && works(s, x.scope, x.end)) for (const n of x.names) last.set(n, [...(last.get(n) || []), x]);
     const keep = new Set();
+    // if のすべての { } で入れているもの。前に入れたものは、もう残っていない
+    const whole = (list, x) => {
+      const { node, up } = x.soft;
+      if (up || node.type !== 'if' || !node.otherwise) return null;
+      const all = list.filter((y) => y.soft && y.soft.node === node);
+      return [...node.clauses, node.otherwise].every((p) => all.some((y) => y.soft.part === p && y.whole)) ? all : null;
+    };
     const wanted = (text) => { for (const m of text.matchAll(/[$@]\{?(?:\w+:)?(\w+)/g)) {
-      // += などは、その前に入れたものも要る
       const list = last.get(m[1].toLowerCase()) || [];
-      for (let k = list.length - 1; k >= 0 && !keep.has(list[k]) && keep.size < 50; k--) {
-        keep.add(list[k]);
-        wanted(full.slice(list[k].start, list[k].end));
-        if (list[k].op === '=') break;
+      const add = (x) => { keep.add(x); if (!x.clear) wanted(full.slice(x.start, x.end)); };
+      let k = list.length - 1;
+      for (; k >= 0 && !keep.has(list[k]) && keep.size < 50; k--) {
+        const x = list[k];
+        const all = x.soft && whole(list, x);
+        for (const y of all || [x]) if (!keep.has(y)) add(y);
+        // += などと、動かないかもしれない所は、その前に入れたものも要る
+        if (all || (x.whole && !x.soft)) break;
       }
+      // [string]$x = … のように決めた型は、あとから入れるものにも働く
+      const t = list.slice(0, Math.max(k, 0)).filter((x) => x.typed || x.clear).pop();
+      if (t && !t.clear && !keep.has(t) && keep.size < 50) add(t);
     } };
+    // 残したものを、動く条件が分かる形で書く
+    const written = (list) => {
+      const done = new Set();
+      const text = (x) => `${full.slice(x.start, x.end)}\n`;
+      return list.map((x) => {
+        if (done.has(x)) return '';
+        if (!x.soft) return text(x);
+        const { node, up } = x.soft;
+        const same = !up && node.type === 'if' ? list.filter((y) => y.soft && y.soft.node === node) : [x];
+        same.forEach((y) => done.add(y));
+        if (same.length === 1 && same[0] === x && !(node.type === 'if' && !up)) return `if (1) { ${text(x)} }\n`;
+        const part = (p) => `{ ${same.filter((y) => y.soft.part === p).map(text).join('')} }`;
+        return `${node.clauses.map((c) => `if (1) ${part(c)}`).join(' else')}${node.otherwise ? ` else ${part(node.otherwise)}` : ''}\n`;
+      }).join('');
+    };
     cuts.sort((x, y) => x.start - y.start || y.end - x.end);
     let from = 0;
     for (const c of cuts) if (c.start >= from) { wanted(full.slice(from, c.start)); from = c.end; }
     wanted(full.slice(from));
     const edits = [{ start: at, end: at + MARK.length, text: '' }];
     const kept = [...keep].sort((x, y) => x.start - y.start);
-    for (const c of cuts) edits.push({ ...c, text: kept.filter((x) => c.start <= x.start && x.end <= c.end).map((x) => `${full.slice(x.start, x.end)}\n`).join('') });
+    for (const c of cuts) edits.push({ ...c, text: written(kept.filter((x) => c.start <= x.start && x.end <= c.end)) });
     // 自分で付けた別名は、もとの名前に直す
     const aliases = ownAliases(s);
     for (const x of path) if (x.type === 'pipeline') for (const y of x.elems) if (y.type === 'command' && y.name && y.name.type === 'string') { const o = aliases.get(y.name.value.toLowerCase()); if (o && o.to) edits.push({ start: y.name.start, end: y.name.end, text: o.to }); }
@@ -528,14 +583,16 @@
     let start = at - word.length;
     const c = a.commands.filter((x) => x.nameNode && x.start <= at && at <= Math.max(x.end, x.start) + (/\s$/.test(head) ? /\s*$/.exec(head)[0].length : 0) && !/[|;{}(]\s*$/.test(head)).pop() || null;
     // 項目の名前（$_.Le）
-    const m = /(\$[\w:]+|\))\.(\w*)$/.exec(head);
+    const m = /(\$[\w:]+|[)\]])\.(\w*)$/.exec(head);
     if (m && !inside) {
       const low = m[2].toLowerCase();
       let kind = '';
       for (const [x, k] of a.kinds) if (x.type === 'member' && x.target.end === at - m[2].length - 1) kind = k;
       if (!kind && m[1] === '$_') { const p = a.commands.filter((x) => x.start <= at && at <= x.end && x.getKind).pop(); kind = p ? p.getKind : ''; }
-      const items = [...(Net.PROPS[kind] || new Map())].filter(([n]) => n.startsWith(low)).map(([n, t]) => { const name = proper(n, kind); return { show: name, text: name, desc: t, tail: '' }; });
-      if (!kind) items.push(...[...Net.METHODS.entries()].filter(([n]) => n.startsWith(low) && /^(?:to|trim|split|replace|sub|add|starts|ends|contains|index|pad)/.test(n)).map(([n]) => ({ show: `${METHOD[n] || n}()`, text: `${METHOD[n] || n}(`, desc: '', tail: '' })));
+      const items = propItems(kind, low);
+      // 種類が分からないときは、文字列のメソッドを、文字列のときのものとして出す
+      if (!kind || kind.split('+').includes('string')) items.push(...[...Net.METHODS.keys()].filter((n) => n.startsWith(low) && (kind ? /^(?:to(?!string)|trim|split|replace|sub|starts|ends|contains$|index|pad)/ : /^(?:to|trim|split|replace|sub|add|starts|ends|contains|index|pad)/).test(n)).map((n) => ({ show: `${METHOD[n] || n}()`, text: `${METHOD[n] || n}(`, desc: kind || /^(?:to$|tostring|add|contains|index)/.test(n) ? '' : '文字列のときに使える', tail: '' })));
+      if (/(?:^|\+)hash/.test(kind)) items.push(...['Add', 'Remove', 'Clear', 'Clone', 'ContainsKey'].filter((n) => n.toLowerCase().startsWith(low)).map((n) => ({ show: `${n}()`, text: `${n}(`, desc: '', tail: '' })));
       return result(at - m[2].length, m[2], items);
     }
     if (!inside && (!c || (c.nameNode && at <= c.nameNode.end))) return commands(start, word);
@@ -561,8 +618,8 @@
     if (values.length) {
       return result(start, word, values.filter((x) => x.toLowerCase().startsWith(low)).map((x) => ({ show: x, text: x, desc: T[x] || '', tail: inside ? (closed ? '' : `${quote} `) : ' ' })));
     }
+    if (p && /Property$|^GroupBy$/.test(p.name) && c.getKind && !(inside && (str.here || (str.parts || []).some((x) => x.type !== 'text')))) return result(start, word, propItems(c.getKind, low).map((x) => (inside ? { ...x, text: x.show, tail: closed ? '' : quote } : x)));
     if (inside) return result(at, '', [], '文字列の中には、候補を出しません');
-    if (p && /Property$|^GroupBy$/.test(p.name) && c.getKind) return result(start, word, [...(Net.PROPS[c.getKind] || [])].filter(([n]) => n.startsWith(low)).map(([n, t]) => ({ show: proper(n, c.getKind), text: proper(n, c.getKind), desc: t, tail: '' })));
     if (p && p.name === 'Name' && /^(?:Get-Help|Get-Command)$/.test(c.name)) return commands(start, word);
     if (!word && !p) {
       const used = new Set(bind.bound.map((x) => x.param));
@@ -570,10 +627,12 @@
     }
     return result(at, '', [], p ? `-${p.name} の値を書く所です。候補はありません` : '');
   }
+  // 項目の名前の候補。空白などの入った名前は、引用符で囲む
+  const propItems = (kind, low) => [...Net.propsOf(kind)].filter(([n]) => n.startsWith(low)).map(([n, t]) => { const name = proper(n, kind); return { show: name, text: /^[\p{L}_][\p{L}\p{N}_]*$/u.test(name) ? name : `'${name.replace(/'/g, "''")}'`, desc: t || 'この入力で付けた項目の名前', tail: '' }; });
   const short = (t) => (t || '').replace(/ ?\{v\} ?/g, '…');
   // 大文字と小文字を、もとの書き方に戻す
   const CASE = 'Name FullName BaseName Extension Length LastWriteTime CreationTime LastAccessTime Directory DirectoryName PSIsContainer Attributes Mode IsReadOnly Exists Parent LinkType Target VersionInfo ProcessName Id CPU WS WorkingSet WorkingSet64 PM VM Handles StartTime Path Company MainWindowTitle Responding UserName HasExited ExitCode Threads SessionId DisplayName Status StartType DependentServices ServicesDependedOn LocalAddress LocalPort RemoteAddress RemotePort State OwningProcess TimeCreated TimeGenerated EventID Level LevelDisplayName EntryType ProviderName Source Message LogName MachineName Filename LineNumber Line Matches Pattern Count Group Sum Average Maximum Minimum Lines Words Characters CommandType ModuleName Version Definition Parameters StatusCode Content Headers Links RawContent Year Month Day Hour Minute Second DayOfWeek DayOfYear Date TimeOfDay Ticks DriveLetter FileSystemLabel FileSystem Size SizeRemaining HealthStatus Used Free MacAddress LinkSpeed InterfaceDescription ifIndex Enabled LastLogon SID Description Exception InvocationInfo CategoryInfo ScriptStackTrace TargetObject ErrorDetails Key Value Keys Values'.split(' ');
-  const proper = (n) => CASE.find((x) => x.toLowerCase() === n) || n;
+  const proper = (n, kind = '') => Net.nameIn(kind, n) || CASE.find((x) => x.toLowerCase() === n) || n;
   const METHOD = Object.fromEntries('ToString ToUpper ToLower Trim TrimStart TrimEnd Split Replace Substring StartsWith EndsWith Contains ContainsKey IndexOf PadLeft PadRight AddDays AddHours AddMinutes AddMonths AddYears AddSeconds AddRange Add'.split(' ').map((x) => [x.toLowerCase(), x]));
 
   root.CommandComplete = { complete, strings, proper };

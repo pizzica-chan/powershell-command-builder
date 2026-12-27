@@ -58,6 +58,13 @@ for (const [text, want] of [
   // 前の行で変数に入れたものから、中身の種類を決める
   ['$z = gci\n$z | % { $_.FullN^ }', ['FullName']], ['$z = gci\n$z | sort FullN', ['FullName']], ['$z = gci\nforeach ($f in $z) { $f.FullN^ }', ['FullName']], ['$z = gci\nforeach ($f in $z) { $f | select FullN^ }', ['FullName']], ['$y = gci\n$z = $y\nif ($z) { a } else { $z.FullN^ }', ['FullName']],
   ['if ($a) { $z = gci }\nfunction F { $z | % { $_.FullN^ } }', ['FullName']], ['try { a } catch { $_.Exc^ }', ['Exception']], ['$c = "Remove-Item"\n& $c x -Rec', ['-Recurse']], ['gci | % { $n = $_\n $n.FullN^ }', ['FullName']],
+  // 中身の種類は、別のスコープや、選んだ項目、型、動かないかもしれない { } まで見る
+  ['$z = gci; function F { $z = gps }; $z | sort F', ['FullName']], ['$z = gci; & { $z = gps }; $z | sort F', ['FullName']], ['$z = gci; . { $z = gps }; $z | sort CP', ['CPU']], ['function F { $script:z = gps }; $z | sort CP', ['CPU']],
+  ['$z = gci | select Name; $z | sort -Property ', ['Name']], ["gci | select Name, @{ n = 'My Size'; e = { 1 } } | sort -Property ", ['Name', "'My Size'"]], ['gci | select Name, Last* | sort -Property L', ['LastWriteTime', 'LastAccessTime']], ['gci | select * -ExcludeProperty FullName | sort -Property F', []],
+  ['gci -Name | sort -Property ', ['Length']], ['[string]$z = gci; $z.Pad', ['PadLeft(', 'PadRight(']], ['[string]$z = 1; $z = gci; $z.F', []], ['param([string]$z) $z.PadL', ['PadLeft(']], ['param($z = (gci)) $z.FullN', ['FullName']],
+  ['if ($c) { $z = gps } else { $z = gci }; $z | sort -Property C', ['CPU', 'Company', 'CreationTime']], ['$z = gsv; if ($c) { $z = gps } else { $z = gci }; $z.D', ['Directory', 'DirectoryName']], ['$z = gsv; if ($c) { $z = gps }; $z.D', ['DisplayName', 'DependentServices']], ['if ($c) { $z = gps; $z.D^ } else { $z = gci }', []],
+  ['$z = gps; Remove-Variable z; $z.C', []], ['$z = gps; Clear-Variable -Name z; $z.C', []], ['$z = gps; $z[0].CP', ['CPU']], ['Set-Variable z (gps); $z.CP', ['CPU']], ['New-Variable -Name z -Value (gps); $z.CP', ['CPU']], ['$y, $z = (gci), (gps); $z.CP', ['CPU']], ['$z = @(); $z += gps; $z.CP', ['CPU']],
+  ['$z = [pscustomobject]@{ Name = 1; Size = 2 }; $z.', ['Name', 'Size']], ['$z = @{ Aa = 1 }; $z.A', ['Aa', 'Add(']], ["gci | select -Property 'FullN^'", ['FullName']], ['gci | select -Property "FullN', ['FullName']], ['gci | select -Property "$a F', []],
   // 別名は、付けたあとだけ。関数より先に働く
   ['Set-Alias zz Get-ChildItem\nz', ['zz']], ['z^\nSet-Alias zz Get-ChildItem', []], ['function F { Set-Alias zz Get-ChildItem }\nz', []], ['Set-Alias zz Get-ChildItem\nzz -Rec', ['-Recurse']], ['function gi { }\nfunction Zz-A($Abc) { }\nSet-Alias zz Zz-A\nzz -', ['-Abc']], ['New-Alias -Value Get-Item -Name zz; z', ['zz']],
   // 変数。コメントや文字列の中の名前は出さない

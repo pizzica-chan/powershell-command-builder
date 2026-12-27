@@ -12,7 +12,7 @@
 (function (root) {
   'use strict';
 
-  const { ops, global, texts, waits, services } = root.CmdletDict.aws;
+  const { ops, global, texts, waits, services, names } = root.CmdletDict.aws;
   const q = (s) => `\u0001${s}\u0002`;
   const OUTPUTS = /^(?:json|text|table|yaml|yaml-stream|off)$/;
   const isOption = (t) => Boolean(t) && /^--[a-z]/.test(t.s);
@@ -36,12 +36,12 @@
   const known = (t) => (t.parts.every((p) => p.known !== null) ? t.s.replace(HOLE, (_, n) => t.parts[n].known) : null);
   const show = (t, s = t.s) => q(s === t.s && t.as ? t.as : s.replace(HOLE, (_, n) => t.parts[n].text));
 
-  // Name=tag:Env,Values=dev の形の条件を、読める文にする
+  // Name=tag:Env,Values=dev（ssm では Key=…）の形の条件を、読める文にする
   function condition(t) {
-    const m = /^Name=([^,]+),Values=(.+)$/.exec(t.s);
+    const m = /^(?:Name|Key)=([^,]+),Values=(.+)$/.exec(t.s);
     if (!m) return `条件 ${show(t)}`;
     const tag = /^tag:(.+)$/.exec(m[1]);
-    return `${tag ? `タグ ${show(t, tag[1])}` : m[1] === 'instance-state-name' ? '状態' : show(t, m[1])} が ${m[2].split(',').map((v) => show(t, v)).join(' か ')}`;
+    return `${tag ? `タグ ${show(t, tag[1])}` : m[1] === 'instance-state-name' ? '状態' : m[1] === 'InstanceIds' ? 'インスタンスの ID' : show(t, m[1])} が ${m[2].split(',').map((v) => show(t, v)).join(' か ')}`;
   }
   const conditions = (list) => list.map((t, k) => condition(t) + (k < list.length - 1 ? 'で' : '')).join('、');
 
@@ -93,7 +93,8 @@
   function describe(list, hint) {
     const r = read(list);
     const warnings = [];
-    const add = (level, text, at) => warnings.push({ level, text, at });
+    const add = (level, text, at) => { const w = { level, text, at }; warnings.push(w); return w; };
+    let secret = null; // 結果に秘密の値が入ることの注意
     const get = (name) => r.opts.find((o) => o.name === name) || null;
     const values = (name) => r.opts.filter((o) => o.name === name).flatMap((o) => o.values);
     const joined = (l) => (l.length ? l.map((t) => show(t)).join('、') : '…');
@@ -173,6 +174,56 @@
       return { text: `${from} を、${forward[1] ? `${who} を通して、${v('host')}` : who} のポート ${v('portNumber')} につなぐ`, more: 'Ctrl+C で終わる', fail: null };
     }
 
+    // 結果に入る、人に見せてはいけないもの
+    function secrets() {
+      const what = key === 'secretsmanager get-secret-value' ? '保存した値（パスワードなど）'
+        : /^ssm get-parameters?(?:-by-path)?$/.test(key) && get('with-decryption') && !/^--no-/.test(get('with-decryption').written) ? '暗号化して保存した値'
+          : key === 'ecr get-login-password' ? 'ログインのパスワード' : key === 'sts assume-role' ? 'しばらく使えるキー' : '';
+      if (what) secret = add('caution', `結果には、${what}が、そのまま読める形で入っています。画面やログに残さないようにします`);
+      if (key === 's3 presign') add('caution', `URL を知っている人は、${values('expires-in').length ? `${joined(values('expires-in'))} 秒` : '1 時間'}たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります`);
+    }
+
+    // ----- ssm send-command -----
+    // 動かすコマンドの一覧。ファイルに書いてあるときや、読めない形なら null
+    function commandsOf(t) {
+      const s = t && known(t);
+      if (!s || /^(?:file|fileb|https?):\/\//.test(s)) return null;
+      if (/^\s*\{/.test(s)) {
+        // 中の " に \ を付けた書き方も読む
+        for (const x of [s, s.replace(/\\"/g, '"')]) try { const l = JSON.parse(x).commands; if (l) return [l].flat().map(String); } catch { /* 読めない形 */ }
+        return null;
+      }
+      const m = /(?:^|,)\s*commands=([\s\S]*)$/.exec(s);
+      if (!m) return null;
+      const body = m[1].replace(/,\s*(?:workingDirectory|executionTimeout)=[\s\S]*$/, '').trim().replace(/^\[([\s\S]*)\]$/, '$1');
+      const list = (body.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^,"'])+/g) || []).map((x) => x.trim().replace(/^(["'])([\s\S]*)\1$/, '$2')).filter(Boolean);
+      return list.length ? list : null;
+    }
+    const DOC = { 'AWS-RunShellScript': 'シェルのコマンド', 'AWS-RunPowerShellScript': 'PowerShell のコマンド' };
+    function sent() {
+      const [doc] = values('document-name');
+      const [given] = values('parameters');
+      const list = commandsOf(given);
+      const kind = doc && DOC[doc.s];
+      const what = list ? `${list.slice(0, 3).map(q).join('、')}${list.length > 3 ? ` など ${list.length} 個` : ''}` : '';
+      return kind ? `${kind}${what ? ` ${what} ` : ''}を動かす` : `ドキュメント ${doc ? show(doc) : '…'} のコマンド${what ? ` ${what} ` : ''}を動かす`;
+    }
+    // 向こうで動くコマンドの注意
+    function remote() {
+      if (key === 'ecs execute-command') { const [t] = values('command'); if (t) inside(known(t) === null ? null : [known(t)], t); }
+      if (key !== 'ssm send-command') return;
+      const [doc] = values('document-name');
+      const [given] = values('parameters');
+      if (!doc || !given || !DOC[doc.s]) return;
+      const list = commandsOf(given);
+      if (doc.s === 'AWS-RunPowerShellScript' && list) { for (const w of root.CmdletExplain.explain(list.join('\n')).warnings) if (w.level !== 'pitfall') add(w.level, w.text, given); } else inside(list, given);
+    }
+    function inside(list, at) {
+      const seen = new Set();
+      if (!list) add('caution', root.CmdletUnix.LOST, at);
+      else for (const w of root.CmdletUnix.rules(list.join('\n'))) if (!seen.has(w.text) && seen.add(w.text)) add(w.level, w.text, at);
+    }
+
     // ----- s3 -----
     function move() {
       const [from, to] = r.args;
@@ -206,7 +257,8 @@
         if (n === 'move') return move();
         if (n === 'where') return where();
         if (n === 'session') return session().text;
-        if (n === 'filters') return conditions(values(n));
+        if (n === 'filters' || n === 'targets') return conditions(values(n));
+        if (n === 'sent') return sent();
         if (n[0] === '@') { const t = r.args[Number(n[1]) - 1]; return t ? `${/^s3 /.test(key) ? 'S3 の ' : ''}${show(t)}`.replace('S3 の S3 の', 'S3 の') : '…'; }
         return joined(values(n));
       });
@@ -279,6 +331,15 @@
       if (key === 'cloudformation delete-stack') add('danger', 'スタックで作ったものが、まとめて消えます');
       else if (/^(?:batch-)?delete-/.test(op)) add('caution', '消したものは、元に戻せないことがあります。対象が合っているかを、先に確かめます');
     }
+    if (!fail && !dry) remote();
+    if (!fail) secrets();
+    // --payload は、AWS CLI 2 では base64 として読まれる
+    const [payload] = key === 'lambda invoke' && !get('cli-binary-format') && !fail ? values('payload') : [];
+    if (payload && !/^fileb:\/\//.test(payload.s)) {
+      const k = known(payload);
+      if (k === null || /^file:/.test(k) || k.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(k)) add('pitfall', `AWS CLI 2 では、${q('--payload')} の値は base64 として読まれます。JSON をそのまま書くと、エラーになります。${q('--cli-binary-format raw-in-base64-out')} を付けるか、ファイルに書いて ${q('fileb://ファイル')} の形で渡します`, payload);
+    }
+    if (service && !names.has(service) && !fail) add('pitfall', `${q(service)} という名前のサービスは、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.service);
     if (get('no-verify-ssl')) add('caution', '相手が本物の AWS かを確かめずにつなぎます', get('no-verify-ssl').at);
     for (const o of r.opts) {
       if (o.eaten) add('pitfall', `${q(o.written)} の値がないので、次の ${show(o.eaten)} が値になります。${show(o.eaten)} は効きません${o.eaten.s === '--dryrun' ? '。確かめるだけのつもりでも、本当に実行されます' : ''}`, o.at);
@@ -288,7 +349,7 @@
 
     if (/^s3 (?:cp|mv|sync)$/.test(key)) for (const t of r.args) if (isS3(t) === false && /[*?]/.test(t.s)) add('pitfall', `手元の場所に書いた ${q('*')} や ${q('?')} は、AWS CLI では、いろいろな名前に合う印になりません（Windows では、そういう名前のファイルを探して、エラーになります）。フォルダーを書いて、${op === 'sync' ? '' : `${q('--recursive')} と `}${q("--exclude '*' --include '形'")} を付けます`, t);
 
-    return { r, text, effect, warnings, key, values, conditions, joined };
+    return { r, text, effect, warnings, secret, key, values, conditions, joined };
   }
 
   // ---------- 引数ごとの説明 ----------
@@ -314,9 +375,9 @@
   }
 
   // PowerShell から渡すときに、書いたとおりに渡らないもの
-  function passing(list) {
+  function passing(list, key) {
     const out = [];
-    const FILE = `JSON なら、ファイルに書いて ${q('file://ファイル')} の形で渡すと、どの版でも同じになります`;
+    const FILE = `JSON なら、ファイルに書いて ${q(key === 'lambda invoke' ? 'fileb://ファイル' : 'file://ファイル')} の形で渡すと、どの版でも同じになります`;
     for (const t of list) {
       const x = t.node;
       const inner = x.type === 'array' ? x.items : [];
@@ -341,13 +402,25 @@
     return (p) => (p.known !== null ? p.known : p.node.type === 'var' ? defaults.get(a).get(p.node.name.toLowerCase()) : null);
   }
 
+  // 変数に入れているか、次のコマンドに渡しているもの。画面には出ない
+  const kept = new WeakMap();
+  function hidden(c, a) {
+    if (!c.last) return true;
+    if (!kept.has(a)) {
+      const set = new Set();
+      root.PsParse.walk(a.ast, (x) => { if (x.type === 'assign') set.add(x.right); });
+      kept.set(a, set);
+    }
+    return kept.get(a).has(c.pipe);
+  }
+
   const cache = new WeakMap();
   function of(c, a) {
     if (!c.native || c.native.name !== 'aws') return null;
     if (!cache.has(c)) {
       const list = c.node.args.map((x) => token(x, a));
       const d = describe(list, hintOf(a));
-      cache.set(c, { text: d.text, effect: d.effect, what: d.effect === 'r' ? '' : d.text, rows: rowsOf(d), warnings: [...d.warnings, ...passing(list)], inner: null, at: null, block: null, lost: null });
+      cache.set(c, { text: d.text, effect: d.effect, what: d.effect === 'r' ? '' : d.text, rows: rowsOf(d), warnings: [...d.warnings.filter((w) => w !== d.secret || !hidden(c, a)), ...passing(list, d.key)], inner: null, at: null, block: null, lost: null });
     }
     return cache.get(c);
   }

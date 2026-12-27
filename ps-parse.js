@@ -71,6 +71,8 @@
     const at = (k = 0) => (i + k < n ? src[i + k] : '');
     const starts = (s) => src.startsWith(s, i);
     const error = (message, start, end, incomplete = false) => {
+      // 読むのをやめたあとは、( などが閉じていないことになるが、本当の誤りではない
+      if (errors.length && errors[errors.length - 1].stop) return;
       // 同じ所の誤りを重ねて出さない
       if (errors.some((e) => e.start === start && (e.incomplete === incomplete || e.message === message))) return;
       errors.push({ message, start, end: Math.max(end, start), incomplete });
@@ -354,6 +356,7 @@
     function deep(fn) {
       if (depth > MAX_DEPTH) {
         error('入れ子が深すぎるので、ここから先は読めません', i, n);
+        errors[errors.length - 1].stop = true;
         i = n;
         return node('string', i, { kind: 'bare', value: '', parts: null, missing: true });
       }

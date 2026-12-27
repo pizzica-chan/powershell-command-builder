@@ -142,7 +142,14 @@
     }
 
     // コマンド 1 つの文
+    // 受け取る引数のない値。1 つでもあると、コマンドは動かない
+    const surplus = (c) => (c.spec.loose || c.spec.module === 'PackageManagement' || (c.name === 'ForEach-Object' && !c.bind.get('Parallel')) ? [] : c.bind.unknown.filter((u) => u.reason === 'extra' && !u.node.verbatim));
     function say(c) {
+      const t = sayPlain(c);
+      const [extra] = c.kind === 'cmdlet' && c.info && !c.help && !cmdHint(c) ? surplus(c) : [];
+      return extra ? `${t}（${code(extra.node)} を受け取る引数がないので、エラーになり、動かない）`.replace(/）（/, '。') : t;
+    }
+    function sayPlain(c) {
       switch (c.kind) {
         case 'cmdlet': {
           const low = c.name.toLowerCase();
@@ -649,6 +656,7 @@
     }
 
     const LONG = 30;
+    const MANY = 200;
     // 式の中の、説明の要る所を並べる
     function exprRows(x, o = {}) {
       if (!x) return [];
@@ -695,7 +703,10 @@
           const op = opOf(x);
           if (LOGIC[op]) {
             const l = root.PsParse.chainOf(x, (y) => LOGIC[opOf(y)]);
-            return [...go(l[0].left), ...l.flatMap((y) => [row({ start: y.opStart, end: y.opEnd }, LOGIC[opOf(y)], { kind: 'op' }), ...go(y.right)])];
+            // 長くつないだものは、はじめのほうだけを並べる
+            const few = l.length > MANY ? l.slice(0, LONG) : l;
+            const rest = l.length > few.length ? [row({ start: l[LONG].opStart, end: x.end }, `同じように、あと ${l.length - LONG} 個の条件が続く`, { kind: 'op' })] : [];
+            return [...go(l[0].left), ...few.flatMap((y) => [row({ start: y.opStart, end: y.opEnd }, LOGIC[opOf(y)], { kind: 'op' }), ...go(y.right)]), ...rest];
           }
           const isCmp = /^(?:eq|ne|gt|ge|lt|le|(?:not)?(?:like|match|contains|in)|is|isnot)$/.test(op);
           // 長くつないだものは、途中までの段を並べず、つないだものだけを並べる
@@ -969,12 +980,22 @@
     errors.sort((x, y) => Number(x.incomplete) - Number(y.incomplete) || x.start - y.start);
 
     const out = { src: input, a, steps, rows, errors, commands: a.commands, keywords: a.tree.keywords, operators: a.tree.operators, comments: a.tree.comments, seven: a.tree.seven, effect: effect.summary(), warnings: [], subs: subsOf(a.ast) };
+    shortCode(steps);
     markSubs(steps, out.subs, 0);
     markSubs(rows, out.subs, 0);
     // 構文の誤りがあって、読めない所があれば、参照のみとは言い切れない
     if (out.effect && /^(?:read|shell)$/.test(out.effect.level) && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
     return out;
+  }
+
+  // 文の中に書いてあるコードが長いものは、はじめだけにする
+  const LONG_CODE = 300;
+  function shortCode(steps) {
+    for (const x of steps) {
+      if (x.text.length > LONG_CODE) x.text = x.text.replace(/\u0001([^\u0002]*)\u0002/g, (all, t) => (t.length > LONG_CODE ? `\u0001${t.slice(0, LONG_CODE - 1)}…\u0002` : all));
+      if (x.kids) shortCode(x.kids);
+    }
   }
 
   // $( ) の範囲と、入れ子の深さ

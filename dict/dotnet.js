@@ -287,6 +287,14 @@
       TargetObject | エラーの対象
       ErrorDetails | 詳しい文
     `),
+    string: table(`
+      Length | 文字の数
+    `),
+    hash: table(`
+      Keys | 名前の一覧
+      Values | 値の一覧
+      Count | 組の数
+    `),
     any: table(`
       Name | 名前
       Count | 個数
@@ -305,6 +313,63 @@
   };
   // 受け取ったものを、同じ種類のまま渡すコマンド
   const SAME = new Set(['where-object', 'sort-object', 'select-object', 'tee-object', 'get-unique', 'foreach-object']);
+
+  // 中身の種類の書き方
+  //   file              PROPS の名前。none は、項目も、文字列のメソッドもないもの。空は、分からないもの
+  //   file#Name|Size    Select-Object などで、項目を選んだもの。[pscustomobject]@{ } は、#Name|Size
+  //   file+process      どちらか
+  const cutKind = (kind) => (kind || '').split('+').map((x) => { const [base, names] = x.split('#'); return { base, names: names === undefined ? null : names.split('|').filter(Boolean) }; });
+  // 使える項目。名前（小文字） → 説明（なければ空）
+  const propsBy = new Map();
+  function propsOf(kind) {
+    if (!propsBy.has(kind)) {
+      const out = new Map();
+      const put = (n, t) => { if (!out.get(n)) out.set(n, t); };
+      for (const { base, names } of cutKind(kind)) {
+        if (names) for (const n of names) put(n.toLowerCase(), (PROPS[base === 'hash' || !PROPS[base] ? 'any' : base].get(n.toLowerCase())) || '');
+        if ((!names || base === 'hash') && PROPS[base]) for (const [n, t] of PROPS[base]) put(n, t);
+      }
+      if (propsBy.size > 2000) propsBy.clear();
+      propsBy.set(kind, out);
+    }
+    return propsBy.get(kind);
+  }
+  // 項目の名前の、書いたとおりの大文字と小文字。決まっていなければ null
+  function nameIn(kind, low) {
+    for (const { names } of cutKind(kind)) for (const n of names || []) if (n.toLowerCase() === low && n !== low) return n;
+    return null;
+  }
+  // どちらになるか決まらないとき。片方がまだ決まっていなければ、もう片方にする。分からないものが混じると、分からない
+  function eitherKind(x, y) {
+    if (x === y || y === undefined || y === 'none') return x;
+    if (x === undefined || x === 'none') return y;
+    if (!x || !y) return '';
+    const all = [...new Set([...x.split('+'), ...y.split('+')])];
+    return all.length > 4 ? '' : all.join('+');
+  }
+  // 項目を選んだあとの種類。names は、選んだ名前（* も使える）
+  function pickKind(kind, names, without = []) {
+    if (names.some((n) => typeof n !== 'string' || /[#|+]/.test(n))) return '';
+    const wild = (n) => new RegExp(`^${n.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.')}$`, 'i');
+    const all = [...propsOf(kind).keys()].map((n) => nameIn(kind, n) || n);
+    if (names.some((n) => /[*?]/.test(n)) && !all.length) return '';
+    const out = new Map();
+    for (const n of names) for (const m of /[*?]/.test(n) ? all.filter((x) => wild(n).test(x)) : [n]) if (!out.has(m.toLowerCase()) && !without.some((w) => typeof w === 'string' && wild(w).test(m))) out.set(m.toLowerCase(), m);
+    const [first, ...rest] = cutKind(kind);
+    return `${rest.length || first.base === 'hash' || first.base === 'none' ? '' : first.base}#${[...out.values()].join('|')}`;
+  }
+  // 型の名前から決まる種類。決まらなければ undefined
+  function kindOfType(name) {
+    const t = typeKey(String(name || '').replace(/\[\]$/, ''));
+    if (/^(?:string|char)$/.test(t)) return 'string';
+    if (/^(?:s?byte|u?int(?:16|32|64)?|u?short|u?long|double|float|single|decimal|bigint|bool|boolean|switch|management\.automation\.switchparameter|guid|regex|scriptblock|void)$/.test(t)) return 'none';
+    if (/^(?:datetime|datetimeoffset)$/.test(t)) return 'date';
+    if (/^io\.(?:fileinfo|directoryinfo|filesysteminfo)$/.test(t)) return 'file';
+    if (t === 'diagnostics.process') return 'process';
+    if (t === 'serviceprocess.servicecontroller') return 'service';
+    if (/^(?:hashtable|collections\.hashtable|collections\.idictionary)$/.test(t)) return 'hash';
+    return undefined;
+  }
 
   // 型。よく使うものだけ
   const TYPES = table(`
@@ -619,5 +684,5 @@
     return TYPES.get(name.trim().toLowerCase()) || TYPES.get(typeKey(name)) || '';
   }
 
-  root.NetText = { VARS, ENV, PROPS, OUTPUT, SAME, TYPES, METHODS, staticOf, typeText, typeKey };
+  root.NetText = { VARS, ENV, PROPS, OUTPUT, SAME, TYPES, METHODS, staticOf, typeText, typeKey, propsOf, nameIn, eitherKind, pickKind, kindOfType };
 }(typeof window === 'undefined' ? globalThis : window));

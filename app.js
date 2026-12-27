@@ -573,7 +573,7 @@
     if (isTouch()) el.blur(); else if (dirty) renderBuild();
   }
   // 前のコマンドが返すものから、選べる項目の名前を並べる
-  const propsOf = (kind) => [...(Net.PROPS[kind] || new Map())].map(([n, t]) => [window.CommandComplete.proper(n), t]);
+  const propsOf = (kind) => [...Net.propsOf(kind)].map(([n, t]) => { const name = window.CommandComplete.proper(n, kind); return [name, t || name]; });
   // 値を「,」で分けて、1 つずつにしたもの。name は、文字列なら引用符を外したもの
   const itemsOf = (p) => { const x = bindNow(p); return x && x.value ? B.commas(inputEl.value.slice(x.value.start, x.value.end)).map((raw) => ({ raw, name: raw.replace(/^(['"])(.*)\1$/, '$2') })) : []; };
   const FEW_PROPS = 14;

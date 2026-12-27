@@ -2299,6 +2299,108 @@
     Save-Script,Save-PSResource.Path | 保存するフォルダーを {v} にする
     Publish-Script,Publish-PSResource,Compress-PSResource.Path | もとのファイルやフォルダーを {v} にする
     New-ScriptFileInfo,Update-ScriptFileInfo,Test-ScriptFileInfo,New-PSScriptFileInfo,Update-PSScriptFileInfo,Test-PSScriptFileInfo,Get-PSScriptFileInfo.Path | スクリプトのファイルを {v} にする
+    Add-PrinterPort.LprByteCounting | LPR で送る前に、データの大きさを数える
+    Add-WindowsCapability.Recipe | レシピ（Recipe）として {v} を渡す（公式の説明には、中身の説明がない）
+    Add-WindowsDriver.BasicDriverObject | 入れるドライバーを {v}（Get-WindowsDriver の一覧の 1 つ）にする
+    Add-WindowsDriver.AdvancedDriverObject | 入れるドライバーを {v}（Get-WindowsDriver -Driver の結果）にする
+    New-WindowsImage,Add-WindowsImage,Expand-WindowsImage.NoRpFix | リンク（再解析ポイント）の行き先を直すのをやめる
+    New-WindowsImage,Add-WindowsImage,Expand-WindowsImage,Export-WindowsImage.WIMBoot | WIMBoot（イメージから直に動かす、Windows 8.1 だけのしくみ）の形にする
+    Expand-WindowsImage.ConfirmTrustedFile | 信頼できるイメージかを確かめる（Windows PE だけ）
+    Set-SmbServerConfiguration.AnnounceComment | ネットワークの一覧に出す、このパソコンの説明を {v} にする
+    Set-SmbServerConfiguration.AsynchronousCredits | 1 つの接続で、終わるのを待たずに受け付ける要求の数を、{v} までにする
+    Set-SmbServerConfiguration.CachedOpenLimit | 閉じたあとも、開いたまま取っておくファイルの数を、{v} までにする
+    Set-SmbServerConfiguration.DurableHandleV2TimeoutInSeconds | 接続が切れたとき、開いていたファイルを {v} 秒の間、開いたままにしておく
+    Set-SmbServerConfiguration.EnableAuthenticateUserSharing | 認証したユーザーでの共有（authenticate user sharing）を使うかを {v} にする
+    Set-SmbServerConfiguration.EnableDownlevelTimewarp | 古い版の SMB の相手にも、以前のバージョンのファイルを見せるかを {v} にする
+    Set-SmbServerConfiguration.EnableForcedLogoff | 使ってよい時間を過ぎたユーザーの接続を、切るかを {v} にする
+    Set-SmbServerConfiguration.EnableLeasing | 相手が、ファイルの中身を手元にためておくしくみ（リース）を使えるようにするかを {v} にする
+    Set-SmbServerConfiguration.EnableOplocks | 相手が、ファイルの中身を手元にためておく、古くからのしくみ（oplock）を使えるようにするかを {v} にする
+    Set-SmbServerConfiguration.EnableStrictNameChecking | このパソコンの名前ではない名前でつないできた相手を、断るかを {v} にする
+    Set-SmbServerConfiguration.IrpStackSize | 要求を処理するときに使う場所（IRP スタック）の大きさを {v} にする
+    Set-SmbServerConfiguration.KeepAliveTime | つながっているかを確かめる間隔を {v} にする
+    Set-SmbServerConfiguration.MaxChannelPerSession | 1 つのセッションで使う接続の数を、{v} までにする
+    Set-SmbServerConfiguration.MaxMpxCount | 1 つの相手から、同時に受け付ける要求の数を、{v} までにする
+    Set-SmbServerConfiguration.MaxSessionPerConnection | 1 つの接続で使えるセッションの数を、{v} までにする
+    Set-SmbServerConfiguration.MaxThreadsPerQueue | 要求の列 1 つを処理するスレッドの数を、{v} までにする
+    Set-SmbServerConfiguration.MaxWorkItems | 要求を受け取る場所（ワークアイテム）の数を、{v} までにする
+    Set-SmbServerConfiguration.NullSessionPipes | 名前もパスワードもない相手が使える、名前付きパイプを {v} にする（安全ではない）
+    Set-SmbServerConfiguration.NullSessionShares | 名前もパスワードもない相手が使える、共有を {v} にする（安全ではない）
+    Set-SmbServerConfiguration.OplockBreakWait | 手元にためるのをやめるよう頼んだ相手の返事を、{v} 秒まで待つ
+    Set-SmbServerConfiguration.PendingClientTimeoutInSeconds | つないだまま認証が終わらない相手を、{v} 秒まで待つ
+    Set-SmbServerConfiguration.Smb2CreditsMax | 相手が同時に送ってよい要求の数を、多くても {v} にする
+    Set-SmbServerConfiguration.Smb2CreditsMin | 相手が同時に送ってよい要求の数を、少なくとも {v} にする
+    Set-SmbServerConfiguration.SmbServerNameHardeningLevel | 相手がつなごうとした先の名前（SPN）を確かめる強さを {v} にする（0 は確かめない、1 は送られてきたら確かめる、2 は必ず確かめる）
+    Set-SmbServerConfiguration.TreatHostAsStableStorage | ディスクに書き終わる前でも、保存できたとみなすかを {v} にする（急に電源が切れると、消えることがある）
+    Set-SmbServerConfiguration.ValidateAliasNotCircular | サーバーの別名を作るとき、別名がぐるぐる回っていないかを確かめるかを {v} にする
+    Set-SmbServerConfiguration.ValidateShareScope | 共有を作るとき、置き場所の名前（スコープ）があるかを確かめるかを {v} にする
+    Set-SmbServerConfiguration.ValidateShareScopeNotAliased | 共有を作るとき、置き場所の名前（スコープ）が別名ではないかを確かめるかを {v} にする
+    Set-SmbServerConfiguration.ValidateTargetName | サーバーの別名を作るとき、指している先があるかを確かめるかを {v} にする
+    Set-SmbClientConfiguration.ConnectionCountPerRssNetworkInterface | RSS（受け取る処理を CPU に分けるしくみ）を使えるアダプター 1 つで使う接続の数を {v} にする
+    Set-SmbClientConfiguration.DirectoryCacheEntriesMax | 手元に覚えておくフォルダーの一覧の数を、{v} までにする
+    Set-SmbClientConfiguration.DirectoryCacheEntrySizeMax | 手元に覚えておくフォルダーの一覧 1 つの大きさを、{v} までにする
+    Set-SmbClientConfiguration.DirectoryCacheLifetime | フォルダーの一覧を、手元に {v} 秒の間、覚えておく
+    Set-SmbClientConfiguration.DormantFileLimit | アプリが閉じたあとも、開いたまま取っておくファイルの数を、{v} までにする
+    Set-SmbClientConfiguration.EnableBandwidthThrottling | 遅れの大きい回線で、送り受けの量を抑えるかを {v} にする
+    Set-SmbClientConfiguration.EnableByteRangeLockingOnReadOnlyFiles | 読み取り専用で開いたファイルでも、一部だけのロックを使えるようにするかを {v} にする
+    Set-SmbClientConfiguration.EnableLargeMtu | 1 回に送り受けする量を大きくするかを {v} にする
+    Set-SmbClientConfiguration.EnableLoadBalanceScaleOut | 何台かで動くファイルサーバー（スケールアウト）への接続を、分けるかを {v} にする
+    Set-SmbClientConfiguration.ExtendedSessionTimeout | 時間のかかる要求の返事を、{v} 秒まで待つ
+    Set-SmbClientConfiguration.FileInfoCacheEntriesMax | 手元に覚えておくファイルの情報の数を、{v} までにする
+    Set-SmbClientConfiguration.FileInfoCacheLifetime | ファイルの情報を、手元に {v} 秒の間、覚えておく
+    Set-SmbClientConfiguration.FileNotFoundCacheEntriesMax | 「ファイルがない」と覚えておく数を、{v} までにする
+    Set-SmbClientConfiguration.FileNotFoundCacheLifetime | 「ファイルがない」ことを、手元に {v} 秒の間、覚えておく
+    Set-SmbClientConfiguration.KeepConn | 使わないまま {v} 秒たった接続を切る
+    Set-SmbClientConfiguration.MaxCmds | 返事を待たずに送る要求の数を、{v} までにする
+    Set-SmbClientConfiguration.MaximumConnectionCountPerServer | 1 台のサーバーにつなぐ接続の数を、{v} までにする
+    Set-SmbClientConfiguration.OplocksDisabled | ファイルの中身を手元にためておくしくみ（oplock）を、使わないかを {v} にする
+    Set-SmbClientConfiguration.SessionTimeout | サーバーの返事を、{v} 秒まで待つ
+    Set-SmbClientConfiguration.UseOpportunisticLocking | ファイルの中身を手元にためておくしくみ（oplock）を使うかを {v} にする
+    Set-SmbClientConfiguration.WindowSizeThreshold | いくつかの接続を同時に使いはじめる、送り受けの量の目安を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.ArpOffload | パソコンが眠っている間、アドレスの問い合わせ（ARP）に、アダプターが代わりに答える機能を対象にする
+    Set-NetAdapterPowerManagement.ArpOffload | パソコンが眠っている間、アドレスの問い合わせ（ARP）に、アダプターが代わりに答える機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.NSOffload | パソコンが眠っている間、IPv6 のアドレスの問い合わせ（NS）に、アダプターが代わりに答える機能を対象にする
+    Set-NetAdapterPowerManagement.NSOffload | パソコンが眠っている間、IPv6 のアドレスの問い合わせ（NS）に、アダプターが代わりに答える機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.RsnRekeyOffload | パソコンが眠っている間、無線 LAN の暗号のかぎの更新を、アダプターが代わりにする機能を対象にする
+    Set-NetAdapterPowerManagement.RsnRekeyOffload | パソコンが眠っている間、無線 LAN の暗号のかぎの更新を、アダプターが代わりにする機能を {v} にする
+    Enable-NetAdapterPowerManagement,Disable-NetAdapterPowerManagement.D0PacketCoalescing | 届いた通信をまとめて知らせて、CPU を起こす回数を減らす機能を対象にする
+    Set-NetAdapterPowerManagement.D0PacketCoalescing | 届いた通信をまとめて知らせて、CPU を起こす回数を減らす機能を {v} にする
+    Copy-NetFirewallRule.NewGPOSession | コピー先を、読み込んであるグループポリシー {v}（Open-NetGPO の結果）にする
+    Set-VpnConnection.ThirdPartyVpn | Windows のものではない、アプリの VPN の設定を変える
+    Get-Certificate.ConnectionBroker | リモートデスクトップの接続ブローカーを {v} にする
+    New-Volume,New-VirtualDisk.NumberOfGroups | データを分けて置く組の数を {v} にする
+    New-Volume,New-VirtualDisk.StorageFaultDomainsToUse | 使う物理ディスクやサーバーなどを {v}（Get-StorageFaultDomain の結果）にする
+    New-Volume.StorageFaultDomainsToUseFriendlyNames | 使う物理ディスクやサーバーなどを、名前 {v} で選ぶ
+    New-Volume,New-VirtualDisk.StorageTiers | 使う階層（速いディスクと大きいディスクを分けたもの）を {v}（Get-StorageTier の結果）にする
+    New-Volume.StorageTierFriendlyNames | 使う階層（速いディスクと大きいディスクを分けたもの）を、名前 {v} で選ぶ
+    New-Volume,New-VirtualDisk.StorageTierSizes | 階層ごとの大きさを、順に {v} にする
+    New-Volume.ReadCacheSize | 読み取りのキャッシュの大きさを {v} にする
+    New-VirtualDisk.ReadCacheSize | 読み取りのキャッシュの大きさを {v} にする（今は使えない）
+    Get-StoragePool.ResiliencySetting | 壊れたときの備え方の設定 {v}（Get-ResiliencySetting の結果）があるものにする
+    New-StoragePool,New-VirtualDisk.Usage | 使い道を {v} にする
+    New-StoragePool.ProvisioningTypeDefault | 中に作る仮想ディスクの、書かなかったときの容量の取り方を {v} にする（Thin は使った分だけ、Fixed ははじめに全部）
+    New-StoragePool.MediaTypeDefault | 中のディスクの、書かなかったときの種類を {v} にする
+    New-StoragePool.EnclosureAwareDefault | 書かなかったときに、データの写しを、別のディスクの箱（エンクロージャ）に分けて置くかを {v} にする
+    New-StoragePool.FaultDomainAwarenessDefault | 書かなかったときに、どの単位で壊れても大丈夫にするかを {v} にする
+    New-StoragePool.ResiliencySettingNameDefault | 書かなかったときの、壊れたときの備え方を {v} にする（Mirror は写しを持つ、Parity は計算で戻せるようにする、Simple は備えなし）
+    New-StoragePool.LogicalSectorSizeDefault | 書かなかったときの、論理セクターの大きさを {v} バイトにする（512 か 4096）
+    New-StoragePool.WriteCacheSizeDefault | 書かなかったときの、書き込みのキャッシュの大きさを {v} にする
+    New-StoragePool.AutoWriteCacheSize | 書き込みのキャッシュの大きさを、自動で決めるかを {v} にする
+    New-VirtualDisk.AutoWriteCacheSize | 書き込みのキャッシュの大きさを、自動で決める
+    New-VirtualDisk.IsEnclosureAware | データの写しを、別のディスクの箱（エンクロージャ）に分けて置くかを {v} にする
+    New-VirtualDisk.FaultDomainAwareness | どの単位で壊れても大丈夫にするかを {v} にする
+    New-VirtualDisk.ColumnIsolation | データを分けて書く列を、どの単位で別々にするかを {v} にする
+    New-VirtualDisk.AutoNumberOfColumns | データを分けて書く列の数を、自動で決める
+    New-VirtualDisk.Interleave | 1 台のディスクに続けて書く量を {v} バイトにする
+    Add-PhysicalDisk,Remove-PhysicalDisk.VirtualDiskName | 対象の仮想ディスクを、内部の名前 {v} で選ぶ
+    Add-PhysicalDisk,Remove-PhysicalDisk.VirtualDiskUniqueId | 対象の仮想ディスクを、ID {v} で選ぶ
+    Set-PhysicalDisk.StorageEnclosureId | ディスクの入っている箱（エンクロージャ）の ID を {v} にする
+    Set-PhysicalDisk.StorageScaleUnitId | ディスクの入っているサーバーのまとまり（スケールユニット）の ID を {v} にする
+    Connect-VirtualDisk,Disconnect-VirtualDisk.StorageNodeName | つなぐパソコンを {v} にする
+    Update-ModuleManifest.PackageManagementProviders | モジュールに入っている、パッケージの取得元のしくみ（プロバイダー）を {v} にする
+    Publish-PSResource.ModulePrefix | 公開先での名前の前に、{v} を付ける
+    Add-AppxProvisionedPackage.OptionalPackagePath | 一緒に入れる、追加のパッケージを {v} にする
+    Add-AppxProvisionedPackage.CustomDataPath | アプリに渡すデータのファイルを {v} にする（Custom.dat という名前で保存される）
+    Add-AppxProvisionedPackage.Regions | アプリを使える国や地域を {v} にする（all はすべて。国の記号は ; で区切る）
     Update-ModuleManifest,Update-PSModuleManifest.Path | モジュールの説明ファイル（.psd1）を {v} にする
   `);
 

@@ -2,7 +2,7 @@
 'use strict';
 const { load } = require('./load.js');
 load();
-const { CmdletExplain: E, CommandBuilder: B, CmdletDict: D, CmdletAnalyze } = globalThis;
+const { CmdletExplain: E, CommandBuilder: B, CmdletDict: D, CmdletAnalyze, CmdletBind } = globalThis;
 
 // 引数の種類ごとの、試す値
 const SAMPLES = { n: '10', '': 'abc', b: '$_.Length -gt 1', h: '@{ a = 1 }', d: '2026-01-31', t: '00:10:00', B: '$true', u: 'https://example.com/', c: '$cred', o: 'abc', z: '$sec', e: 'UTF8' };
@@ -48,6 +48,11 @@ for (const { name: base } of D.INFO.values()) {
     const { text } = B.addParam(r.text, r.c, q, val(q));
     if (CmdletAnalyze.analyze(text).commands[0].bind.clash) problems.push(`${first} に -${q.name} を足すと ${text} : 一緒に使えない`);
   }
+}
+// 説明のあるコマンドの引数には、どれも説明があるか
+for (const { name } of D.INFO.values()) for (const p of (CmdletBind.specOf(name) || { params: [] }).params) {
+  n++;
+  if (!p.common && !D.paramText(name, p.name)) problems.push(`${name} の -${p.name} に、説明がない`);
 }
 if (process.argv[2]) require('node:fs').writeFileSync(process.argv[2], JSON.stringify(built.map((src) => ({ src }))));
 for (const p of [...new Set(problems)].slice(0, 40)) process.stdout.write(`${p.replace(/[\u0001\u0002]/g, '`')}\n`);

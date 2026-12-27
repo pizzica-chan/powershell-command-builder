@@ -15,63 +15,21 @@
 
   const HEAD = '同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります';
 
-  const SHELL = /^(?:bash|sh|zsh)(?:\.exe)?$/;
+  const { SHELL, rules, words: unixWords } = root.CmdletUnix;
   // wsl の、Linux のコマンドより前に書くオプション
   const WSL = /^(?:(?:-e|--exec|--|~|(?:-d|--distribution|-u|--user|--cd|--shell-type)\s+\S+)\s+)*/;
-  // Linux のシェルの 1 行を、; や && や | で分ける。{ words: [{ text, quoted }], piped }
-  function unixLine(line) {
-    const list = [{ words: [], piped: false }];
-    const re = /(\s*(?:&&|\|\||;|\n|&(?!>)|\|)\s*)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s"';|&\\]|["'\\])+)|\s+/g;
-    for (const m of line.matchAll(re)) {
-      if (m[1]) list.push({ words: [], piped: m[1].trim() === '|' });
-      else if (m[2]) { const whole = /^(["'])([\s\S]*)\1$/.exec(m[2]); list[list.length - 1].words.push({ text: whole ? whole[2] : m[2], quoted: Boolean(whole), start: m.index }); }
-    }
-    return list;
-  }
-  // Linux のシェルで動くものの注意
-  function unixRules(line, depth = 0) {
-    const out = [];
-    const add = (level, text) => { if (!out.some((w) => w.text === text)) out.push({ level, text }); };
-    let net = false;
-    for (const { words, piped } of unixLine(line)) {
-      // sudo や、名前=値、then などの後ろにあるものが、動くもの
-      let k = 0;
-      while (words[k] && (/^(?:sudo|time|nohup|exec|command|env|then|do|else|!|\(|\{|\w+=.*)$/.test(words[k].text) || (k && /^-/.test(words[k].text)))) k++;
-      const xargs = words[k] && words[k].text === 'xargs' ? words.findIndex((w, i) => i > k && /^(?:.*\/)?(?:rm|bash|sh|zsh)$/.test(w.text)) : -1;
-      if (xargs > 0) k = xargs;
-      if (!words[k]) continue;
-      const name = words[k].text.replace(/^[({]+/, '').replace(/^.*[\\/]/, '').replace(/\.exe$/i, '');
-      const args = words.slice(k + 1);
-      const has = (re) => args.some((w) => re.test(w.text));
-      if (name === 'rm' && args.length && !has(/^--(?:help|version)$/)) {
-        if (has(/^(?:-[A-Za-z]*[rR][A-Za-z]*|--recursive)$/)) add('danger', 'フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません');
-        else add('caution', '消したファイルはごみ箱に入らず、元に戻せません');
-      }
-      if (name === 'find' && (has(/^-delete$/) || args.some((w, i) => /^-(?:exec|execdir|ok)$/.test(w.text) && args[i + 1] && /^(?:.*\/)?rm$/.test(args[i + 1].text)))) add('danger', '見つかったものを、まとめて消します。ごみ箱には入らず、元に戻せません');
-      if (SHELL.test(name)) {
-        const c = args.findIndex((w) => /^-[a-z]*c$/.test(w.text));
-        const script = c >= 0 && args[c + 1];
-        // " " で囲んでいなければ、残りをすべて調べる
-        if (script && depth < 5) for (const w of unixRules(script.quoted ? script.text : args.slice(c + 1).map((x) => x.text).join(' '), depth + 1)) add(w.level, w.text);
-        else if (piped && net && c < 0) add('danger', 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です');
-        else if (c < 0 && args.some((w) => !/^-/.test(w.text))) add('caution', HIDDEN);
-      }
-      net = /^(?:curl|wget)$/.test(name) || (piped && net);
-    }
-    return out;
-  }
 
-  // Windows のプログラムの注意。args は、名前の後ろの文字列
-  function nativeRules(n, args) {
+  // Windows のプログラムの注意。args は、名前の後ろの文字列。list は、bash などの後ろを 1 語ずつに分けたもの（unix.js）
+  function nativeRules(n, args, list) {
     const out = [];
     const add = (level, text) => out.push({ level, text });
     if (/^(?:python3?|py|node|perl|ruby|wscript|cscript)$/.test(n) && /\.(?:py|m?js|pl|rb|vbs|vbe|wsf|jse)(?=[\s"']|$)/i.test(args)) add('caution', HIDDEN);
     if (n === 'mshta' && args.trim()) add('caution', /https?:/i.test(args) ? 'ネット上のファイルを取ってきて、中身を確かめないまま動かします' : HIDDEN);
     if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
     else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
-    if (n === 'rm.exe') out.push(...unixRules(`rm ${args}`));
-    if (SHELL.test(n)) out.push(...unixRules(`${n} ${args}`));
-    if (n === 'wsl') out.push(...unixRules(args.replace(WSL, '')));
+    if (n === 'rm.exe') out.push(...rules(`rm ${args}`));
+    if (SHELL.test(n) || n === 'ssh') out.push(...(list ? unixWords([{ text: n }, ...list]) : rules(`${n} ${args}`)));
+    if (n === 'wsl' && !/^\s*-(?:l|-list|-status|-version|-install|-shutdown|t|-terminate|-unregister|-update|-help|s|-set-\S+|-import|-export|-mount|-unmount)\b/.test(args)) out.push(...rules(args.replace(WSL, '')));
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
     if (n === 'reg' && /^delete\b/i.test(args)) add('danger', 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
@@ -312,6 +270,14 @@
     // powershell -Command "…" の "…" か。中の変数の書き方は、native で別に案内する
     const inShellCall = (x) => a.commands.some((c) => c.kind === 'native' && c.node.args.includes(x) && (root.CmdletShellCall.of(c, a) || {}).lost);
 
+    // bash などに渡す 1 語。中身が決まらないものは、lost
+    function shellWord(y) {
+      const t = a.guess(y);
+      const raw = a.textOf(y);
+      const whole = /^(["'])[\s\S]*\1$/.test(raw);
+      const other = !/^(?:string|number|param|dashdash|array)$/.test(y.type);
+      return { text: t ?? (whole ? raw.slice(1, -1) : raw), quoted: whole || other, lost: t === null && other };
+    }
     function native(c) {
       const words = c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '';
       const n = c.native.name;
@@ -333,7 +299,7 @@
       if (other && other.encoded) add('caution', x, '何をするかが見た目では分からない書き方です。出どころの分からないものは、動かす前に中身を確かめます');
       if (other && other.lost) add('pitfall', x, `${q('" "')} の中の ${q(other.lost[0])} は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。${q("' '")} で囲むか、${q('{ }')} で書きます`);
       if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
-      for (const w of nativeRules(n, words)) add(w.level, x, w.text);
+      for (const w of nativeRules(n, n === 'wsl' ? c.node.args.map((y) => (y.type === 'string' ? a.textOf(y) : a.guess(y) ?? a.textOf(y))).join(' ') : words, c.node.args.map(shellWord))) add(w.level, x, w.text);
       // schtasks /create /tr "…" の、タスクで動かすもの
       if (n === 'schtasks' && /[/-]create\b/i.test(words)) {
         const k = c.node.args.findIndex((y) => /^[/-]tr$/i.test(a.textOf(y)));

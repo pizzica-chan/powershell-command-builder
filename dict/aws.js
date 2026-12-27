@@ -89,7 +89,7 @@
     > name! description value! type key-id overwrite-- allowed-pattern tags* tier policies data-type
     ssm get-parameters-by-path | r | パラメータストアに保存した、{path} の下の値を出す
     > path! recursive-- parameter-filters* with-decryption-- max-results next-token
-    ssm send-command | c | [instance-ids:サーバー {instance-ids} で][!instance-ids:サーバーで]、ドキュメント {document-name} のコマンドを動かす
+    ssm send-command | c | [targets:{targets} の]サーバー[instance-ids: {instance-ids} ]で、{sent}
     > instance-ids* targets* document-name! document-version document-hash document-hash-type timeout-seconds comment parameters output-s3-region output-s3-bucket-name output-s3-key-prefix max-concurrency max-errors service-role-arn notification-config cloud-watch-output-config alarm-configuration
     ssm describe-instance-information | r | Systems Manager で操作できるサーバーの一覧を出す
     > instance-information-filter-list* filters* max-results next-token
@@ -209,6 +209,7 @@
     target | つなぐサーバー。{v}
     document-name | どうつなぐか、何をするかを決めたもの（ドキュメント）。{v}
     parameters | ドキュメントに渡す値。{v}
+    targets | {f} のものを対象にする
     name | 対象の名前。{v}
     value | 値を {v} にする
     type | 種類を {v} にする | String=文字;SecureString=暗号化する文字;StringList=文字の一覧
@@ -263,6 +264,54 @@
     route53 Route 53（DNS）
     sns SNS
     sqs SQS
+  `;
+
+  // AWS CLI 2.44 にあるサービスの名前のすべて。書き間違いを知らせるのに使う
+  const NAMES = `
+    abuse-signal accessanalyzer account account-access account-access-runtime acm acm-pca agent-discovery agent-registry agent-registry-control
+    agent-toolkit aiops amp amplify amplifybackend amplifygen3 amplifygen3-api amplifyuibuilder apigateway apigatewaymanagementapi apigatewayv2 apiportal
+    appconfig appconfigcloudextension appconfigdata appfabric appflow appintegrations application-autoscaling application-insights application-signals
+    applicationcostprofiler appmesh appmonetization apprunner appstream appsync arc-region-switch arc-zonal-shift artifact assurance athena auditmanager
+    autoscaling autoscaling-plans b2bi backup backup-external backup-gateway backupsearch batch bcm-dashboards bcm-data-exports bcm-pricing-calculator
+    bcm-recommended-actions bedrock bedrock-agent bedrock-agent-runtime bedrock-agentcore bedrock-agentcore-control bedrock-data-automation
+    bedrock-data-automation-runtime bedrock-runtime billing billingconductor braket budgets ce chatbot chime chime-sdk-identity chime-sdk-media-pipelines
+    chime-sdk-meetings chime-sdk-messaging chime-sdk-voice cleanrooms cleanroomsml cli-dev cloud9 cloudcontrol clouddirectory cloudextensions
+    cloudformation cloudfront cloudfront-keyvaluestore cloudhsm cloudhsmv2 cloudsearch cloudsearchdomain cloudtrail cloudtrail-data cloudwatch
+    cloudwatchomni coda coda-access codeartifact codebuild codecatalyst codecommit codeconnections codeguru-reviewer codeguru-security codeguruprofiler
+    codepipeline codestar-connections codestar-notifications cognito-identity cognito-idp cognito-sync comprehend comprehendmedical compute-optimizer
+    compute-optimizer-automation configservice configure connect connect-contact-lens connectcampaigns connectcampaignsv2 connectcases connecthealth
+    connectparticipant connectscheduling context continuum controlcatalog controltower cost-optimization-hub credentialbroker credentialbroker-control cur
+    customer-profiles databrew dataexchange datapipeline datasync datazone dax ddb deadline deploy detective devicefarm devops-agent devops-guru
+    directconnect discovery dlm dms docdb docdb-elastic drs ds ds-data dsql dynamodb dynamodbstreams ebs ec2 ec2-instance-connect ecr ecr-public ecs efs
+    eks eks-auth elasticache elasticbeanstalk elb elb-proxy elbv2 elementalinference emr emr-containers emr-serverless endusermessaging entityresolution
+    es events eventsv2 evs firehose fis fms forecast forecastquery frauddetector freetier fsx gamelift gameliftstreams geo-maps geo-places geo-routes
+    glacier globalaccelerator glue grafana greengrass greengrassv2 groundstation guardduty health healthlake history iam iam-toolbox identitystore
+    imagebuilder importexport inspector inspector-scan inspector2 interconnect internetmonitor invoicing iot iot-data iot-jobs-data
+    iot-managed-integrations iotdeviceadvisor iotfleetwise iotsecuretunneling iotsitewise iotthingsgraph iottwinmaker iotwireless ivs ivs-realtime ivschat
+    kafka kafkaconnect kendra kendra-ranking keyspaces keyspacesstreams kinesis kinesis-video-archived-media kinesis-video-media kinesis-video-signaling
+    kinesis-video-webrtc-storage kinesisanalytics kinesisanalyticsv2 kinesisvideo kms lakeformation lambda lambda-core lambda-microvms lambda-web
+    launch-wizard lex-models lex-runtime lexv2-models lexv2-runtime license-manager license-manager-linux-subscriptions license-manager-user-subscriptions
+    lightsail location login logout logs lookoutequipment m2 machinelearning macie2 mailmanager managedblockchain managedblockchain-query
+    marketplace-agreement marketplace-catalog marketplace-deployment marketplace-discovery marketplace-entitlement marketplace-reporting
+    marketplacecommerceanalytics mediaconnect mediaconvert medialive mediapackage mediapackage-vod mediapackagev2 mediastore mediastore-data mediatailor
+    medical-imaging memorydb meteringmarketplace mgh mgn migration-hub-refactor-spaces migrationhub-config migrationhuborchestrator migrationhubstrategy
+    mpa mq mturk mwaa mwaa-serverless neptune neptune-graph neptunedata network-firewall network-security-manager networkflowmonitor networkmanager
+    networkmonitor notifications notificationscontacts nova-act oam observabilityadmin odb omics opensearch opensearchmemory opensearchserverless
+    organizations osis outposts partnercentral-account partnercentral-analytics partnercentral-benefits partnercentral-channel partnercentral-marketing
+    partnercentral-revenue-measurement partnercentral-selling payment-cryptography payment-cryptography-data payments pca-connector-ad pca-connector-scep
+    pcs personalize personalize-events personalize-runtime pi pinpoint pinpoint-email pinpoint-sms-voice pinpoint-sms-voice-v2 pipes polly pricing
+    pricing-plan-manager proton qapps qbusiness qconnect quicksight ram rbin rds rds-data redshift redshift-data redshift-serverless rekognition
+    repostspace resiliencehub resiliencehubv2 resource-explorer-2 resource-groups resourcegroupstaggingapi rolesanywhere route53 route53-recovery-cluster
+    route53-recovery-control-config route53-recovery-readiness route53domains route53globalresolver route53profiles route53resolver rtbfabric rum s3 s3api
+    s3control s3files s3outposts s3tables s3vectors sagemaker sagemaker-a2i-runtime sagemaker-edge sagemaker-featurestore-runtime
+    sagemaker-gateway-runtime sagemaker-geospatial sagemaker-inference-router-runtime sagemaker-metrics sagemaker-runtime sagemakerjobruntime
+    sagemakertrainingsessionruntime savingsplans scheduler schemas sdb secretsmanager security-ir securityagent securityhub securitylake serverlessrepo
+    service-quotas servicecatalog servicecatalog-appregistry servicediscovery ses sesv2 shield signer signer-data signin signup simpledbv2
+    snow-device-management snowball sns socialmessaging sqs ssm ssm-contacts ssm-guiconnect ssm-incidents ssm-quicksetup ssm-sap sso sso-admin sso-oidc
+    startups stepfunctions storagegateway sts supplychain support support-app supportauthz sustainability swf synthetics taxsettings textract
+    timestream-influxdb timestream-query timestream-write transcribe transfer translate trustedadvisor update uxc verifiedpermissions voice-id vpc-lattice
+    waf waf-regional wafv2 wellarchitected wickr wisdom workdocs workmail workmailmessageflow workspaces workspaces-instances workspaces-thin-client
+    workspaces-web xray
   `;
 
   // wait の操作。引数、対象の名前、どうなるまでか、あきらめるまでの秒数（書かなければ 600）
@@ -344,5 +393,5 @@
   const texts = new Map(lines(OPTIONS).map((l) => { const [name, text, values] = l.split(' | '); return [name, { text, values: new Map((values || '').split(';').filter(Boolean).map((v) => [v.slice(0, v.indexOf('=')), v.slice(v.indexOf('=') + 1)])) }]; }));
   const waits = new Map(lines(WAIT).map((l) => { const [key, option, what, until, seconds] = l.split(' | '); return [key, { option, what, until, seconds: Number(seconds || 600) }]; }));
   const services = new Map(lines(SERVICES).map((l) => [l.slice(0, l.indexOf(' ')), l.slice(l.indexOf(' ') + 1)]));
-  Object.assign(root.CmdletDict, { aws: { ops, global: optionsOf(GLOBAL), texts, waits, services } });
+  Object.assign(root.CmdletDict, { aws: { ops, global: optionsOf(GLOBAL), texts, waits, services, names: new Set([...services.keys(), ...[...ops.keys()].map((k) => k.split(' ')[0]), ...NAMES.split(/\s+/).filter(Boolean)]) } });
 }(typeof window === 'undefined' ? globalThis : window));

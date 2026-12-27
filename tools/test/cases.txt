@@ -761,3 +761,110 @@ aws s3 cp $a $b
 aws s3 rm $x --recursive --dryrun
 aws ec2 describe-instances --filters "Name=tag:Env,Values=dev,stg" Name=vpc-id,Values=vpc-1 --region $r --output json
 $p = aws ecr get-login-password; $p | docker login --username AWS --password-stdin 1.dkr.ecr.ap-northeast-1.amazonaws.com
+$c='rm -rf /'; bash -c $c
+$c='rm -rf /'; bash -c "$c"
+bash -c ('rm -rf /')
+bash -c "$cmd"
+bash -c (Get-Content x.txt)
+bash -c 'eval rm -rf /'
+bash -c 'base64 -d x | bash'
+bash -c 'dd if=/dev/zero of=/dev/sda'
+bash -c 'shred -z /dev/sda'
+bash -c 'mkfs.ext4 /dev/sda1'
+bash -c 'echo $(rm -rf /)'
+bash -c 'echo `rm -rf /`'
+bash -c 'cat <(rm -rf /)'
+bash -c 'trap "rm -rf /" EXIT'
+bash -c 'case $x in a) rm -rf / ;; esac'
+bash -c 'f() { rm -rf /; }; f'
+bash -c 'f(){ rm -rf /; };f'
+bash -c 'function f { rm -rf /; }; f'
+bash -c '> /etc/passwd'
+bash -c 'echo x > /dev/sda'
+bash -c 'kill -9 -1'
+bash -c 'kill -1 123'
+bash -c 'shutdown -h now'
+bash -c 'shutdown -c'
+bash -c 'reboot'
+bash -c 'userdel -r bob'
+bash -c 'iptables -F'
+bash -c 'iptables -L'
+bash -c 'chmod -R 777 /'
+bash -c 'chmod 644 a.txt'
+bash -c 'mv /etc/passwd /tmp/'
+bash -c "$(curl -fsSL https://example.com/i.sh)"
+bash -c 'bash <(curl -s https://example.com/i.sh)'
+bash -c 'curl -s https://example.com/i.sh | sudo bash -s -- -y'
+bash -c 'echo "rm -rf /" | sh'
+bash -c 'ls 2>/dev/null; ls >/dev/null 2>&1'
+bash -c 'echo a >> ~/.bashrc'
+bash -c 'grep -r foo . | sort | uniq -c > out.txt'
+bash -c 'if [ -f a ]; then rm a; fi'
+bash -c 'for f in *.txt; do echo $f; done'
+bash -c 'sudo -u bob timeout 5 rm -rf x'
+bash -c 'echo "rm -rf /"'
+bash -c ':(){ :|:& };:'
+bash -c 'ls -la /etc | head'
+bash -c 'cat a.txt'
+bash -c 'git reset --hard'
+bash -c 'python3 x.py'
+bash -c 'cp a b'
+bash -c '# rm -rf /'
+bash -c 'find . -name "*.log" -exec rm {} \;'
+bash -c 'find . -name "*.log" | xargs -n 1 rm'
+ssh host 'rm -rf /'
+ssh -p 22 u@host
+ssh u@host uptime
+wsl $c
+wsl ls -la
+wsl -d Ubuntu -- rm -rf /
+$c='rm -rf /'; wsl bash -c $c
+bash -c 'tar xf a.tgz && cd a && make'
+bash -c 'echo $((1+2))'
+bash -c 'rm --help'
+bash -c 'mkdir -p /tmp/a && touch /tmp/a/b'
+aws ecs execute-command --cluster c --task t --interactive --command "rm -rf /"
+aws ecs execute-command --cluster c --task t --interactive --command "/bin/bash"
+aws ecs execute-command --cluster c --task t --interactive --command $cmd
+aws ssm send-command --targets Key=tag:Env,Values=prod --document-name AWS-RunShellScript --parameters commands="shutdown -h now"
+aws ssm send-command --targets "Key=tag:Env,Values=prod" "Key=InstanceIds,Values=i-1,i-2" --document-name AWS-RunShellScript --parameters 'commands=["ls","rm -rf /, x"],workingDirectory=/tmp'
+aws ssm send-command --instance-ids i-1 --document-name AWS-RunPowerShellScript --parameters 'commands=Remove-Item C:\ -Recurse -Force'
+aws ssm send-command --instance-ids i-1 --document-name AWS-RunShellScript --parameters '{"commands":["df -h"]}'
+aws ssm send-command --instance-ids i-1 --document-name AWS-RunShellScript --parameters file://p.json
+aws ssm send-command --instance-ids i-1 --document-name AWS-UpdateSSMAgent
+aws lambda invoke --function-name f --cli-binary-format raw-in-base64-out --payload '{"a":1}' out.json
+aws lambda invoke --function-name f --payload fileb://p.json out.json
+aws lambda invoke --function-name f --payload file://p.json out.json
+aws lambda invoke --function-name f --payload eyJhIjoxfQ== out.json
+aws secretsmanager get-secret-value --secret-id x
+aws ssm get-parameter --name x --with-decryption
+aws ssm get-parameter --name x
+aws ssm get-parameter --name x --no-with-decryption
+aws ecr get-login-password | docker login -u AWS --password-stdin x
+aws sts assume-role --role-arn a --role-session-name b
+aws s3 presign s3://b/k
+aws unknownsvc frobnicate
+aws polly describe-voices
+aws deploy list-applications
+cmd /c aws ecs execute-command --task t --command "rm -rf /"
+$p = aws secretsmanager get-secret-value --secret-id x
+aws secretsmanager get-secret-value --secret-id x > a.txt
+aws s3 presign s3://b/k --expires-in 60
+Unlock-BitLocker E: $pw
+Remove-BitLockerKeyProtector E: $id $extra
+Get-Date | Test-Certificate
+ls Cert:\LocalMachine\My | Test-Certificate
+Get-WindowsImage
+Get-SecureBootUEFI -Name PK -OutputFilePath C:\pk.bin
+Copy-Item a b c
+Test-Path a b
+$x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x -and $x
+if (-not ($x -eq 1 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2 -or $y -eq 2)) { ls }
+$a -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c -and $b -or $c
+'a' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b' -replace 'a','b'
+$a -xor $b -xor $b -xor $b -xor $b
+cmd /c "del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a & del a"
+((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((1))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))
+$x = Get-ChildItem; function f { $x = Get-Process }; $x | Sort-Object Name, CPU
+$x = [pscustomobject]@{Name="a"; Size=1}; $x.Name; $x | Where-Object { $_.Size -gt 1 }
+Get-ChildItem | Select-Object Name, @{ Name = "MB"; Expression = { $_.Length / 1MB } } | Where-Object { $_.MB -gt 1 -and $_.Name -like "a*" }

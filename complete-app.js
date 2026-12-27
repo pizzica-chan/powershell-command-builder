@@ -171,7 +171,9 @@
         if (e.shiftKey || !ready || (!script && !input.value.trim()) || input.selectionStart !== input.selectionEnd) { close(); return; }
         e.preventDefault();
         const at = input.selectionStart;
-        if (script && /(?:^|\n)[ \t]*$/.test(input.value.slice(0, at))) { close(); write(at, at, INDENT); return; }
+        // 文字列の中で字下げすると、中身が変わってしまう。1 文字入れて読むと、閉じていない文字列の中かどうかも分かる
+        const inString = () => strings(`${input.value.slice(0, at)}x${input.value.slice(at)}`).some(([x, y]) => x < at && at < y);
+        if (script && /(?:^|\n)[ \t]*$/.test(input.value.slice(0, at)) && !inString()) { close(); write(at, at, INDENT); return; }
         run();
       } else if (e.key === 'Escape') {
         if (open) { e.preventDefault(); close(); }

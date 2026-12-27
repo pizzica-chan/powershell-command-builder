@@ -471,6 +471,10 @@
     return { find: once(find), hashOf: once(hashOf), clashes, sums, stores, stored, left };
   }
 
+  // 日時の入っている項目
+  const DATED = /^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|lastlogondate|passwordlastset|whencreated|whenchanged)$/i;
+  // { } の中を、別のスコープにせずに動かすコマンド
+  const SAME_SCOPE = /^(?:foreach-object|where-object|measure-command)$/;
   function analyze(src) {
     const tree = parse(src);
     const commands = [];
@@ -623,17 +627,39 @@
           const low = x.name.toLowerCase();
           if (low === '_' || low === 'psitem') return ctx.item || '';
           if (low === 'error') return 'error';
+          if (/^(?:null|true|false)$/.test(low)) return 'none';
           return vars.get(low) || '';
         }
+        case 'string': return 'string';
+        case 'number': case 'type': return 'none';
+        case 'hash': { const l = x.pairs.map((p) => literal(p.key)); return l.some((n) => n === null || /[#|+]/.test(n)) ? 'hash' : `hash#${l.join('|')}`; }
         case 'paren': return kindOf(x.inner, ctx);
-        case 'subexpr': case 'arrayexpr': return x.body && x.body.length === 1 ? kindOf(x.body[0], ctx) : '';
+        case 'array': return mixed(x.items, ctx);
+        case 'subexpr': case 'arrayexpr': return mixed(x.body || [], ctx);
+        case 'assign': return kindOf(x.right, ctx);
         case 'pipeline': return pipeKind(x, ctx);
-        case 'cast': return /datetime/i.test(x.to.name) ? 'date' : kindOf(x.child, ctx);
-        case 'index': return kindOf(x.target, ctx);
+        case 'cast': {
+          const own = Net.kindOfType(x.to.name);
+          const inner = own === undefined ? kindOf(x.child, ctx) : own;
+          return /^(?:system\.management\.automation\.)?ps(?:custom)?object$/i.test(x.to.name || '') ? inner.replace(/^hash(?=#)/, '') : inner;
+        }
+        // $h['a'] や 'abc'[0] は、もとのものとは別のもの
+        case 'index': { const k = kindOf(x.target, ctx); return /^(?:hash|string)/.test(k) ? '' : k; }
+        case 'binary': {
+          const op = x.op.toLowerCase().replace(/^-/, '').replace(/^[ci](?=replace|split|join)/, '');
+          if (op === '+') {
+            // 長くつないでも、呼び出しが深くならないように、左から順に見る
+            const l = root.PsParse.chainOf(x, (y) => y.op === '+');
+            const first = kindOf(l[0].left, ctx);
+            return first === 'string' || l.length > 50 ? first : l.reduce((k, y) => Net.eitherKind(k, kindOf(y.right, ctx)), first);
+          }
+          return /^(?:join|replace|split|f)$/.test(op) ? 'string' : /^(?:[-*/%]|\.\.)$/.test(op) ? 'none' : '';
+        }
+        case 'unary': return /(?:join|split)$/i.test(x.op) ? 'string' : '';
         case 'member': {
           const p = x.name.type === 'string' ? String(x.name.value).toLowerCase() : '';
           if (x.static && x.target.type === 'type' && /datetime/i.test(x.target.name)) return 'date';
-          if (/^(?:last\w*time|creationtime|starttime|date|timecreated|timegenerated|lastlogon|lastlogondate|passwordlastset|whencreated|whenchanged)$/.test(p)) return 'date';
+          if (DATED.test(p)) return 'date';
           if (p === 'directory' || p === 'parent') return 'file';
           if (p === 'group') return kindOf(x.target, ctx);
           return '';
@@ -646,19 +672,65 @@
         default: return '';
       }
     }
+    // 並べたものの種類。1 つでも分からなければ、分からない
+    const mixed = (l, ctx) => (l.length > 50 ? '' : l.reduce((k, y) => Net.eitherKind(kindOf(y, ctx), k), undefined) ?? 'none');
+    // 項目の値の種類
+    const propKind = (name, kind) => (DATED.test(name) ? 'date' : /^(?:directory|parent)$/i.test(name) ? 'file' : /(?:^|\+)file\b/.test(kind) && /^(?:name|fullname|basename|extension|directoryname)$/i.test(name) ? 'string' : '');
+    // c が次に渡すものの種類。kind は、受け取るものの種類
+    function nextKind(c, kind) {
+      const low = c.name.toLowerCase();
+      if (c.kind !== 'cmdlet') return '';
+      if (low === 'get-childitem' && truth(c.bind.get('Name')) === true) return 'string';
+      if (low === 'get-content') return c.bind.get('AsByteStream') || c.bind.get('Encoding') ? '' : 'string';
+      if (Net.OUTPUT[low]) return Net.OUTPUT[low];
+      if (low === 'select-object') {
+        const one = c.bind.get('ExpandProperty');
+        if (one) { const n = literal(one.value); return n === null ? '' : propKind(n, kind); }
+        const list = c.bind.get('Property');
+        const drop = c.bind.get('ExcludeProperty');
+        // 計算して作る項目 @{ Name = …; Expression = … } の名前
+        const nameOf = (y) => {
+          const z = bare(y);
+          if (z.type !== 'hash') return literal(z);
+          const p = z.pairs.find((e) => /^(?:n|na|nam|name|l|la|lab|labe|label)$/i.test(literal(e.key) || ''));
+          const v = p && only(p.value);
+          return v ? literal(v) : null;
+        };
+        const l = (b) => { const y = b && b.value && bare(b.value); return !y ? [] : (y.type === 'array' ? y.items : [y]).map(nameOf); };
+        if (!list && !drop) return kind;
+        return Net.pickKind(kind, list ? l(list) : ['*'], l(drop));
+      }
+      return low !== 'foreach-object' && Net.SAME.has(low) ? kind : '';
+    }
     function pipeKind(p, ctx) {
       let kind = '';
-      for (const e of p.elems || []) {
-        if (e.type === 'cmdexpr') { kind = kindOf(e.expr, ctx); continue; }
-        const c = byNode.get(e) || resolve(e);
-        const low = c.name.toLowerCase();
-        if (Net.OUTPUT[low]) kind = Net.OUTPUT[low];
-        else if (low === 'foreach-object' || (low === 'select-object' && c.bind.get('ExpandProperty'))) kind = '';
-        else if (!Net.SAME.has(low)) kind = '';
-      }
+      for (const e of p.elems || []) kind = e.type === 'cmdexpr' ? kindOf(e.expr, ctx) : nextKind(byNode.get(e) || resolve(e), kind);
       return kind;
     }
 
+    // 変数に入っているものの種類を変える。{ } の中だけで変えたものは、出るときに戻せるように、前の値を覚えておく
+    const frames = [];
+    const typed = new Map(); // [string]$x のように、型を決めた変数
+    function setVar(name, kind, wide = false) {
+      const low = name.toLowerCase();
+      const k = typed.has(low) ? typed.get(low) : kind;
+      if (wide) for (const f of frames) f.set(low, k);
+      else if (frames.length && !frames[frames.length - 1].has(low)) frames[frames.length - 1].set(low, vars.get(low));
+      vars.set(low, k);
+    }
+    const back = (f) => { for (const [n, k] of f) if (k === undefined) vars.delete(n); else vars.set(n, k); };
+    // 別のスコープになる { } の中。変えた変数は、外では変わらない
+    function apart(run) { frames.push(new Map()); run(); back(frames.pop()); }
+    // どれかだけが動く { }。whole は、必ずどれか 1 つが動くもの
+    function branches(runs, whole) {
+      const ends = runs.map((run) => { const f = new Map(); frames.push(f); run(); frames.pop(); const end = new Map([...f.keys()].map((n) => [n, vars.get(n)])); back(f); return end; });
+      for (const n of new Set(ends.flatMap((e) => [...e.keys()]))) {
+        const all = [...(whole ? [] : [vars.get(n)]), ...ends.map((e) => (e.has(n) ? e.get(n) : vars.get(n)))];
+        setVar(n, all.reduce((x, y) => Net.eitherKind(x, y)));
+      }
+    }
+
+    const open = new Set(); // 別のスコープにならずに動く { }
     // ctx: { item: $_ の中身の種類, parent: 外側のコマンド, inFunc }
     function visit(x, ctx) {
       if (Array.isArray(x)) { for (const y of x) visit(y, ctx); return; }
@@ -693,6 +765,7 @@
             // $_ の中身になるもの。Where-Object などの { } の中では、渡ってきたもの
             const item = c.piped ? kind : '';
             const inner = { ...sub, parent: c, item: item || (c.kind === 'cmdlet' && /^(?:invoke-command|start-job)$/.test(low) ? '' : ctx.item) };
+            if (c.kind === 'block' ? e.inv === '.' : SAME_SCOPE.test(low)) for (const y of [e.name, ...e.args, ...e.args.map((z) => z.value)]) if (y && y.type === 'scriptblock') open.add(y);
             if (e.name && e.name.type !== 'string') visit(e.name, inner);
             // Get-ADUser -Filter { Name -like 'a*' } の { } は、コマンドではなく条件の文字列
             const asText = c.bind && c.spec.module === 'ActiveDirectory' && c.bind.get('Filter');
@@ -709,41 +782,75 @@
               if (m) { gone.add(m[1].toLowerCase()); aliases.delete(m[1].toLowerCase()); }
             }
             for (const name of ['OutVariable', 'PipelineVariable']) { const o = c.bind && c.bind.get(name); if (o && literal(o.value)) assigned.add(literal(o.value).replace(/^\+/, '').toLowerCase()); }
-            if (Net.OUTPUT[low]) kind = Net.OUTPUT[low];
-            else if (low === 'foreach-object' || (low === 'select-object' && c.bind.get('ExpandProperty'))) kind = '';
-            else if (!Net.SAME.has(low)) kind = '';
+            if (c.kind === 'cmdlet' && /^(?:set|new|remove|clear)-variable$/.test(low) && (c.bind.get('Name') || {}).value) {
+              const v = bare(c.bind.get('Name').value);
+              const to = c.bind.get('Value');
+              const wide = c.bind.get('Scope') && /^(?:script|global)$/i.test(literal(c.bind.get('Scope').value) || '');
+              for (const y of v.type === 'array' ? v.items : [v]) if (y && literal(y)) { if (/^r/.test(low)) typed.delete(literal(y).toLowerCase()); setVar(literal(y), to && to.value && /^(?:set|new)/.test(low) ? kindOf(to.value, ctx) : 'none', wide); }
+            }
+            kind = nextKind(c, kind);
           });
           return;
         }
         case 'assign': {
           visit(x.right, ctx);
-          let left = x.left;
-          while (left && (left.type === 'cast' || left.type === 'attrarg')) left = left.child || left.value;
-          if (left && left.type === 'var') {
-            assigned.add(left.name.toLowerCase());
-            if (left.scope.toLowerCase() !== 'env') vars.set(left.name.toLowerCase(), x.op === '=' ? kindOf(x.right, ctx) : vars.get(left.name.toLowerCase()) || '');
-          }
+          const put = (y, kind) => {
+            let left = y;
+            let own;
+            for (; left && (left.type === 'cast' || left.type === 'attrarg'); left = left.child || left.value) if (left.type === 'cast' && own === undefined) own = Net.kindOfType(left.to.name);
+            if (!left || left.type !== 'var') return;
+            const low = left.name.toLowerCase();
+            assigned.add(low);
+            if (left.scope.toLowerCase() === 'env') return;
+            if (own !== undefined) typed.set(low, own);
+            const now = vars.get(low);
+            setVar(low, x.op === '=' ? kind : x.op === '+=' && now !== 'string' && now !== 'hash' ? Net.eitherKind(now, kind) : now || '', /^(?:script|global)$/i.test(left.scope));
+          };
+          if (x.left.type === 'array') {
+            // $a, $b = 1, 2 は、順に入る
+            const from = bare(x.right.type === 'pipeline' ? only(x.right) || x.right : x.right);
+            const each = from.type === 'array' && from.items.length === x.left.items.length ? from.items : null;
+            x.left.items.forEach((y, k) => put(y, kindOf(each ? each[k] : x.right, ctx)));
+          } else put(x.left, kindOf(x.right, ctx));
           visit(x.left, ctx);
           return;
         }
         case 'foreach': {
           visit(x.list, ctx);
           if (x.name) {
-            vars.set(x.name.name.toLowerCase(), kindOf(x.list, ctx));
+            setVar(x.name.name, kindOf(x.list, ctx));
             assigned.add(x.name.name.toLowerCase());
           }
-          visit(x.body, ctx);
+          branches([() => visit(x.body, ctx)], false);
           return;
         }
         case 'function': {
           const inner = { item: '', parent: null, func: x };
-          for (const p of x.params || []) visit(p, inner);
-          visit(x.body, inner);
+          apart(() => { for (const p of x.params || []) visit(p, inner); visit(x.body, inner); });
           return;
         }
+        case 'scriptblock':
+          if (open.has(x)) break;
+          apart(() => { for (const k of partsOf(x)) visit(k, ctx); });
+          return;
+        case 'parameter': {
+          for (const k of partsOf(x)) visit(k, ctx);
+          const type = (x.attrs || []).filter((t) => t.type === 'type' && (!t.args || !t.args.length)).map((t) => Net.kindOfType(t.name)).filter((k) => k !== undefined).pop();
+          if (x.name && x.name.name && (type !== undefined || x.value)) setVar(x.name.name, type !== undefined ? type : kindOf(x.value, ctx));
+          return;
+        }
+        case 'if': {
+          for (const c of x.clauses) visit(c.cond, ctx);
+          const runs = x.clauses.map((c) => () => visit(c.body, ctx));
+          branches(x.otherwise ? [...runs, () => visit(x.otherwise, ctx)] : runs, Boolean(x.otherwise));
+          return;
+        }
+        case 'switch': case 'while': case 'for':
+          branches([() => { for (const k of partsOf(x)) visit(k, ctx); }], false);
+          return;
         case 'try': {
           visit(x.body, ctx);
-          for (const c of x.catches) visit(c, { ...ctx, item: 'error' });
+          branches(x.catches.map((c) => () => visit(c, { ...ctx, item: 'error' })), false);
           visit(x.final, ctx);
           return;
         }

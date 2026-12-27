@@ -66,6 +66,11 @@ async function keys(t, what) {
   await press('戻すものがないとき', 'a^b\nc^d', 'Shift+Tab', 'a^b\nc^d');
   await press('ヒア文字列の中は動かさない', "^$a = @'\n  x\n'@\nb^", 'Tab', "^    $a = @'\n  x\n'@\n    b^");
   await press('ヒア文字列の中は戻さない', '^    $a = @"\n    x\n"@\n    b^', 'Shift+Tab', '^$a = @"\n    x\n"@\nb^');
+  await press('ヒア文字列の中の行の頭', "$a = @'\n^x\n'@", ['Tab', 'Escape'], "$a = @'\n^x\n'@");
+  await press('ヒア文字列の終わりの前', '$a = @"\nx\n^"@', ['Tab', 'Escape'], '$a = @"\nx\n^"@');
+  await press('何行にもわたる文字列の中の行の頭', "$a = 'x\n^y'", ['Tab', 'Escape'], "$a = 'x\n^y'");
+  await press('閉じていない文字列の中の行の頭', "$a = @'\nx\n^", ['Tab', 'Escape'], "$a = @'\nx\n^");
+  await press('文字列のすぐ後ろの行の頭', "$a = 'x\ny'\n^", 'Tab', "$a = 'x\ny'\n    ^");
   // 補完
   await press('1 つに決まる', 'Get-ChildItem -Rec^', 'Tab', 'Get-ChildItem -Recurse ^');
   await press('後ろに空白があるとき', 'Get-ChildI^ -Recurse', 'Tab', 'Get-ChildItem ^ -Recurse'.replace(' ^ ', ' ^'));
