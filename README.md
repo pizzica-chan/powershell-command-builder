@@ -95,3 +95,5 @@ node tools/shared/screen.js
 注意を足したり直したりしたときは、`tools/shared/warnings.txt` に試す入力と出るはずの注意を 1 行足し、Linux 版を隣のフォルダーに置いて `node tools/shared/warnings.js --both` を動かします。もう片方で「違う」と出た行が、横展開の漏れです。直すか、違いの列に理由か「未対応」を書いたら、`node tools/shared/files.js --copy` で表を写します。未対応の一覧は `--todo` で見られます。
 
 `tools/shared/files.txt` に並べたファイルは、両方で同じ中身にします。片方だけの違いは `own.js`、`own.css`、`tools/shared/app.js` に書きます。直したら `node tools/shared/files.js --copy` で写し、両方で `screen.js` を動かして、両方を push します。
+
+どちらかに push すると、GitHub Actions が、そのアプリのテスト（`node tools/shared/all.js`）と、もう片方の main とのずれを調べます（`.github/workflows/test.yml`）。同じ中身のファイルを変えたら、両方を 10 分以内に続けて push してください。順番はどちらが先でもかまいません。間に合わずに落ちたときは、もう片方を push してから、落ちた実行を GitHub の画面でやり直します（Re-run jobs）。`ui-script.js` と `screen.js` は、ここでは動かないので、手元で動かします。
