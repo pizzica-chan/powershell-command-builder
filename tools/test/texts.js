@@ -18,9 +18,10 @@ list.push(...[
   "Get-ADUser -Filter 'Enabled -eq $false' -Properties *", 'Import-Csv a.csv | ? { $_.n -gt 5 }', '#Requires -Version 7.0 -RunAsAdministrator\nls', ':a foreach ($i in 1..3) { continue a }', '(gi a).LastWriteTime = Get-Date', 'npm run build', 'git stash', 'winget install Git.Git',
   'Get-Content a.txt -Encoding utf8NoBOM', 'Set-Content a.txt \'x\' -Encoding Default', '$home = \'C:\\a\'', 'foreach ($pid in 1..3) { $pid }', 'Get-Process | Sort-Object @{e=\'CPU\';Descending=$true}, Name', 'Write-Host "a" + "b"', 'Join-Path a b c d', 'dir /s /b', 'kill -9 12', 'set A=1', 'echo %PATH%', '"C:\\Program Files\\a.exe"', 'C:\\Program Files\\a.exe -x', 'Get-ChildItem --recurse', '$t = $t -replace \'a\',\'b\' -replace \'c\'', 'Get-Process | ? { $_.MainWindowTitle }', 'Start-Process https://example.com', '\'a\',\'b\' | % ToUpper', 'Get-WinEvent -FilterHashtable @{ LogName', 'netsh advfirewall set allprofiles state off',
 ].map((x) => [x]));
+list.push(...fs.readFileSync(path.join(__dirname, 'cases.txt'), 'utf8').split('\n').slice(1).filter(Boolean).map((x) => [x]));
 for (const [src] of list) {
   const r = globalThis.CmdletExplain.explain(src);
-  lines.push(`# ${src.split('\n')[0]}`, `[${r.effect.level || r.effect.summary || Object.values(r.effect)[0]}]`);
+  lines.push(`# ${src.split('\n')[0]}`, `[${r.effect ? r.effect.level : '-'}]`);
   walk(r.steps, 0);
   for (const e of r.errors) lines.push(`誤り: ${plain(e.message)}`);
   for (const w of r.warnings) lines.push(`${w.level}: ${plain(w.text)}`);

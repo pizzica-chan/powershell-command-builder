@@ -179,6 +179,7 @@
       Lines | 行数
       Words | 単語の数
       Characters | 文字の数
+      StandardDeviation | 標準偏差
     `),
     command: table(`
       Name | 名前
@@ -348,7 +349,7 @@
 
   // 型に付いているメソッド（::）。1 つ目が判定（r 参照のみ、s 中だけ、c 変更あり）、2 つ目が説明。{1} は引数、{*} はすべて
   const STATIC = table(`
-    math::round | r | {1} を[2:、小数点以下 {2} 桁で]丸める
+    math::round | r | {1} を[2:、小数点以下 {2} 桁で]丸める[!2:（ちょうど半分のときは、偶数のほうに）]
     math::floor | r | {1} の小数点以下を切り捨てる
     math::ceiling | r | {1} の小数点以下を切り上げる
     math::truncate | r | {1} の小数点以下を取り除く
@@ -361,8 +362,8 @@
     math::sign | r | {1} が正か負かを調べる
     string::isnullorempty | r | {1} が空かを調べる
     string::isnullorwhitespace | r | {1} が空か、空白だけかを調べる
-    string::join | r | {2} を {1} でつないで、1 つの文字列にする
-    string::format | r | {1} の形に当てはめる
+    string::join | r | {2+} を {1} でつないで、1 つの文字列にする
+    string::format | r | [2:{2+} を、]{1} の形に当てはめる
     string::concat | r | {*} をつなぐ
     string::compare | r | {1} と {2} を比べる
     datetime::now | r | 今の日時
@@ -379,7 +380,7 @@
     guid::newguid | r | 重ならない ID を新しく作る
     guid::empty | r | 空の ID
     environment::getenvironmentvariable | r | 環境変数 {1} [2:（範囲は {2}）]の値を取り出す
-    environment::setenvironmentvariable | c | 環境変数 {1} を {2} にする[3:（範囲は {3}）]
+    environment::setenvironmentvariable | c | 環境変数 {1} を {2} にする[3:（範囲は {3}）][!3:（この PowerShell の中だけ）]
     environment::getfolderpath | r | 特別なフォルダー {1} の場所を調べる
     environment::newline | r | 改行
     runtime.interopservices.marshal::securestringtobstr | s | 暗号化した文字列 {1} を、読める形でメモリに置く
@@ -392,7 +393,7 @@
     environment::osversion | r | OS の版
     environment::processorcount | r | CPU の数
     environment::currentdirectory | r | .NET での今いる場所
-    environment::exit | s | PowerShell を終える
+    environment::exit | s | PowerShell を終える[1:（終了コードは {1}）]
     io.path::combine | r | {*} をつないで、1 つの場所にする
     io.path::getfilename | r | {1} のファイル名の部分を取り出す
     io.path::getfilenamewithoutextension | r | {1} の、拡張子を除いたファイル名を取り出す
@@ -499,11 +500,11 @@
     ToString | r | {0} を[1: {1} の形の]文字列にする
     ToUpper | r | {0} を大文字にする
     ToLower | r | {0} を小文字にする
-    Trim | r | {0} の前後の[1: {1} を][!1:空白を]取り除く
-    TrimStart | r | {0} のはじめの[1: {1} を][!1:空白を]取り除く
-    TrimEnd | r | {0} の終わりの[1: {1} を][!1:空白を]取り除く
+    Trim | r | {0} の前後の[1:、{1} に入っている文字を][!1:空白を]取り除く
+    TrimStart | r | {0} のはじめの[1:、{1} に入っている文字を][!1:空白を]取り除く
+    TrimEnd | r | {0} の終わりの[1:、{1} に入っている文字を][!1:空白を]取り除く
     Split | r | {0} を[1: {1} で][!1:空白で]分ける
-    Replace | r | {0} の中の {1} を {2} に置き換える
+    Replace | r | {0} の中の {1} を {2} に置き換える（大文字と小文字を区別する）
     Substring | r | {0} の {1} 文字目（0 から数える）から[2: {2} 文字][!2:後ろ]を取り出す
     IndexOf | r | {0} の中で、{1} がはじめに出てくる位置を調べる
     LastIndexOf | r | {0} の中で、{1} が最後に出てくる位置を調べる

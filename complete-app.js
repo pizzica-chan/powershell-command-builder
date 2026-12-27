@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { h, rich, touch } = window.Dom;
+  const { h, rich, isTouch } = window.Dom;
   const { complete } = window.CommandComplete;
   // 一度に並べる数。これより多いときは、続けて打って絞ってもらう
   const MAX = 200;
@@ -22,6 +22,7 @@
     const box = h('div', { class: 'complete', hidden: true }, count, list, foot);
     input.parentElement.append(box);
     input.setAttribute('aria-controls', 'complete-list');
+    input.setAttribute('aria-autocomplete', 'list');
     // 押しても、入力欄を選んだままにする
     box.addEventListener('mousedown', (e) => e.preventDefault());
 
@@ -41,7 +42,7 @@
         h('code', { text: x.show }), h('span', { html: rich(x.desc) }))));
       list.hidden = !items.length;
       list.scrollTop = 0;
-      foot.textContent = `${items.length && r.note ? `${r.note}。` : ''}${touch ? (items.length ? '押すと入ります' : '') : items.length ? 'Tab か ↑↓ で選んで、Enter で入れます。Esc で閉じます' : 'Esc を押してから Tab を押すと、次の欄へ移れます'}`;
+      foot.textContent = `${items.length && r.note ? `${r.note}。` : ''}${isTouch() ? (items.length ? '押すと入ります' : '') : items.length ? 'Tab か ↑↓ で選んで、Enter で入れます。Esc で閉じます' : 'Esc を押してから Tab を押すと、次の欄へ移れます'}`;
       foot.hidden = !foot.textContent;
       box.hidden = false;
       input.removeAttribute('aria-activedescendant');
@@ -67,27 +68,30 @@
       writing = false;
     }
     // 候補の 1 つを入れる
-    /** @param {any} r @param {number} at @param {any} x */
-    function put(r, at, x) {
+    /** @param {any} r @param {any} x */
+    function put(r, x) {
       // すぐ後ろに空白があるときは、足さずに、その先へ進む
-      const skip = x.tail === ' ' && input.value[at] === ' ' ? 1 : 0;
-      write(r.start, at, x.text + (skip ? '' : x.tail));
+      const end = Math.max(r.end, input.selectionEnd);
+      const skip = x.tail === ' ' && input.value[end] === ' ' ? 1 : 0;
+      write(r.start, end, x.text + (skip ? '' : x.tail));
       if (skip) input.setSelectionRange(input.selectionStart + 1, input.selectionStart + 1);
     }
     /** @param {number} k */
     function choose(k) {
-      const { r, at } = open;
+      const { r } = open;
       close();
-      put(r, at, r.items[k]);
+      put(r, r.items[k]);
       input.focus({ preventScroll: true });
     }
 
     const look = () => complete(input.value, input.selectionStart);
-    function run() {
+    // ボタンで開いたときは、候補が 1 つでも、入れる前に見せる
+    /** @param {boolean} [ask] */
+    function run(ask = false) {
       const at = input.selectionStart;
       const r = look();
-      if (r.items.length === 1) { put(r, at, r.items[0]); return; }
-      if (r.common.length > r.prefix.length) {
+      if (r.items.length === 1 && !ask) { put(r, r.items[0]); return; }
+      if (r.end === at && input.selectionEnd === at && r.common.length > r.prefix.length) {
         write(r.start, at, r.common);
         show(look(), input.selectionStart);
       } else show(r, at);
@@ -96,7 +100,8 @@
     input.addEventListener('keydown', (e) => {
       if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === 'Tab') {
-        if (open && open.r.items.length) { e.preventDefault(); move(e.shiftKey ? -1 : 1); return; }
+        // まだ何も選んでいないときの Shift+Tab は、前の欄へ移る、普通の動きにする
+        if (open && open.r.items.length && !(e.shiftKey && open.pick < 0)) { e.preventDefault(); move(e.shiftKey ? -1 : 1); return; }
         if (e.shiftKey || !ready || !input.value.trim() || input.selectionStart !== input.selectionEnd) { close(); return; }
         e.preventDefault();
         run();
@@ -125,7 +130,7 @@
     button.addEventListener('click', () => {
       const shown = Boolean(open);
       input.focus({ preventScroll: true });
-      if (shown) close(); else run();
+      if (shown) close(); else run(true);
     });
   }
 

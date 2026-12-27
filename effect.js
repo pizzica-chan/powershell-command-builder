@@ -18,7 +18,8 @@
 
   function make(a, P) {
     const say = (c) => P.tidy(a.say(c));
-    const isOn = (b) => b && (!b.value || !(b.value.type === 'var' && /^false$/i.test(b.value.name)));
+    // 変数で決めるスイッチは、値が分からないので、付いていないものとみなす
+    const isOn = (b) => a.truth(b) === true;
 
     // PowerShell の中だけの場所（環境変数、変数、別名、関数）か
     function inShell(c) {
@@ -46,11 +47,19 @@
           if ((low === 'invoke-webrequest' || low === 'invoke-restmethod')) {
             const m = get('Method') && literal(get('Method').value);
             if (get('OutFile')) return out('change', say(c));
+            if (get('CustomMethod')) return /^(?:get|head|options)$/i.test(literal(get('CustomMethod').value) || '') ? out('read') : out('maybe', `${say(c)}（送った先で何かが変わることがある）`);
             if (get('Method') ? !/^(?:get|head|options|trace|default)$/i.test(m || '') : get('Body') || get('Form') || get('InFile')) return out('maybe', `${say(c)}（送った先で何かが変わることがある）`);
             return out('read');
           }
           if (low === 'invoke-cimmethod' && get('MethodName') && /^(?:Get|Is|Find|Query)[A-Z]/.test(literal(get('MethodName').value) || '')) return out('read');
           if (info.effect === 'c' && inShell(c) && /-(?:Item|Content|ItemProperty)$/.test(c.name) && c.name !== 'Copy-Item') return out('shell', say(c));
+          // -Scope Process なら、この PowerShell の中だけ
+          if (low === 'set-executionpolicy' && get('Scope') && /^process$/i.test(a.text(get('Scope').value) || '')) return out('shell', say(c));
+          const run = root.CmdletShellCall.ofText(c, a);
+          if (run) {
+            const e = run.inner.effect;
+            return !e ? out('maybe', say(c)) : { level: e.level === 'read' || e.level === 'shell' ? e.level : e.level, what: e.level === 'read' ? [] : e.what.length ? [e.what.join('、')] : [say(c)] };
+          }
           if (low === 'new-object' && get('ComObject')) return out('maybe', say(c));
           if (low === 'remove-psdrive' || low === 'new-psdrive') return isOn(get('Persist')) ? out('change', say(c)) : out('shell', say(c));
           if (low === 'repair-volume' && isOn(get('Scan'))) return out('read');
@@ -58,7 +67,7 @@
             const m = get('MemberName');
             if (m && literal(m.value)) {
               const e = root.NetText.METHODS.get(literal(m.value).toLowerCase());
-              if (e && e[0] === 'c') return out('change', `受け取ったもの 1 つずつに \u0001${literal(m.value)}\u0002 をする`);
+              if (e && e[0] !== 'r' && !(e[0] === 's' && /^(?:add|remove|clear|sort|reverse)$/i.test(literal(m.value)))) return out(NAMES[e[0]], `受け取ったもの 1 つずつに \u0001${literal(m.value)}\u0002 をする`);
             }
             return out('read');
           }
@@ -83,7 +92,7 @@
 
     // コマンドではない所（書き込み、.NET の呼び出し、変数）の変更
     function parts(x, out, inFunc) {
-      if (x.type === 'function') {
+      if (x.type === 'function' || x.type === 'class') {
         // 関数は、作るだけでは中身が動かない
         out.push({ level: 'shell', text: x.kind === 'class' ? '' : `関数 \u0001${x.name}\u0002 を作る` });
         return;
@@ -93,14 +102,23 @@
         if (c) {
           const r = own(c);
           out.push({ level: r.level, text: r.what[0] || '', c });
-          if (c.func && !inFunc.has(c.func)) parts(c.func.body, out, new Set([...inFunc, c.func]));
+          // 作る前に呼び出した関数は、動かない
+          if (c.func && !c.early && !inFunc.has(c.func)) parts(c.func.body, out, new Set([...inFunc, c.func]));
         }
       }
       if (x.type === 'redir' && x.op.startsWith('>') && x.op !== '>&') {
         const t = bare(x.target);
         if (!(t && t.type === 'var' && /^null$/i.test(t.name))) out.push({ level: 'change', text: !x.target ? 'ファイルに書き込む' : x.op === '>>' ? `${P.noun(x.target)} の終わりに書き足す` : `${P.noun(x.target)} に書き込む（もとの中身は消える）` });
       }
+      // $sb = { … } は、入れただけでは中身が動かない。& $sb のように使ったときに数える
+      if (x.type === 'var' && !x.scope && a.blocks.has(x.name.toLowerCase())) {
+        const b = a.blocks.get(x.name.toLowerCase());
+        if (!inFunc.has(b)) for (const k of kidsOf(b)) parts(k, out, new Set([...inFunc, b]));
+        return;
+      }
       if (x.type === 'assign') {
+        const y = x.right && x.right.type === 'pipeline' && bare(only(x.right));
+        if (y && y.type === 'scriptblock') { out.push({ level: 'shell', text: '', quiet: true }); return; }
         let left = x.left;
         while (left && left.type === 'cast') left = left.child;
         const v = left && left.type === 'var';

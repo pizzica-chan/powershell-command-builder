@@ -19,6 +19,7 @@
     ping | r | 相手に ping を送り、つながるかを調べる
     > -t\\b.*?([\\w.:-]*[\\w])$ | r | {1} に ping を送り続ける（Ctrl+C で止める）
     > -t\\b | r | 相手に ping を送り続ける（Ctrl+C で止める）
+    > (?:^|\\s)-n\\s+(\\d+)\\s+(?:.*\\s)?([^\\s/-]\\S*)$|(?:^|\\s)([^\\s/-]\\S*)\\s+-n\\s+(\\d+)$ | r | {2|3} に ping を {1|4} 回送り、つながるかを調べる
     > (?:^|\\s)([^\\s/-]\\S*\\.\\S+|localhost|::1)$|^([^\\s/-]\\S*)(?:\\s+-\\w.*)?$ | r | {1|2} に ping を送り、つながるかを調べる
     tracert | r | 相手までの経路を調べる
     > (?:^|\\s)([^\\s/-]\\S*)$ | r | {1} までの経路を調べる
@@ -28,7 +29,7 @@
     > ^([^\\s-]\\S*)\\s+(\\S+)$ | r | {1} の IP アドレスを、DNS サーバー {2} に聞く
     > ^([^\\s-]\\S*)$ | r | {1} の IP アドレスを調べる（DNS）
     netstat | r | 通信の接続の一覧を出す
-    > ^-\\w*[ab]\\w*o|^-\\w*o\\w*a | r | 通信の接続と待ち受けているポートを、使っているプロセス ID と一緒に出す
+    > (?=.*-\\w*[ab]).*-\\w*o | r | 通信の接続と待ち受けているポートを、使っているプロセス ID と一緒に出す
     arp | r | IP アドレスと MAC アドレスの対応を出す
     > ^[/-]d\\b | c | IP アドレスと MAC アドレスの対応を消す
     > ^[/-]s\\b | c | IP アドレスと MAC アドレスの対応を足す
@@ -61,8 +62,11 @@
     > (?=.*[/-]r\\b).*[/-]t\\s+0*([1-9]\\d*) | c | {1} 秒後に、パソコンを再起動する
     > (?=.*[/-]s\\b).*[/-]t\\s+0*([1-9]\\d*) | c | {1} 秒後に、パソコンの電源を切る
     > ^[/-]a\\b | c | 予約したシャットダウンを取り消す
-    > [/-]r\\b | c | パソコンを再起動する
-    > [/-]s\\b | c | パソコンの電源を切る
+    > [/-](?:r|g|fw|o)\\b.*[/-]t\\s+0+(?:\\s|$)|[/-]t\\s+0+\\b.*[/-](?:r|g)\\b | c | すぐに、パソコンを再起動する
+    > [/-]s\\b.*[/-]t\\s+0+(?:\\s|$)|[/-]t\\s+0+\\b.*[/-]s\\b|[/-]p\\b | c | すぐに、パソコンの電源を切る
+    > [/-](?:r|g)\\b | c | 少し待ってから（ふつうは 30 秒後）、パソコンを再起動する
+    > [/-]s\\b | c | 少し待ってから（ふつうは 30 秒後）、パソコンの電源を切る
+    > [/-]o\\b | c | 起動のしかたを選ぶ画面を出して、再起動する
     > [/-]l\\b | c | サインアウトする
     > [/-]h\\b | c | 休止状態にする
     logoff | c | サインアウトする
@@ -76,7 +80,7 @@
     icacls | m | ファイルやフォルダーのアクセス権を調べるか、変える
     > [/-](?:grant|deny|remove|inheritance|reset|setowner|restore|setintegritylevel)\\b | c | ファイルやフォルダーのアクセス権を変える
     > [/-]save\\b | c | アクセス権をファイルに保存する
-    > ^\\S+$ | r | {0} のアクセス権を出す
+    > ^(?:\\S+|"[^"]*"|'[^']*')$ | r | {0} のアクセス権を出す
     takeown | c | ファイルやフォルダーの所有者を、自分にする
     > [/-]f\\s+(\\S+) | c | {1} の所有者を、自分にする
     attrib | m | ファイルの属性（読み取り専用や隠しファイルなど）を調べるか、変える
@@ -87,6 +91,7 @@
     mklink | c | リンクを作る（cmd だけの命令なので、PowerShell では cmd /c mklink と書く）
     > ^[/-]d\\s+(\\S+)\\s+(\\S+)$ | c | フォルダー {2} へのシンボリックリンク {1} を作る（cmd だけの命令なので、PowerShell では cmd /c mklink と書く）
     chkdsk | m | ドライブに問題がないかを調べる
+    > [/-]scan\\b | m | 使っているまま、ドライブに問題がないかを調べる
     > [/-][frbx]\\b | c | ドライブを調べて、問題を直す
     diskpart | m | ディスクの分け方を変える画面を開く
     format.com | c | ドライブをフォーマットする（中身はすべて消える）
@@ -106,7 +111,7 @@
     > ^(?:\\\\\\\\\\S+\\s+)?config\\s+(\\S+) | c | サービス {1} の設定を変える
     net | m | ユーザー、共有フォルダー、サービスなどを調べるか、変える
     > ^use\\b.*[/-]delete | c | 共有フォルダーとのつなぎを切る
-    > ^use\\s+\\S+\\s+\\\\ | c | 共有フォルダーをドライブにつなぐ
+    > ^use\\s+(?:\\S+\\s+)?\\\\ | c | 共有フォルダーにつなぐ
     > ^use$ | r | つないでいる共有フォルダーの一覧を出す
     > ^start\\s+(.+)$ | c | サービス {1} を始める
     > ^start$ | r | 動いているサービスの一覧を出す
@@ -161,6 +166,7 @@
     > ^(?:upgrade|update)\\b.*--all\\b | c | 入っているアプリを、すべて新しくする
     > ^(?:install|add)\\s+(?:.*(?:--id|-e|--exact)\\s+)?([^\\s-]\\S*) | c | アプリ {1} を入れる
     > ^(?:uninstall|remove|rm)\\s+(?:.*(?:--id|-e|--exact)\\s+)?([^\\s-]\\S*) | c | アプリ {1} を消す
+    > ^search\\s+(.+)$ | r | {1} という言葉でアプリを探す
     > ^(?:search|list|show|source\\s+list|--version|-v)\\b | r | アプリの情報を出す
     > ^(?:install|add)\\b | c | アプリを入れる
     > ^(?:upgrade|update)\\s+\\S | c | アプリを新しくする
@@ -199,6 +205,7 @@
     findstr | r | 文字を含む行を探す
     find.exe | r | 文字を含む行を探す
     sort.exe | r | 行を並べ替える
+    > [/-]o(?:utput)?\\s+(\\S+) | c | 行を並べ替えて、{1} に書き込む
     where.exe | r | プログラムのファイルがある場所を調べる
     > ^(\\w[\\w.*-]*)$ | r | プログラム {1} のファイルがある場所を調べる
     fc.exe | r | 2 つのファイルを比べる
@@ -219,13 +226,14 @@
     curl.exe | m | URL に要求を送り、返ってきたものを出す
     > (?:^|\\s)(?:-\\w*[oO]\\b|--output\\b|--remote-name\\b) | c | URL の中身を、ファイルに保存する
     > (?:^|\\s)(?:-X\\s*(?:POST|PUT|PATCH|DELETE)|--request\\s+(?:POST|PUT|PATCH|DELETE)|-d\\b|--data\\S*|-F\\b|-T\\b) | c | URL にデータを送る
+    > (?:^|\\s)(?:-\\w*I|--head)\\b | r | URL の中身は受け取らず、応答のヘッダーだけを出す
     > ^(?:-[sSiLkvIf]+\\s+)*['"]?https?://\\S+$ | r | URL の中身を取ってきて、画面に出す
     tar | m | ファイルをまとめるか、取り出す
-    > ^-?\\w*t\\w*f? | r | まとめたファイルの中身の一覧を出す
-    > ^-?\\w*x | c | まとめたファイルから取り出す
-    > ^-?\\w*c | c | ファイルを 1 つにまとめる
+    > ^(?:-?\\w*t\\w*f?|--list\\b) | r | まとめたファイルの中身の一覧を出す
+    > ^(?:-?\\w*x|--extract\\b) | c | まとめたファイルから取り出す
+    > ^(?:-?\\w*c|--create\\b) | c | ファイルを 1 つにまとめる
     ssh | m | 別のパソコンに入って操作する
-    > ^([^\\s-]\\S*)$ | m | {1} に入って操作する（SSH）
+    > ^(?:-(?:p|i|l|L|R|D|J|o)\\s*\\S+\\s+|-[A-Za-z]+\\s+)*([^\\s-]\\S*)$ | m | {1} に入って操作する（SSH）
     > ^([^\\s-]\\S*)\\s+(.+)$ | m | {1} に入って、{2} を動かす（SSH）
     ssh-keygen | c | SSH の鍵を作る
     scp | c | 別のパソコンとのあいだで、ファイルをコピーする
@@ -278,16 +286,20 @@
     > ^(?:container\\s+)?stop\\b | c | コンテナを止める
     > ^(?:container\\s+)?(?:start|restart)\\b | c | コンテナを動かす
     > ^(?:ps|images|logs|inspect|stats|top|version|info|port|history|search|container\\s+ls|image\\s+ls|volume\\s+ls|network\\s+ls|compose\\s+(?:ps|logs|config))\\b | r | コンテナやイメージの情報を出す
-    > ^(?:rm|rmi|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
+    > ^(?:rm|rmi|network\\s+(?:rm|prune)|system\\s+prune|volume\\s+rm|image\\s+prune|container\\s+prune|volume\\s+prune)\\b | c | コンテナやイメージなどを消す
     > ^(?:run|start|stop|restart|kill|pull|push|build|exec|compose|cp|tag|create|load|save)\\b | c | コンテナを動かすなどの操作をする
     kubectl | m | Kubernetes を操作する
     > ^(?:apply|create|replace|patch|edit|scale|set|label|annotate|rollout\\s+(?:restart|undo))\\b | c | Kubernetes の中身を変える
+    > ^exec\\b | m | 動いているコンテナの中で、コマンドを動かす
+    > ^port-forward\\b | m | このパソコンのポートを、Kubernetes の中につなぐ（Ctrl+C で止める）
+    > ^rollout\\s+(?:status|history)\\b | r | 入れ替えの進み具合を出す
     > ^delete\\b | c | Kubernetes の中のものを消す
     > ^(?:get|describe|logs|top|version|explain|cluster-info|api-resources)\\b | r | Kubernetes の状態を出す
     terraform | m | サーバーなどの構成を、ファイルに書いたとおりにする
     > ^apply\\b | c | ファイルに書いたとおりに、サーバーなどを作るか変える
     > ^destroy\\b | c | ファイルに書いてあるサーバーなどを、すべて消す
     > ^init\\b | c | 使い始める準備をする（必要な部品を取ってくる）
+    > ^plan\\b.*-out | c | 構成の変わる所を出して、ファイルに保存する
     > ^(?:plan|show|output|validate|version|providers)\\b | r | 構成の変わる所を出すなど、調べるだけのことをする
     az | m | Azure を操作する
     aws | m | AWS を操作する
@@ -331,7 +343,7 @@
     > ^-m\\s+venv\\s+(\\S+)$ | c | Python の仮想環境（このフォルダー専用の環境）を {1} に作る
     > ^-m\\s+pip\\s+(?:list|show|freeze|check)\\b | r | Python のパッケージの情報を出す
     > ^-m\\s+pip\\s+(?:install|uninstall)\\b | c | Python のパッケージを入れるか、消す
-    > ^-m\\s+http\\.server\\b | m | 今いるフォルダーの中を、ブラウザで見られるようにする
+    > ^-m\\s+http\\.server\\b | m | 今いるフォルダーの中を、ブラウザで見られるようにする（ほかのパソコンからも見えることがある）
     > ^-m\\s+(\\S+) | m | Python のモジュール {1} を動かす
     > ^-c\\b | m | 書いた Python のコードを動かす
     > ^([^\\s-]\\S*) | m | Python のスクリプト {1} を動かす
@@ -368,8 +380,13 @@
     mysql | m | MySQL に SQL を送る
     psql | m | PostgreSQL に SQL を送る
     ffmpeg | c | 動画や音声を変換する
+    > ^-(?:version|h|help|formats|codecs|encoders|decoders)\\b | r | ffmpeg の版や、使えるものの一覧を出す
+    > ^-i\\s+(?:"[^"]*"|\\S+)$ | r | 動画や音声の情報を出す
     7z | m | ファイルを圧縮するか、展開する
+    > ^[lt]\\b | r | 圧縮したファイルの中身の一覧を出すか、壊れていないかを調べる
+    > ^[axeud]\\b | c | ファイルを圧縮するか、展開する
     openssl | m | 証明書や鍵を作るか、調べる
+    > ^version\\b | r | openssl の版を出す
     make | m | 決めた手順でビルドする
     calc | r | 電卓を開く
     control | r | コントロールパネルを開く
@@ -381,6 +398,9 @@
     mspaint | r | ペイントを開く
     start.exe | m | アプリを開く
     subst | m | フォルダーに、ドライブの文字を付ける
+    > ^$ | r | 文字を付けたフォルダーの一覧を出す
+    > [/-]d\\b | c | 付けたドライブの文字を外す
+    > ^\\S+\\s+\\S | c | フォルダーに、ドライブの文字を付ける
     net1 | m | ユーザー、共有フォルダー、サービスなどを調べるか、変える
     nltest | m | ドメインとのつながりを調べる
     dsregcmd | m | 会社のアカウントとのつながりを調べるか、変える
@@ -392,8 +412,8 @@
     > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | テストのまとまり {1} を書く（Pester）
     Context | r | テストの中の、条件ごとのまとまりを書く（Pester）
     > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | 条件ごとのまとまり {1} を書く（Pester）
-    It | r | テストを 1 つ書く（Pester）
-    > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | r | テスト {1} を書く（Pester）
+    It | m | テストを 1 つ書く（Pester）
+    > ^(?:-Name\\s+)?("[^"]*"|'[^']*') | m | テスト {1} を書く（Pester）
     Should | r | 受け取った値が、書いた条件に合うかを確かめる（Pester）
     > ^-Not\\s+-(?:Be|BeExactly)\\s+(.+)$ | r | 受け取った値が {1} と違うかを確かめる（Pester）
     > ^-(?:Be|BeExactly)\\s+(.+)$ | r | 受け取った値が {1} と同じかを確かめる（Pester）

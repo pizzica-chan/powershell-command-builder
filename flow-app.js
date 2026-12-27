@@ -16,9 +16,10 @@
     const pickable = (el, s) => {
       el.classList.add('pickable');
       el.tabIndex = 0;
+      el.setAttribute('role', 'button');
       const go = (e) => { if (e.target.closest('button')) return; e.stopPropagation(); act.pick(el, s); };
       el.addEventListener('click', go);
-      el.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target === el) go(e); });
+      el.addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === el) { e.preventDefault(); go(e); } });
       return el;
     };
     // 続きの文を、パイプでつながった 1 つの箱にまとめる

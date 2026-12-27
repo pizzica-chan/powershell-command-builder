@@ -16,8 +16,10 @@
   // このアプリのファイルを読み込むタグなら、種類と名前。ほかのサイトのもの（配る所が足した計測など）は outside
   function tagOf(script, link) {
     const url = script === undefined ? attr(link, 'href') : attr(script, 'src');
-    const rel = script === undefined ? attr(link, 'rel') : '';
-    if (!url || url.startsWith('data:') || (script === undefined && !/^(?:icon|apple-touch-icon|stylesheet)$/.test(rel))) return null;
+    // shortcut icon のように、いくつも並べて書けて、大文字でも書ける
+    const rels = script === undefined ? attr(link, 'rel').toLowerCase().split(/\s+/) : [];
+    const rel = ['stylesheet', 'apple-touch-icon', 'icon'].find((x) => rels.includes(x)) || '';
+    if (!url || url.startsWith('data:') || (script === undefined && !rel)) return null;
     return { rel, name: url.replace(/^\.\//, '').replace(/\?.*$/, ''), outside: /^(?:[a-z]+:)?\/\//i.test(url) || url.startsWith('/cdn-cgi/') };
   }
 

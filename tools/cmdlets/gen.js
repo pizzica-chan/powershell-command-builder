@@ -214,7 +214,8 @@ for (const name of [...all.keys()].sort((a, b) => (a.toLowerCase() < b.toLowerCa
     if (pn === 'WhatIf') { should = true; continue; }
     if (pn === 'Confirm' && c.params.WhatIf) continue;
     const spec = Object.entries(p.sets || { __AllParameterSets: { pos: -1 } }).filter(([s]) => s === '__AllParameterSets' || sets.includes(s)).map(([s, v]) => `${letter(s)}${v.pos >= 0 ? v.pos : ''}${v.m ? '!' : ''}${v.vp ? '~' : ''}${v.vr ? '+' : ''}`).join('');
-    const only = c.five && c.seven ? (p.five && p.seven ? '' : p.five ? '5' : p.seven ? '7' : '') : '';
+    // ファイルの場所が決めて足す引数で、7 で増えたもの
+    const only = pn === 'FollowSymlink' ? '7' : c.five && c.seven ? (p.five && p.seven ? '' : p.five ? '5' : p.seven ? '7' : '') : '';
     const f = [pn, typeOf(p.type), spec === '*' ? '' : spec, p.aliases.filter((a) => a.toLowerCase() !== pn.toLowerCase()).join(' '), p.values.length > 60 ? '' : p.values.join(' '), only];
     while (f.length > 1 && f[f.length - 1] === '') f.pop();
     list.push(f.join('|'));

@@ -36,6 +36,48 @@
 
   const BUILT_IN = { mkdir: ['New-Item', ['ItemType', 'Directory']], help: ['Get-Help'], 'cd..': ['Set-Location', ['Path', '..']], 'cd\\': ['Set-Location', ['Path', '\\']] };
 
+  // 1 度だけ、決まった値を入れている変数。値が分かれば、書いたのと同じように判断できる
+  // texts は文字列、truths は $true と $false と $null、blocks は { }
+  function knownText(ast) {
+    const texts = new Map();
+    const truths = new Map();
+    const blocks = new Map();
+    const often = new Set();
+    const seen = new Set();
+    const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
+    root.PsParse.walk(ast, (x) => {
+      if (x.type === 'assign') {
+        let left = x.left;
+        while (left && left.type === 'cast') left = left.child;
+        for (const l of left && left.type === 'array' ? left.items : [left]) {
+          if (!l || l.type !== 'var') continue;
+          const low = l.name.toLowerCase();
+          const y = x.op === '=' && left === l && x.right && x.right.type === 'pipeline' ? bare(only(x.right)) : null;
+          if (seen.has(low) || !y) { drop(low); seen.add(low); continue; }
+          seen.add(low);
+          const t = truthOf(y);
+          if (y.type === 'scriptblock') blocks.set(low, y);
+          else if (t !== undefined && literal(y) === null) truths.set(low, t);
+          else if (literal(y) !== null) texts.set(low, literal(y));
+          else drop(low);
+        }
+      } else if (x.type === 'parameter' && x.name) drop(x.name.name);
+      else if (x.type === 'foreach' && x.name) drop(x.name.name);
+      else if (x.type === 'unary' && /^(?:\+\+|--)$/.test(x.op) && x.child && x.child.type === 'var') drop(x.child.name);
+    });
+    for (const n of often) for (const m of [texts, truths, blocks]) m.delete(n);
+    return { texts, truths, blocks };
+  }
+  // $true、$false、$null、数の、True か False か。決まらなければ undefined
+  function truthOf(v) {
+    const y = v && bare(v);
+    if (!y) return undefined;
+    if (y.type === 'var' && !y.scope && /^(?:true|false|null)$/i.test(y.name)) return /^true$/i.test(y.name);
+    if (y.type === 'number') return Number(y.text) !== 0;
+    if (y.type === 'unary' && /^(?:!|-?not)$/i.test(y.op)) { const t = truthOf(y.child); return t === undefined ? t : !t; }
+    return undefined;
+  }
+
   function analyze(src) {
     const tree = parse(src);
     const commands = [];
@@ -45,16 +87,32 @@
     const aliases = new Map(); // この入力で付けた別名
     const vars = new Map(); // 変数の名前（小文字） → 最後に入れたものの種類
     const assigned = new Set();
+    const gone = new Set(); // この入力で消した別名
+    const known = knownText(tree.ast); // 1 度だけ、決まった値を入れている変数
 
     (function find(x) {
       if (x.type === 'function' && x.kind !== 'class') funcs.set(String(x.name).toLowerCase().replace(/^(?:global|script|local|private):/, ''), x);
       for (const k of kidsOf(x)) find(k);
     }(tree.ast));
 
+    // 書いてある文字列か、決まった文字列を入れた変数の中身。分からなければ null
+    const text = (v) => { const y = v && bare(v); return !v ? null : literal(v) !== null ? literal(v) : y && y.type === 'var' && !y.scope && known.texts.has(y.name.toLowerCase()) ? known.texts.get(y.name.toLowerCase()) : null; };
+    // 値のない引数（スイッチ）と、True か False を書く引数の値。true、false、決まらなければ undefined。引数がなければ false
+    const truth = (b) => {
+      if (!b) return false;
+      if (!b.value) return true;
+      const y = bare(b.value);
+      const t = truthOf(y);
+      if (t !== undefined) return t;
+      if (y && y.type === 'string') return /^(?:true|1)$/i.test(literal(y) || '') ? true : /^(?:false|0)$/i.test(literal(y) || '') ? false : undefined;
+      return y && y.type === 'var' && !y.scope && known.truths.has(y.name.toLowerCase()) ? known.truths.get(y.name.toLowerCase()) : undefined;
+    };
+
     // コマンドの名前を調べる
     function resolve(node) {
       const n = node.name;
-      const word = n && n.type === 'string' ? literal(n) : null;
+      // & $cmd のように、決まった文字列を入れた変数で動かすときは、その中身で調べる
+      const word = n && n.type === 'string' ? literal(n) : n && node.inv ? text(n) : null;
       const out = { node, start: node.start, end: node.end, nameNode: n, word, kind: 'dynamic', name: '', alias: null, spec: null, info: null, native: null, bind: null, func: null, parent: null, pipe: null, at: 0, piped: false };
       if (node.inv === '.' && word !== null) out.dot = true;
       if (n && n.type === 'scriptblock') { out.kind = 'block'; return out; }
@@ -63,8 +121,11 @@
       const low = name.toLowerCase();
       if (funcs.has(low)) { out.kind = 'function'; out.func = funcs.get(low); out.name = out.func.name; return out; }
       if (aliases.has(low)) { out.alias = { to: aliases.get(low), own: true }; name = aliases.get(low); }
-      const std = out.alias ? null : Bind.aliases.get(low);
-      if (std) { out.alias = std; name = std.to; }
+      // 別名の別名も、たどる
+      for (let k = 0; k < 9 && out.alias && aliases.has(name.toLowerCase()); k++) name = aliases.get(name.toLowerCase());
+      const std = gone.has(low) ? null : Bind.aliases.get(out.alias ? name.toLowerCase() : low);
+      if (std) { if (!out.alias) out.alias = std; name = std.to; }
+      if (out.alias && out.alias.own && funcs.has(name.toLowerCase())) { out.kind = 'function'; out.func = funcs.get(name.toLowerCase()); out.name = out.func.name; return out; }
       // PowerShell に組み込まれている関数
       const made = BUILT_IN[name.toLowerCase()];
       if (made) { if (!out.alias || name.toLowerCase() !== out.alias.to.toLowerCase()) out.builtIn = name; name = made[0]; }
@@ -168,6 +229,8 @@
             c.before = before;
             c.getKind = kind;
             c.last = k === x.elems.length - 1;
+            // 関数は、作る前には呼び出せない
+            if (c.kind === 'function' && !ctx.func && c.func.start > c.start) c.early = true;
             commands.push(c);
             byNode.set(e, c);
             before = c;
@@ -183,7 +246,12 @@
             if (/^(?:set|new)-alias$/.test(low) && c.bind) {
               const n = c.bind.get('Name');
               const v = c.bind.get('Value');
-              if (n && v && literal(n.value) && literal(v.value)) aliases.set(literal(n.value).toLowerCase(), literal(v.value));
+              if (n && v && literal(n.value) && literal(v.value)) { aliases.set(literal(n.value).toLowerCase(), literal(v.value)); gone.delete(literal(n.value).toLowerCase()); }
+            }
+            if (/^remove-(?:alias|item)$/.test(low) && c.bind) {
+              const v = literal((c.bind.get('Name') || c.bind.get('Path') || c.bind.get('LiteralPath') || {}).value);
+              const m = v && (low === 'remove-alias' ? [v, v] : /^alias:[\\/]?(.+)$/i.exec(v));
+              if (m) { gone.add(m[1].toLowerCase()); aliases.delete(m[1].toLowerCase()); }
             }
             for (const name of ['OutVariable', 'PipelineVariable']) { const o = c.bind && c.bind.get(name); if (o && literal(o.value)) assigned.add(literal(o.value).replace(/^\+/, '').toLowerCase()); }
             if (Net.OUTPUT[low]) kind = Net.OUTPUT[low];
@@ -240,28 +308,7 @@
     // コマンドの中で直に使っている { } の中か
     // True か False だけが入る変数（[switch] と [bool] を付けたものと、$true、$false、Test-Path などの結果を入れたもの）
     const flags = new Set([...src.matchAll(/\[(?:switch|bool|boolean)\]\s*\$(\w+)|\$(\w+)\s*=\s*(?:\$(?:true|false)\b|Test-Path\b|[^\n;]*(?:-Quiet|\.(?:TcpTestSucceeded|Success|Exists|HasExited))\s*(?=[;\n}]|$))/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
-    // 1 度だけ、決まった文字列を入れている変数。値が分かれば、書いたのと同じように判断できる
-    const known = new Map();
-    const often = new Set();
-    root.PsParse.walk(tree.ast, (x) => {
-      const drop = (n) => { if (n) often.add(String(n).toLowerCase()); };
-      if (x.type === 'assign') {
-        let left = x.left;
-        while (left && left.type === 'cast') left = left.child;
-        for (const l of left && left.type === 'array' ? left.items : [left]) {
-          if (!l || l.type !== 'var') continue;
-          const low = l.name.toLowerCase();
-          const y = x.op === '=' && left === l && x.right && x.right.type === 'pipeline' ? only(x.right) : null;
-          if (known.has(low) || !y || literal(y) === null) drop(low); else known.set(low, literal(y));
-        }
-      } else if (x.type === 'parameter' && x.name) drop(x.name.name);
-      else if (x.type === 'foreach' && x.name) drop(x.name.name);
-      else if (x.type === 'unary' && /^(?:\+\+|--)$/.test(x.op) && x.child && x.child.type === 'var') drop(x.child.name);
-    });
-    for (const n of often) known.delete(n);
-    // 書いてある文字列か、決まった文字列を入れた変数の中身。分からなければ null
-    const text = (v) => { const y = v && bare(v); return !v ? null : literal(v) !== null ? literal(v) : y && y.type === 'var' && !y.scope && known.has(y.name.toLowerCase()) ? known.get(y.name.toLowerCase()) : null; };
-    return { src, tree, flags, text, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
+    return { src, tree, flags, text, truth, blocks: known.blocks, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
   }
 
   root.CmdletAnalyze = { analyze, literal, only, bare, isPath };

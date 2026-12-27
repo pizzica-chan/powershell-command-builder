@@ -38,9 +38,14 @@
     ['Mta', '', 0, 'もう 1 つの動かし方（MTA）にする'],
     ['Help', 'h ?', 0, '使い方を出す'],
   ];
+  // -NoP のように、途中まで書いた名前。2 つ以上に合うものは、動かない（-Co だけは -Command になる）
+  function part(low) {
+    const hits = OPTIONS.filter((o) => low.length > 1 && o[0].toLowerCase().startsWith(low));
+    return hits.length === 1 || (hits.length && /^(?:co|con?m|comm|comma|comman)/.test(low)) || /^(?:in|ou)/.test(low) ? hits[0] || null : null;
+  }
   function optionOf(name) {
     const low = name.toLowerCase();
-    return OPTIONS.find((o) => o[0].toLowerCase() === low || o[1].split(' ').includes(low)) || OPTIONS.find((o) => low.length > 1 && o[0].toLowerCase().startsWith(low)) || null;
+    return OPTIONS.find((o) => o[0].toLowerCase() === low || o[1].split(' ').includes(low)) || part(low);
   }
   function decode(text) {
     try {
@@ -51,7 +56,70 @@
     } catch { return ''; }
   }
 
+  // cmd に組み込まれている命令。名前 | 変更が起きるか | 説明 | 注意の重さと文
+  const CMD = {
+    del: ['c', (o, t) => `${t} を${/\/s\b/i.test(o) ? '、中のフォルダーのものまで' : ''}消す`, (o) => (/\/s\b/i.test(o) ? ['danger', 'フォルダーの中のファイルを、中のフォルダーのものまで消します。ごみ箱には入らず、元に戻せません'] : ['caution', '消したファイルはごみ箱に入らず、元に戻せません'])],
+    rd: ['c', (o, t) => `フォルダー ${t} を${/\/s\b/i.test(o) ? '、中のものごと' : ''}消す`, (o) => (/\/s\b/i.test(o) ? ['danger', 'フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません'] : null)],
+    copy: ['c', () => 'ファイルをコピーする'], move: ['c', () => 'ファイルを移す'], ren: ['c', () => '名前を変える'], md: ['c', (o, t) => `フォルダー ${t} を作る`], mklink: ['c', () => 'リンクを作る'],
+    dir: ['r', () => 'ファイルとフォルダーの一覧を出す'], type: ['r', (o, t) => `${t} の中身を出す`], echo: ['r', () => '文字を出す'], ver: ['r', () => 'Windows の版を出す'], vol: ['r', () => 'ドライブの名前を出す'], cd: ['r', () => 'フォルダーを移る'], cls: ['r', () => '画面を消してきれいにする'], pause: ['r', () => 'キーが押されるまで待つ'], set: ['r', () => '環境変数を出すか、変える（その cmd の中だけ）'], exit: ['r', () => '終わる'], assoc: ['m', () => '拡張子とアプリの関係を出すか、変える'], ftype: ['m', () => '開くアプリを出すか、変える'],
+  };
+  Object.assign(CMD, { erase: CMD.del, rmdir: CMD.rd, rename: CMD.ren, mkdir: CMD.md, chdir: CMD.cd });
+  // cmd の 1 行を、& と && と || と | で分けて、1 つずつ調べる
+  function cmdLine(line) {
+    const parts = [''];
+    let quoted = false;
+    for (let k = 0; k < line.length; k++) {
+      const ch = line[k];
+      if (ch === '^' && !quoted) { parts[parts.length - 1] += line[k + 1] || ''; k++; continue; }
+      if (ch === '"') quoted = !quoted;
+      if (!quoted && (ch === '|' || (ch === '&' && line[k - 1] !== '>'))) { if (parts[parts.length - 1]) parts.push(''); } else parts[parts.length - 1] += ch;
+    }
+    return parts.map((p) => p.trim().replace(/^@?\(?\s*/, '')).filter(Boolean).map((p) => {
+      const m = /^"([^"]+)"|^[^\s/"]+/.exec(p);
+      if (!m) return { effect: 'm', text: '', warnings: [] };
+      const name = (m[1] || m[0]).toLowerCase();
+      const rest = p.slice(m[0].length).trim();
+      const writes = /(?:^|[^>\d&])\d?>{1,2}\s*(?!nul\b|&)(\S+)/i.exec(rest);
+      const target = (rest.replace(/\d?>{1,2}.*$/, '').match(/"[^"]*"|[^\s"]+/g) || []).filter((x) => !/^\//.test(x)).map((x) => q(x)).join('、') || '…';
+      const own = Object.prototype.hasOwnProperty.call(CMD, name) ? CMD[name] : null;
+      let out;
+      if (own) {
+        const w = own[2] && own[2](rest);
+        out = { effect: own[0], text: own[1](rest, target), warnings: w ? [{ level: w[0], text: w[1] }] : [] };
+      } else {
+        const native = root.CmdletDict.nativeOf(name);
+        const f = native && !/^(?:cmd|powershell|pwsh)$/.test(native.name) ? root.CmdletDict.nativeForm(native, rest) : null;
+        out = f ? { effect: f.effect, text: f.text, warnings: root.CmdletDanger.nativeRules(native.name, rest) } : { effect: 'm', text: '', warnings: [] };
+      }
+      if (writes) { out.effect = 'c'; out.text = `${out.text ? `${out.text}、` : ''}結果を ${q(writes[1])} に書き込む`; }
+      return out;
+    });
+  }
+
   const cache = new WeakMap();
+  // 決まった文字列をコマンドとして動かす形（Invoke-Expression "…"、Start-Process cmd -ArgumentList "/c …"）。{ inner, code }
+  function ofText(c, a) {
+    if (c.kind !== 'cmdlet' || !/^(?:Invoke-Expression|Start-Process)$/.test(c.name)) return null;
+    if (!cache.has(c)) {
+      cache.set(c, null);
+      const get = (n) => c.bind.get(n) && c.bind.get(n).value;
+      let code = null;
+      if (c.name === 'Invoke-Expression') {
+        code = a.text(get('Command'));
+        // 'コマンド' | iex
+        const e = c.piped && c.at === 1 && c.pipe.elems[0];
+        if (!get('Command') && e && e.type === 'cmdexpr') code = a.text(e.expr);
+      } else {
+        const file = a.text(get('FilePath'));
+        const v = root.CmdletAnalyze.bare(get('ArgumentList'));
+        const list = !v ? [] : v.type === 'array' ? v.items : [v];
+        const words = list.map((x) => a.text(x));
+        if (file && words.length && !words.includes(null) && /^(?:.*[\\/])?(?:cmd|powershell|pwsh)(?:\.exe)?$/i.test(file)) code = `${file.replace(/^.*[\\/]/, '')} ${words.join(' ')}`;
+      }
+      if (code && code.trim()) cache.set(c, { code, inner: root.CmdletExplain.explain(code) });
+    }
+    return cache.get(c);
+  }
   function of(c, a) {
     if (!c.native || !/^(?:powershell|pwsh|cmd)$/.test(c.native.name) || !c.node.args.length) return null;
     if (!cache.has(c)) cache.set(c, c.native.name === 'cmd' ? cmd(c, a) : shell(c, a));
@@ -66,8 +134,12 @@
     const one = args.length === k + 2 ? root.CmdletAnalyze.literal(args[k + 1]) : null;
     const text = q(one === null ? a.src.slice(from.start, from.end) : one);
     const stay = /k$/i.test(a.textOf(args[k]));
-    const line = `コマンドプロンプト（cmd）で ${text} を動かす${stay ? '（終わっても閉じない）' : ''}`;
-    return { text: line, effect: 'm', what: line, inner: null, at: null, lost: null, rows: [...args.slice(0, k).map((x) => ({ start: x.start, end: x.end, text: 'オプション' })), { start: args[k].start, end: args[k].end, text: stay ? '後ろの命令を動かしたあとも、閉じずに残る' : '後ろの命令を動かして、終わる' }, { ...from, text: 'コマンドプロンプトで動かす命令' }] };
+    // cmd /c "…" の外側の " " は、cmd が外す
+    const list = cmdLine(one === null ? a.src.slice(from.start, from.end) : one.replace(/^"(.*)"$/, '$1'));
+    const said = list.map((x) => x.text).filter(Boolean);
+    const line = `コマンドプロンプト（cmd）で ${text} を動かす${said.length ? `（${said.slice(0, 4).join('。')}）` : ''}${stay ? '（終わっても閉じない）' : ''}`;
+    const effect = ['c', 'm', 'r'].find((e) => list.some((x) => x.effect === e)) || 'm';
+    return { text: line, effect, what: effect === 'r' ? '' : line, warnings: list.flatMap((x) => x.warnings), inner: null, at: null, lost: null, rows: [...args.slice(0, k).map((x) => ({ start: x.start, end: x.end, text: 'オプション' })), { start: args[k].start, end: args[k].end, text: stay ? '後ろの命令を動かしたあとも、閉じずに残る' : '後ろの命令を動かして、終わる' }, { ...from, text: 'コマンドプロンプトで動かす命令' }] };
   }
 
   function shell(c, a) {
@@ -80,15 +152,17 @@
     let from = null; // -Command の範囲
     let source = null; // 中で動かすコマンド
     let lost = null;
+    let vague = null; // 途中まで書いた名前が、2 つ以上に合うもの
     let block = null;
     let info = '';
     let encoded = false;
+    let stdin = false; // 動かすコマンドを、パイプで受け取る
     for (let k = 0; k < args.length; k++) {
       const x = args[k];
       const raw = a.textOf(x);
       const m = x.type === 'param' ? [raw, x.name] : /^\/(\w+)$/.exec(raw);
       let o = m && optionOf(m[1]);
-      if (m && !o) { rows.push({ start: x.start, end: x.end, text: 'オプション' }); continue; }
+      if (m && !o) { if (!vague && x.type === 'param') vague = { node: x, near: OPTIONS.map((p) => p[0]).filter((p) => p.toLowerCase().startsWith(m[1].toLowerCase())) }; rows.push({ start: x.start, end: x.end, text: 'オプション' }); continue; }
       // 名前を書かないと、5.1 は -Command、7 は -File とみなす
       const bare = !o;
       if (bare) o = optionOf(c.native.name === 'pwsh' && x.type !== 'scriptblock' ? 'File' : 'Command');
@@ -101,6 +175,7 @@
         const alone = v === args[args.length - 1];
         if (alone && v.type === 'scriptblock') block = v;
         else source = alone && v.type === 'string' && v.kind !== 'bare' ? literal(v) : a.src.slice(from.start, from.end);
+        if (source !== null && source.trim() === '-') { source = null; stdin = true; }
         if (source === null) lost = /\$(?:_|PSItem)\b/i.exec(a.textOf(v));
         rows.push({ ...from, text: '動かすコマンド' });
         break;
@@ -126,9 +201,10 @@
       if (/^(?:Version|Help)$/.test(o[0]) && !five) info = o[0] === 'Help' ? `${name} の使い方を出す` : `${name} の版を出す`;
     }
     const tail = more.map((t) => `（${t}）`).join('');
-    const base = { rows, lost, encoded, inner: null, at: null, block };
+    const base = { rows, lost, vague, encoded, inner: null, at: null, block };
     if (info) return { ...base, text: info, effect: 'r', what: '' };
     if (script) { const text = `${name} で、スクリプト ${q(literal(script) || a.textOf(script))} を動かす${tail}`; return { ...base, text, effect: 'm', what: text }; }
+    if (stdin) { const text = `${name} で、受け取った文字を、コマンドとして動かす${tail}`; return { ...base, text, effect: 'm', what: text, stdin }; }
     if (block) return { ...base, text: `${name} で、次のコマンドを動かす${tail}`, effect: 'r', what: '' };
     if (source) {
       const inner = root.CmdletExplain.explain(source);
@@ -140,5 +216,5 @@
     return { ...base, text, effect: 'm', what: text };
   }
 
-  root.CmdletShellCall = { of };
+  root.CmdletShellCall = { of, ofText };
 }(typeof window === 'undefined' ? globalThis : window));

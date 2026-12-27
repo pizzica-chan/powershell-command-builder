@@ -15,17 +15,38 @@
   const view = h('div', { class: 'editor-view script-view', 'aria-hidden': 'true' });
   const input = h('textarea', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'スクリプト', placeholder: 'ここに .ps1 の中身を貼り付ける' });
 
+  // 1 文字ごとの色の名前。painted は、それを作ったときのスクリプト
+  let marks = [];
+  let painted = '';
   function paint() {
     const src = input.value;
     const kind = tokenKinds(now, src.length);
     const bad = badMarks(now.errors, src.length);
     const sub = subMarks(now.subs, src.length);
+    marks = kind.map((k, i) => [k && `tok-${k}`, sub[i], bad[i] && 'err'].filter(Boolean).join(' '));
+    painted = src;
+    lines(src);
+  }
+  // 解析し直す前に、打った文字だけを先に出す。色は、変わった所の前と後ろのものをそのまま使う
+  function paintSoon() {
+    const src = input.value;
+    const most = Math.min(src.length, painted.length);
+    let a = 0;
+    while (a < most && src[a] === painted[a]) a++;
+    let b = 0;
+    while (b < most - a && src[src.length - 1 - b] === painted[painted.length - 1 - b]) b++;
+    marks = [...marks.slice(0, a), ...new Array(src.length - a - b).fill(marks[a - 1] || ''), ...marks.slice(painted.length - b)];
+    painted = src;
+    chosen = null;
+    lines(src);
+  }
+  function lines(src) {
     let at = 0;
     view.innerHTML = src.split('\n').map((l) => {
       const from = at;
       at += l.length + 1;
       const hl = chosen && chosen.start < at && from < chosen.end;
-      return `<div class="ln${hl ? ' hl' : ''}">${l ? paintText(l, (i) => [kind[from + i] && `tok-${kind[from + i]}`, sub[from + i], bad[from + i] && 'err'].filter(Boolean).join(' ')) : esc(' ')}</div>`;
+      return `<div class="ln${hl ? ' hl' : ''}">${l ? paintText(l, (i) => marks[from + i]) : esc(' ')}</div>`;
     }).join('');
     input.style.height = 'auto';
     input.style.height = `${input.scrollHeight + 2}px`;
@@ -61,7 +82,9 @@
   }
 
   function render() {
-    try { now = explain(input.value); } catch (e) {
+    timer = 0;
+    // 説明の中でコードの始まりと終わりに使う文字は、入力にあれば空白として読む
+    try { now = explain(input.value.replace(/[\u0001\u0002]/g, ' ')); } catch (e) {
       console.error(e);
       now = { ...explain(''), src: input.value, errors: [{ message: 'このツールの不具合で、説明を出せませんでした', start: 0, end: 0, incomplete: false }] };
     }
@@ -84,21 +107,29 @@
     }
     try { sessionStorage.setItem(STORE, input.value); } catch (_) { /* 残せなくても使える */ }
   }
-  function set(text) {
+  // text に入れ替える。message があれば、前のものに戻せる知らせを出す
+  function set(text, message = '') {
+    const old = input.value;
+    clearTimeout(timer);
     input.value = fixPrompt(text.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n'));
     render();
     $('script-editors').scrollTop = 0;
+    if (message && old.trim() && old !== input.value && !window.ScriptExamples.some((y) => y.text === old)) toast(message, () => set(old));
   }
+  let reading = 0;
 
   async function readFile(file) {
     if (!file) return;
     if (file.size > 1024 * 1024) { toast('1MB より大きいファイルは読み込めません'); return; }
+    const turn = ++reading;
     const bytes = new Uint8Array(await file.arrayBuffer());
     // Windows で作ったファイルは、UTF-8 ではなく Shift_JIS や UTF-16 のことがある
-    const kind = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
+    const kind = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+    // 続けて選んだときに、前のファイルがあとから出てこないようにする
+    if (turn !== reading) return;
     let text;
     try { text = new TextDecoder(kind, { fatal: true }).decode(bytes); } catch (_) { text = new TextDecoder('shift_jis').decode(bytes); }
-    set(text);
+    set(text, `${file.name} を読み込みました`);
   }
 
   function start(options) {
@@ -108,17 +139,23 @@
     input.addEventListener('input', () => {
       clearTimeout(timer);
       // 長いスクリプトでは、打つたびに図を描き直すと重いので、手が止まってから描く
-      if (input.value.length > 4000) { now = { ...now, src: input.value }; timer = window.setTimeout(render, 300); } else render();
+      if (input.value.length > 4000) {
+        // 文字は透明にして、下の色付きの層で見せているので、文字だけは先に出す
+        paintSoon();
+        timer = window.setTimeout(render, 300);
+      } else render();
     });
-    for (const id of ['script-examples', 'script-examples-empty']) $(id).append(...window.ScriptExamples.map((x) => h('button', { type: 'button', class: 'chip', style: 'font-family: inherit', text: x.name, onclick: () => { const old = input.value; set(x.text); if (old.trim() && !window.ScriptExamples.some((y) => y.text === old)) toast('例を入れました', () => set(old)); } })));
+    for (const id of ['script-examples', 'script-examples-empty']) $(id).append(...window.ScriptExamples.map((x) => h('button', { type: 'button', class: 'chip', style: 'font-family: inherit', text: x.name, onclick: () => set(x.text, '例を入れました') })));
     $('script-open').addEventListener('click', () => $('script-file').click());
     $('script-file').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
     $('script-copy').addEventListener('click', () => { if (input.value.trim()) copy(input.value, 'コピーしました'); else toast('スクリプトがありません'); });
     $('script-clear').addEventListener('click', () => { const old = input.value; if (!old) return; set(''); toast('スクリプトを消しました', () => set(old)); });
     const main = $('tab-script');
-    main.addEventListener('dragover', (e) => { e.preventDefault(); main.classList.add('dropping'); });
+    // ファイルではなく文字を落としたときは、ブラウザの動きのまま、入力欄に入れる
+    const files = (e) => [...(e.dataTransfer ? e.dataTransfer.types : [])].includes('Files');
+    main.addEventListener('dragover', (e) => { if (!files(e)) return; e.preventDefault(); main.classList.add('dropping'); });
     main.addEventListener('dragleave', (e) => { if (!main.contains(e.relatedTarget)) main.classList.remove('dropping'); });
-    main.addEventListener('drop', (e) => { e.preventDefault(); main.classList.remove('dropping'); if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
+    main.addEventListener('drop', (e) => { if (!files(e)) return; e.preventDefault(); main.classList.remove('dropping'); if (e.dataTransfer.files.length) readFile(e.dataTransfer.files[0]); });
     window.KindApp.watch(main, (t) => {
       if (t === input) return now.src === input.value ? { el: view, base: 0, now } : null;
       const c = t.closest('code');
@@ -131,5 +168,5 @@
     render();
   }
 
-  window.ScriptApp = { start, open: set, shown: () => paint() };
+  window.ScriptApp = { start, open: (text) => set(text, '前のスクリプトと入れ替えました'), shown: () => paint() };
 })();

@@ -37,11 +37,11 @@
   level(1, 'and or xor');
   level(2, 'band bor bxor');
   level(5, 'eq ne gt ge lt le like notlike match notmatch replace split contains notcontains in notin', true);
-  level(5, 'is isnot as join');
-  level(9, 'shl shr');
+  // -shl と -shr は、比較と同じ強さで、足し算より弱い
+  level(5, 'is isnot as join shl shr');
   level(12, 'f');
   const UNARY = new Set(['not', 'bnot', 'join', 'split', 'isplit', 'csplit']);
-  const SEVEN = { '&&': '`&&` と `||` でのつなぎ', '?:': '`条件 ? 値 : 値` の書き方', '??': '`??` と `??=`', '?.': '`?.` と `?[]`', back: '最後の `&`（裏で動かす）', clean: '`clean` のブロック' };
+  const SEVEN = { '&&': '`&&` と `||` でのつなぎ', '?:': '`条件 ? 値 : 値` の書き方', '??': '`??` と `??=`', '?.': '`?.` と `?[]`', back: '最後の `&`（裏で動かす）', esc: '文字列の中の `` `e ``', uni: '文字列の中の `` `u{ } ``', clean: '`clean` のブロック' };
 
   const MAX_DEPTH = 200;
   const dash = (c) => c !== '' && DASH.test(c);
@@ -57,6 +57,7 @@
   function parse(src) {
     let i = 0;
     let depth = 0;
+    let inWorkflow = false;
     const n = src.length;
     const errors = [];
     const comments = [];
@@ -159,8 +160,9 @@
       i++;
       if (c === 'u' && at() === '{') {
         const m = /^\{([0-9a-fA-F]{1,6})\}/.exec(src.slice(i, i + 9));
-        if (m) { i += m[0].length; try { return String.fromCodePoint(parseInt(m[1], 16)); } catch (_) { return ''; } }
+        if (m) { newer('uni', i - 2, i + m[0].length); i += m[0].length; try { return String.fromCodePoint(parseInt(m[1], 16)); } catch (_) { return ''; } }
       }
+      if (c === 'e') newer('esc', i - 2, i);
       return c in ESCAPES ? ESCAPES[c] : c;
     }
 
@@ -560,7 +562,16 @@
         op(i, i + 1, '=');
         i++;
         nl();
+        const had = errors.length;
         const value = statement(true) || missing(`${code(`${src.slice(key.start, key.end)} =`)} のあとの値`);
+        // @{ a = 1, b = 2 } のように、「,」で区切っている
+        if (value && errors.length > had && /,\s*$/.test(src.slice(value.start, i)) && /^[\w"']+\s*=/.test(src.slice(i))) {
+          errors.length = had;
+          const comma = src.lastIndexOf(',', i);
+          error(`${code('@{ }')} の中の区切りは、${code(',')} ではなく ${code(';')} か改行です`, comma, comma + 1);
+          pairs.push(node('pair', from, { key, value }));
+          continue;
+        }
         pairs.push(node('pair', from, { key, value }));
         ws();
         if (at() !== '}' && at() !== ';' && !isNewline(at()) && i < n) {
@@ -931,7 +942,12 @@
         if (a.kind === 'bare' && a.value === '--%') {
           ws();
           const from = i;
-          while (i < n && !isNewline(at())) i++;
+          // 改行か、引用符の外の | と && と || まで
+          for (let quoted = false; i < n && !isNewline(at()); i++) {
+            if (at() === '"') quoted = !quoted;
+            else if (!quoted && (at() === '|' || (at() === '&' && at(1) === '&'))) break;
+          }
+          while (i > from && /\s/.test(src[i - 1])) i--;
           if (i > from) args.push(node('string', from, { kind: 'bare', value: src.slice(from, i), parts: null, verbatim: true }));
           end = i;
           break;
@@ -1291,7 +1307,15 @@
     function keywordStatement(w) {
       const start = i;
       switch (w) {
-        case 'function': case 'filter': case 'workflow': case 'configuration': return functionRule(w);
+        case 'workflow': case 'configuration': {
+          const outer = inWorkflow;
+          inWorkflow = true;
+          const f = functionRule(w);
+          inWorkflow = outer;
+          if (w === 'workflow') traps.push({ start, end: start + w.length, text: `${code('workflow')} は Windows PowerShell 5.1 だけで使えます。PowerShell 7 ではエラーになります` });
+          return f;
+        }
+        case 'function': case 'filter': return functionRule(w);
         case 'if': {
           takeKeyword(w);
           const clauses = [];
@@ -1352,7 +1376,9 @@
           takeKeyword(w);
           ws();
           let parallel = false;
-          while (dash(at()) && letter(at(1))) { const p = parameterHere(); if (/^parallel$/i.test(p.name)) parallel = true; else argument(); ws(); }
+          while (dash(at()) && letter(at(1))) { const p = parameterHere(); if (/^parallel$/i.test(p.name)) parallel = p; else argument(); ws(); }
+          if (parallel && !inWorkflow) error(`${code('foreach -Parallel')} は、Windows PowerShell 5.1 の ${code('workflow')} の中でだけ使えます。PowerShell 7 で同時に動かすなら ${code('値 | ForEach-Object -Parallel { }')} です`, parallel.start, parallel.end);
+          parallel = Boolean(parallel);
           nl();
           if (at() !== '(') {
             // foreach { } は、パイプの中でだけ使える ForEach-Object の別名
@@ -1385,7 +1411,9 @@
             const p = parameterHere();
             flags.push(p);
             ws();
-            if (/^f/i.test(p.name)) { file = p.value = argument(false); ws(); } else if (!/^(?:r(?:egex)?|w(?:ildcard)?|e(?:xact)?|c(?:asesensitive)?|parallel)/i.test(p.name)) error(`${code(`-${p.name}`)} は ${code('switch')} では使えません`, p.start, p.end);
+            const flag = ['regex', 'wildcard', 'exact', 'casesensitive', 'file'].find((f) => f.startsWith(p.name.toLowerCase()));
+            if (flag === 'file') { file = p.value = argument(false); ws(); } else if (/^parallel$/i.test(p.name)) error(`${code('switch -Parallel')} は、Windows PowerShell 5.1 の ${code('workflow')} の中でだけ使えます`, p.start, p.end);
+            else if (!flag) error(`${code(`-${p.name}`)} は ${code('switch')} では使えません`, p.start, p.end);
           }
           nl();
           let value = null;
@@ -1550,7 +1578,7 @@
     ast.start = 0;
     ast.end = n;
     errors.sort((a, b) => a.start - b.start);
-    return { ast, errors, traps, comments, keywords, operators, seven: [...seven.values()].map((x) => ({ ...x, text: x.text.replace(/`([^`]+)`/g, (_, t) => code(t)) })) };
+    return { ast, errors, traps, comments, keywords, operators, seven: [...seven].map(([key, x]) => ({ ...x, plain: key === 'esc' || key === 'uni', text: x.text.replace(/`([^`]+)`/g, (_, t) => code(t)) })) };
   }
 
   // ---------- 木をたどる ----------

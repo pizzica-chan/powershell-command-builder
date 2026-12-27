@@ -110,7 +110,7 @@
   }
 
   // マウスのない端末
-  const touch = window.matchMedia ? window.matchMedia('(hover: none)').matches : false;
+  const isTouch = () => Boolean(window.matchMedia && window.matchMedia('(hover: none)').matches);
 
   // ---------- 知らせ ----------
 
@@ -123,7 +123,9 @@
     const dialog = document.querySelector('dialog[open]');
     if (area.parentElement !== (dialog || document.body)) (dialog || document.body).append(area);
     area.replaceChildren(t);
-    toastTimer = setTimeout(() => t.remove(), undo || msg.length > 30 ? 6000 : 2000);
+    // ボタンを選んでいる間に消すと、選んでいた所がなくなるので、離れるまで待つ
+    const end = () => { if (t.contains(document.activeElement)) toastTimer = setTimeout(end, 1000); else t.remove(); };
+    toastTimer = setTimeout(end, undo || msg.length > 30 ? 6000 : 2000);
   }
 
   async function copy(text, msg) {
@@ -226,5 +228,5 @@
     });
   }
 
-  window.Dom = { paintText, stepList, rowList, alertEls, esc, rich, h, touch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
+  window.Dom = { paintText, stepList, rowList, alertEls, esc, rich, h, isTouch, toast, copy, EFFECTS, LEVELS, effectBadge, tokenKinds, badMarks, setSubs, subClass, subMarks, markSubs };
 })();

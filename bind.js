@@ -21,10 +21,11 @@
     return { name, type: type || '', kind: (type || '').replace('[]', ''), list: /\[\]$/.test(type || ''), sw: type === 'S', sets, aliases: aliases ? aliases.split(' ') : [], values: values ? values.split(' ') : [], only: only || '', common: false };
   }
 
+  // 5.1 の一覧に足すもの。はじめの 3 つは 7 だけで使え、BigEndianUTF32 は 5.1 でも使える
   const ENCODINGS7 = ['utf8BOM', 'utf8NoBOM', 'ansi', 'BigEndianUTF32'];
   const ENCODINGS = ['UTF8', ...ENCODINGS7.slice(0, 2), 'Default', ENCODINGS7[2], 'ASCII', 'Unicode', 'BigEndianUnicode', 'UTF32', 'BigEndianUTF32', 'OEM', 'UTF7'];
   // 7 では、文字コードの名前（shift_jis など）も書ける
-  const ENCODING_NAME = /^(?:shift_?jis|sjis|x-sjis|euc-jp|iso-[\w-]+|windows-\d+|us-ascii|utf-\w+|gb\w+|big5|ks_\w+)$/i;
+  const ENCODING_NAME = /^(?:shift_?jis|sjis|x-sjis|csshiftjis|shift-jis|euc-jp|latin1|iso8859-\d+|unicodefffe|iso-[\w-]+|windows-\d+|us-ascii|utf-\w+|gb\w+|big5|ks_\w+)$/i;
 
   const specs = new Map();
   const byLower = new Map(Object.keys(DATA).map((k) => [k.toLowerCase(), k]));

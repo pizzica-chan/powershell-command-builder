@@ -2,7 +2,7 @@
  * 1 文字ごとの種類（コマンド、引数、変数、文字列など）を調べる。色分けと、マウスを乗せたときの表示に使う。
  *   tokens(now)          { start, end, label, color, text } の一覧。あとのもののほうが内側
  *   kindAt(now, i)       i 文字目にあるもの
- *   kindOf(list, text)   入力の中にある text の種類
+ *   kindOf(list, text, range)   入力の中にある text の種類
  */
 (function (root) {
   'use strict';
@@ -86,9 +86,11 @@
     for (const t of tokens(now)) if (t.start <= i && i < t.end && (!best || t.end - t.start <= best.end - best.start)) best = t;
     return best;
   }
-  function kindOf(list, text) {
+  // range があれば、その範囲にあるものを先に探す
+  function kindOf(list, text, range = null) {
     for (const now of list) {
-      const t = tokens(now).find((x) => now.src.slice(x.start, x.end) === text);
+      const same = tokens(now).filter((x) => now.src.slice(x.start, x.end) === text);
+      const t = (range && same.find((x) => x.start >= range[0] && x.end <= range[1])) || same[0];
       if (t) return t;
       if (Dict.infoOf(text)) return { start: 0, end: 0, label: 'コマンド', color: 'cmd', text: Dict.infoOf(text).sum };
     }

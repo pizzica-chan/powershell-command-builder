@@ -524,7 +524,7 @@
     Invoke-WebRequest,Invoke-RestMethod.OutFile | 受け取った中身を {v} に保存する
     Invoke-WebRequest,Invoke-RestMethod.InFile | {v} の中身を送る
     Invoke-WebRequest,Invoke-RestMethod.PassThru | 保存した上で、結果も返す
-    Invoke-WebRequest,Invoke-RestMethod.UseBasicParsing | ページの中身を細かく読み解かない（5.1 で、Internet Explorer の機能を使わないようにする。7 では書かなくてよい）
+    Invoke-WebRequest,Invoke-RestMethod.UseBasicParsing | Internet Explorer の機能を使わずに読む（5.1 で、ページのスクリプトが動かないようにする。7 では書かなくてよい）
     Invoke-WebRequest,Invoke-RestMethod.UserAgent | User-Agent（ブラウザーの名前）を {v} にする
     Invoke-WebRequest,Invoke-RestMethod.WebSession | 続きのやり取りとして、{v} の Cookie などを使う
     Invoke-WebRequest,Invoke-RestMethod.SessionVariable | Cookie などを、変数 {v} に残す（$ は付けない）
@@ -1938,6 +1938,24 @@
     Search-ADAccount.PasswordNeverExpires | パスワードに期限のないものを探す
     ComputersOnly | パソコンだけを探す
     UsersOnly | ユーザーだけを探す
+    Clear-History.Newest | 古いほうからではなく、新しいほうから消す
+    Clear-History.Count | {v} 個だけ消す（ふつうは古いほうから）
+    Enable-BitLocker.Service | このパソコンのサービスのアカウントで開けられるようにする
+    New-Service,New-CimSession,Add-Printer,New-NetFirewallRule,New-SmbShare,Add-VpnConnection,Add-Member,Register-ScheduledJob,New-PSSession,Register-PSSessionConfiguration,Register-PSRepository,Register-PSResourceRepository,Register-PackageSource,New-Module,Add-Type.Name | 名前を {v} にする
+    Set-TimeZone.Name | タイムゾーンの名前を {v} にする
+    Set-NetConnectionProfile,Set-NetFirewallRule,Set-NetFirewallProfile,Rename-NetAdapter,Set-SmbShare,Set-LocalUser,Rename-LocalUser,Add-LocalGroupMember,Set-LocalGroup,Rename-LocalGroup,Set-ScheduledJob,Add-JobTrigger,Set-PSSessionConfiguration,Set-PSRepository,Set-TraceSource.Name | 名前が {v} のものを対象にする
+    Install-WindowsFeature,Install-Script,Publish-Module,Install-PSResource,Install-Package,Install-PackageProvider,Save-Package,Add-PSSnapin.Name | 対象は {v}
+    Enter-PSSession,Enter-PSHostProcess.Name | 名前が {v} のものに入る
+    Get-EventLog.Source | 書き込んだ元が {v} のものにする
+    New-EventLog,Write-EventLog.Source | 書き込む元の名前を {v} にする
+    Remove-EventLog.Source | 書き込む元の登録 {v} を外す
+    Enable-WindowsOptionalFeature,Install-WindowsFeature.Source | 入れるファイルを {v} から取る
+    Test-Connection.Source | {v} から送る
+    Start-BitsTransfer.Source | {v} を取ってくるか、送る
+    Install-PackageProvider.Source | 入手先を {v} にする
+    Get-Package,Find-Package,Install-Package,Uninstall-Package,Get-PackageSource,Register-PackageSource,Save-Package.ProviderName | パッケージの種類（NuGet など）を {v} にする
+    Get-PnpDevice,Get-DnsClientCache,Get-NetFirewallRule,Enable-NetFirewallRule,Disable-NetFirewallRule,Remove-NetFirewallRule.Status | 状態が {v} のものにする
+    Copy-Item,Move-Item.Destination | {v} に入れる（もうあるフォルダーならその中に、なければその名前で）
     Search-ADAccount.DateTime | {v} を境に探す
     Search-ADAccount.TimeSpan | {v} の長さで探す（使っていない期間や、期限までの残り）
     Set-ADAccountPassword.NewPassword | 新しいパスワードを {v} にする
@@ -1947,10 +1965,10 @@
 
   root.CmdletDict.CHOICES = {
     ActionPreference: { SilentlyContinue: 'メッセージを出さずに続ける', Stop: 'そこで止める（try / catch で受け取れる）', Continue: 'メッセージを出して続ける（ふつうの動き）', Inquire: '続けるかを聞く', Ignore: 'なかったことにして続ける（記録にも残さない）', Suspend: 'いったん止める（ワークフローだけ）', Break: 'デバッガーで止める' },
-    ExecutionPolicy: { RemoteSigned: 'インターネットから入手したものは、署名が要る', Unrestricted: 'すべて動かせる。入手したものは確かめる', Restricted: 'スクリプトを動かせない', AllSigned: 'すべてに署名が要る', Bypass: '何も確かめずに動かす', Undefined: '決めていない状態に戻す', Default: '既定に戻す' },
-    e: { UTF8: 'UTF-8（Windows PowerShell 5.1 では、印（BOM）が付く）', utf8BOM: 'UTF-8 で、印（BOM）を付ける。Excel で開く CSV に向く（PowerShell 7 だけ）', utf8NoBOM: 'UTF-8 で、印（BOM）を付けない（PowerShell 7 だけ）', Default: 'Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8', ansi: 'Windows の昔からの文字コード（日本語では Shift_JIS。PowerShell 7.4 から）', ASCII: '半角の英数字と記号だけ（日本語は ? になる）', Unicode: 'UTF-16', BigEndianUnicode: 'UTF-16（ビッグエンディアン）', UTF32: 'UTF-32', BigEndianUTF32: 'UTF-32（ビッグエンディアン）', OEM: 'コマンドプロンプトの文字コード（日本語では Shift_JIS）', UTF7: 'UTF-7（古い形）', Byte: 'バイトのまま（Windows PowerShell 5.1 だけ）' },
+    ExecutionPolicy: { RemoteSigned: '自分で作ったものは動く。インターネットから入手したものは、署名か、ブロックの解除（Unblock-File）が要る', Unrestricted: 'すべて動く。インターネットから入手したものは、動かす前に聞かれる', Restricted: 'スクリプトを動かせない（1 つずつ打つコマンドは動く）', AllSigned: '自分で作ったものにも、署名が要る', Bypass: '何も聞かれずに、すべて動く', Undefined: 'この範囲の設定を消す（ほかの範囲の設定か、既定が使われる）', Default: '既定に戻す（Windows では Restricted、Windows Server では RemoteSigned）' },
+    e: { UTF8: 'UTF-8（Windows PowerShell 5.1 では BOM という印が付き、PowerShell 7 では付かない）', String: 'UTF-16（Unicode と同じ）', Unknown: 'UTF-16（Unicode と同じ）', utf8BOM: 'UTF-8 で、BOM という印を付ける。Excel で開く CSV に向く（PowerShell 7 だけ）', utf8NoBOM: 'UTF-8 で、BOM という印を付けない（PowerShell 7 だけ）', Default: 'Windows PowerShell 5.1 では Shift_JIS、PowerShell 7 では UTF-8', ansi: 'Windows の昔からの文字コード（日本語では Shift_JIS。PowerShell 7.4 から）', ASCII: '半角の英数字と記号だけ（日本語は ? になる）', Unicode: 'UTF-16', BigEndianUnicode: 'UTF-16（ビッグエンディアン）', UTF32: 'UTF-32', BigEndianUTF32: 'UTF-32（ビッグエンディアン）', OEM: 'コマンドプロンプトの文字コード（日本語では Shift_JIS）', UTF7: 'UTF-7（古い形）', Byte: 'バイトのまま（Windows PowerShell 5.1 だけ）' },
     ItemType: { Directory: 'フォルダー', File: 'ファイル', SymbolicLink: 'シンボリックリンク', Junction: 'ジャンクション（フォルダーへのリンク）', HardLink: 'ハードリンク' },
-    PathType: { Leaf: 'ファイル', Container: 'フォルダー', Any: 'どちらでも' },
-    StartupType: { Automatic: '自動で始まる', AutomaticDelayedStart: '自動で始まる（少し遅れて）', Manual: '必要なときに始まる', Disabled: '始められない' },
+    PathType: { Leaf: 'ファイル（レジストリでは値）', Container: 'フォルダー（レジストリではキー）', Any: 'どちらでも' },
+    StartupType: { Automatic: '自動で始まる', AutomaticDelayedStart: '自動で始まる（少し遅れて）', Manual: '自分で始めるか、ほかのサービスやアプリに呼ばれたときに始まる', Disabled: '始められない' },
   };
 }(typeof window === 'undefined' ? globalThis : window));

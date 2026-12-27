@@ -4,7 +4,7 @@
   const { add } = root.CmdletDict;
 
   add('file', `
-    Get-ChildItem | r | {Path|LiteralPath~受け取った場所:今いる場所} の中にある[Filter: {Filter} に合う][Include: {Include} に合う][Hidden:隠し][Directory&!File:フォルダー][File&!Directory:ファイル][!Directory&!File:ファイルとフォルダー]の[Name:名前だけの]一覧を出す[Force:（隠しファイルも）][Recurse:（中のフォルダーの中も、すべてたどる）][Depth&!Recurse:（中のフォルダーも {Depth} 段までたどる）][Exclude:。{Exclude} は除く] | ファイルとフォルダーの一覧を出す
+    Get-ChildItem | r | {Path|LiteralPath~受け取った場所:今いる場所} の中にある[Filter: {Filter} に合う][Include: {Include} に合う][Hidden:隠し][Directory&!File:フォルダー][File&!Directory:ファイル][!Directory&!File:ファイルとフォルダー][Directory&File:ファイルとフォルダー]の[Name:名前だけの]一覧を出す[Force:（隠しファイルも）][Recurse:（中のフォルダーの中も、すべてたどる）][Depth&!Recurse:（中のフォルダーも {Depth} 段までたどる）][Exclude:。{Exclude} は除く] | ファイルとフォルダーの一覧を出す
     Get-Item | r | {Path|LiteralPath~受け取ったもの} の[Stream:中の、別の記録（ストリーム）{Stream} の]情報を取り出す | ファイルやフォルダーそのものの情報を取り出す
     New-Item | c | [ItemType=Directory:フォルダー ][ItemType=File:ファイル ][ItemType=SymbolicLink:シンボリックリンク ][ItemType=Junction:ジャンクション（フォルダーへのリンク） ][ItemType=HardLink:ハードリンク ][Path:{Path} ][Name&Path:の中に ][Name:{Name} ]を[Value&ItemType=SymbolicLink|ItemType=Junction|ItemType=HardLink: {Value} を指すように]作る[Value&!ItemType=SymbolicLink&!ItemType=Junction&!ItemType=HardLink:（中身は {Value}）][Force&!ItemType=Directory:（途中のフォルダーも作る。同じ名前のファイルは、作り直す）][Force&ItemType=Directory:（途中のフォルダーも作る。もうあれば、そのまま使う）] | ファイルやフォルダーを作る
     Copy-Item | c | {Path|LiteralPath~受け取ったファイル} を[Destination: {Destination} に]コピーする[Recurse:（中のものも、すべて）][ToSession:（別のパソコンへ）][FromSession:（別のパソコンから）] | ファイルやフォルダーをコピーする
@@ -49,12 +49,12 @@
     Clear-Content | c | {Path|LiteralPath~受け取ったファイル} の中身を空にする（ファイルは残す） | ファイルの中身を空にする
     Out-File | c | {InputObject~受け取ったもの} を {FilePath|LiteralPath} に[Append:書き足す][!Append:書き込む（もとの中身は消える）] | 画面に出す形のまま、ファイルに書き込む
     Select-String | r | {Path|LiteralPath|InputObject~受け取ったもの} から[NotMatch:、{Pattern} に合わない行][!NotMatch: {Pattern} に合う行]を探す[SimpleMatch:（正規表現ではなく、書いた文字のまま探す）][AllMatches:（1 行に何度あっても、すべて）][List:（ファイルごとに、はじめの 1 つだけ）] | ファイルの中や、受け取った文字から、合う行を探す
-    Import-Csv | r | {Path|LiteralPath~受け取ったファイル} を CSV として読み、1 行ずつデータにする[Delimiter:（区切りは {Delimiter}）] | CSV ファイルを読む
+    Import-Csv | r | {Path|LiteralPath~受け取ったファイル} を CSV として読み、1 行ずつデータにする[Delimiter:（区切りは {Delimiter}）][Header:（列の名前は {Header}）] | CSV ファイルを読む
     Export-Csv | c | {InputObject~受け取ったもの} を CSV にして {Path|LiteralPath} に[Append:書き足す][!Append:書き込む][Delimiter:（区切りは {Delimiter}）] | CSV ファイルに書き込む
     ConvertFrom-Csv | r | {InputObject~受け取った文字} を CSV として読み、データにする | CSV の文字を、データにする
     ConvertTo-Csv | r | {InputObject~受け取ったもの} を CSV の文字にする | データを CSV の文字にする
     ConvertFrom-Json | r | {InputObject~受け取った文字} を JSON として読み、データにする[AsHashtable:（ハッシュテーブルで返す）] | JSON の文字を、データにする
-    ConvertTo-Json | r | {InputObject~受け取ったもの} を JSON の文字にする[Depth:（入れ子は {Depth} 段まで）][Compress:（改行を入れない）] | データを JSON の文字にする
+    ConvertTo-Json | r | {InputObject~受け取ったもの} を JSON の文字にする[Depth:（入れ子は {Depth} 段まで）][!Depth:（入れ子は 2 段まで）][Compress:（改行を入れない）] | データを JSON の文字にする
     Test-Json | r | {Json~受け取った文字} が、JSON として正しいかを調べる | JSON として正しいかを調べる
     ConvertTo-Html | r | {InputObject~受け取ったもの} を HTML の表にする | データを HTML の表にする
     ConvertTo-Xml | r | {InputObject~受け取ったもの} を XML にする | データを XML にする
@@ -85,7 +85,7 @@
     Select-Object | r | {InputObject~受け取ったもの}[Property|ExpandProperty&First:のはじめの {First} 個][Property|ExpandProperty&Last:の終わりの {Last} 個]から[Property&!ExpandProperty:、{Property} だけ][ExpandProperty:、{ExpandProperty} の中身だけ][!Property&!ExpandProperty&First:、はじめの {First} 個][!Property&!ExpandProperty&Last:、終わりの {Last} 個][!Property&!ExpandProperty&!First&!Last&Index:、番号 {Index} のもの（はじめが 0）][!Property&!ExpandProperty&!First&!Last&!Index&Skip:、はじめの {Skip} 個を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&SkipLast:、終わりの {SkipLast} 個を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&!SkipLast&SkipIndex:、番号 {SkipIndex} のもの（はじめが 0）を除いた残り][!Property&!ExpandProperty&!First&!Last&!Index&!Skip&!SkipLast&!SkipIndex:、すべての項目]を取り出す[Property&ExpandProperty:（{Property} も付ける）][Skip&First:（はじめの {Skip} 個は飛ばす）][SkipLast&Property|ExpandProperty|First|Last|Index|Skip:（終わりの {SkipLast} 個は飛ばす）][Unique:（同じものは 1 つにする）] | 項目や個数を選んで取り出す
     Sort-Object | r | {InputObject~受け取ったもの}を[Property:、{Property} の][Descending:大きい順に][!Descending:小さい順に]並べ替える[Unique:（同じものは 1 つにする）][Top:（先頭の {Top} 個だけ）][Bottom:（末尾の {Bottom} 個だけ）] | 並べ替える
     Group-Object | r | {InputObject~受け取ったもの}を[Property:、{Property} が同じものごとに][!Property:同じものごとに]まとめて、個数を数える[AsHashTable:（ハッシュテーブルで返す）] | 同じものごとにまとめる
-    Measure-Object | r | {InputObject~受け取ったもの}の[Property: {Property} の][Sum:合計、][Average:平均、][Maximum:最大、][Minimum:最小、][Line:行数、][Word:単語の数、][Character:文字の数、]個数を求める | 個数、合計、平均、行数などを求める
+    Measure-Object | r | {InputObject~受け取ったもの}の[Property: {Property} の][Sum:合計、][Average:平均、][Maximum:最大、][Minimum:最小、][Line:行数、][Word:単語の数、][Character:文字の数、][StandardDeviation:標準偏差、][AllStats:合計、平均、最大、最小、標準偏差、]個数を求める | 個数、合計、平均、行数などを求める
     Get-Unique | r | {InputObject~受け取ったもの}から、続いている同じものを 1 つにする（先に並べ替えておく） | 続いている同じものを 1 つにする
     Tee-Object | c | {InputObject~受け取ったもの}を[FilePath|LiteralPath: {FilePath|LiteralPath} に書き込み][Variable:変数 {Variable} に入れ]ながら、次にも渡す | ファイルか変数に残しながら、次にも渡す
     Get-Member | r | {InputObject~受け取ったもの}が持つ[!Name&!MemberType:項目（プロパティ）と、できること（メソッド）][!Name&MemberType:項目やメソッドのうち、種類が {MemberType} のもの][Name:項目やメソッドのうち、{Name}][Name&MemberType:（種類は {MemberType}）]の一覧を出す[Static:（型そのものが持つもの）] | 持っている項目とメソッドの一覧を出す
@@ -95,11 +95,11 @@
   `);
 
   add('data', `
-    Get-Date | r | [Date:{Date}][!Date:今の日時]を[Format: {Format} の形の文字で][UFormat: {UFormat} の形の文字で][Date&!Format&!UFormat:日時として][Date&!Format&!UFormat:読む][!Date|Format|UFormat:取り出す][AsUTC:（世界標準時で）] | 今の日時を取り出す
+    Get-Date | r | [Date:{Date}][UnixTimeSeconds:1970 年 1 月 1 日（世界標準時）から {UnixTimeSeconds} 秒たった日時][!Date&!UnixTimeSeconds:今の日時][Year|Month|Day|Hour|Minute|Second:を、][Year:{Year} 年][Month:{Month} 月][Day:{Day} 日][Hour:{Hour} 時][Minute:{Minute} 分][Second:{Second} 秒][Year|Month|Day|Hour|Minute|Second:に替えて][!Year&!Month&!Day&!Hour&!Minute&!Second:を][Format: {Format} の形の文字で][UFormat: {UFormat} の形の文字で][Date&!Format&!UFormat:日時として][Date&!Format&!UFormat:読む][!Date|Format|UFormat:取り出す][AsUTC:（世界標準時で）][DisplayHint:（画面に出すのは {DisplayHint} の部分）] | 今の日時を取り出す
     Set-Date | c | パソコンの時計を {Date|Adjust~受け取った日時} に合わせる | パソコンの時計を合わせる
     New-TimeSpan | r | [Start|End:{Start:今} から {End:今} までの長さ][!Start&!End&Days:{Days} 日][!Start&!End&Hours:{Hours} 時間][!Start&!End&Minutes:{Minutes} 分][!Start&!End&Seconds:{Seconds} 秒][!Start&!End:の長さの時間]を[Start|End:求める][!Start&!End:作る] | 時間の長さを作る。2 つの日時の差も求められる
-    Get-Random | r | [Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の数を][InputObject:{InputObject} から][~:受け取ったものから][!Minimum&!Maximum&!InputObject&!~:0 以上の数を][Count:、{Count} 個][!Shuffle:ランダムに選ぶ][Shuffle:、ランダムな順にすべて取り出す] | ランダムに選ぶ
-    Get-SecureRandom | r | [InputObject:{InputObject} から、][~:受け取ったものから、][Minimum|Maximum:{Minimum:0} 以上 {Maximum:とても大きな数} 未満の、]推測されにくい乱数を作る[Count:（{Count} 個）] | 推測されにくい乱数を作る
+    Get-Random | r | [Minimum|Maximum:{Minimum:0} 以上 {Maximum:2147483647} 未満の数を][InputObject:{InputObject} から][~:受け取ったものから][!Minimum&!Maximum&!InputObject&!~:0 以上の数を][Count:、{Count} 個][!Shuffle:ランダムに選ぶ][Shuffle:、ランダムな順にすべて取り出す] | ランダムに選ぶ
+    Get-SecureRandom | r | [InputObject:{InputObject} から、][~:受け取ったものから、][Minimum|Maximum:{Minimum:0} 以上 {Maximum:2147483647} 未満の、][!InputObject&!~:推測されにくい乱数を作る][InputObject|~:推測されにくい乱数で選ぶ][Count:（{Count} 個）] | 推測されにくい乱数を作る
     New-Guid | r | 重ならない ID（GUID）を新しく作る
     Out-String | r | {InputObject~受け取ったもの}を、画面に出すときの形の文字列にする[Stream:（1 行ずつ）] | 画面に出すときの形の文字列にする
     Join-String | r | {InputObject~受け取ったもの}を[Separator: {Separator} で]つないで、1 つの文字列にする | つないで 1 つの文字列にする
@@ -234,8 +234,8 @@
   add('net', `
     Test-Connection | r | {ComputerName|TargetName~受け取った相手} に ping を送り、つながるかを調べる[Count:（{Count} 回）][Quiet:（結果は True か False だけ）][TcpPort:（TCP ポート {TcpPort} につながるかを見る）] | ping を送って、つながるかを調べる
     Test-NetConnection | r | {ComputerName:インターネット} に[Port: TCP ポート {Port} で][CommonTCPPort: {CommonTCPPort} のポートで]つながるかを調べる[TraceRoute:（経路も）] | 相手やポートにつながるかを調べる
-    Invoke-WebRequest | r | {Uri} に[Method: {Method} の]要求を送り、返ってきたページを受け取る[OutFile:。中身は {OutFile} に保存する] | Web のページやファイルを取ってくる
-    Invoke-RestMethod | r | {Uri} に[Method: {Method} の]要求を送り、返ってきた JSON などをデータにする[OutFile:。中身は {OutFile} に保存する] | Web API を呼び、結果をデータにする
+    Invoke-WebRequest | r | {Uri} に[Method: {Method} の][CustomMethod: {CustomMethod} の]要求を[Body|Form|InFile:、{Body|Form|InFile} を付けて]送り、返ってきたページを受け取る[OutFile:。中身は {OutFile} に保存する] | Web のページやファイルを取ってくる
+    Invoke-RestMethod | r | {Uri} に[Method: {Method} の][CustomMethod: {CustomMethod} の]要求を[Body|Form|InFile:、{Body|Form|InFile} を付けて]送り、返ってきた JSON などをデータにする[OutFile:。中身は {OutFile} に保存する] | Web API を呼び、結果をデータにする
     Start-BitsTransfer | c | {Source} を {Destination:今いる場所} に、バックグラウンドで転送する[Asynchronous:（終わるのを待たない）] | 大きなファイルをバックグラウンドで転送する
     Resolve-DnsName | r | {Name~受け取った名前} を DNS で引く[Type:（種類は {Type}）][Server:（{Server} に聞く）] | 名前から IP アドレスなどを調べる（DNS）
     Clear-DnsClientCache | c | DNS キャッシュを消す
@@ -315,7 +315,7 @@
     Set-ExecutionPolicy | c | スクリプトを動かしてよいかの設定（実行ポリシー）を {ExecutionPolicy} に変える[Scope:（{Scope} だけ）] | 実行ポリシーを変える
     Get-AuthenticodeSignature | r | {FilePath|LiteralPath~受け取ったファイル} の署名を調べる | ファイルの署名を調べる
     Set-AuthenticodeSignature | c | {FilePath|LiteralPath~受け取ったファイル} に署名を付ける | ファイルに署名を付ける
-    New-SelfSignedCertificate | c | テスト用の証明書[DnsName:（{DnsName}）]を作る | テスト用の証明書を作る
+    New-SelfSignedCertificate | c | 自己署名証明書（ほかの人には信用されない、テストなどに使う証明書）[DnsName:を {DnsName} 用に][!DnsName:を]作る | 自己署名証明書を作る（テストなどに使う）
     Import-Certificate | c | 証明書 {FilePath} を取り込む[CertStoreLocation:（入れる所は {CertStoreLocation}）] | 証明書を取り込む
     Export-Certificate | c | 証明書 {Cert~（受け取ったもの）} を {FilePath} に書き出す | 証明書を書き出す
     Import-PfxCertificate | c | 秘密鍵の入った証明書 {FilePath} を取り込む[CertStoreLocation:（入れる所は {CertStoreLocation}）] | 秘密鍵の入った証明書を取り込む
@@ -404,10 +404,10 @@
   `);
 
   add('remote', `
-    Invoke-Command | i | [ComputerName:{ComputerName} で][Session:接続 {Session} の先で][HostName:{HostName} で][VMName:仮想マシン {VMName} で][ScriptBlock|FilePath:{ScriptBlock|FilePath} を動かす][AsJob:（バックグラウンドで）] | 別のパソコンでコマンドを動かす
-    Enter-PSSession | m | [ComputerName:{ComputerName} ][HostName:{HostName} ][Session:接続 {Session} の先]に入って、続きのコマンドをそこで打てるようにする | 別のパソコンに入って操作する
+    Invoke-Command | i | [ComputerName:{ComputerName} で][Session:接続 {Session} の先で][HostName:{HostName} で][VMName|VMId:仮想マシン {VMName|VMId} で][ContainerId:コンテナー {ContainerId} で][ScriptBlock|FilePath:{ScriptBlock|FilePath} を動かす][AsJob:（バックグラウンドで）] | 別のパソコンでコマンドを動かす
+    Enter-PSSession | m | [ComputerName:{ComputerName} ][HostName:{HostName} ][Session:接続 {Session} の先][VMName|VMId:仮想マシン {VMName|VMId} ][ContainerId:コンテナー {ContainerId} ]に入って、続きのコマンドをそこで打てるようにする | 別のパソコンに入って操作する
     Exit-PSSession | s | 入っていた別のパソコンから戻る
-    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ][ConnectionUri:{ConnectionUri} ][ComputerName|HostName|ConnectionUri:と、][!ComputerName&!HostName&!ConnectionUri:このパソコンに、]続けて使える接続[Name: {Name} ]を作る | 別のパソコンとの接続を作る
+    New-PSSession | s | [ComputerName:{ComputerName} ][HostName:{HostName} ][ConnectionUri:{ConnectionUri} ][VMName|VMId:仮想マシン {VMName|VMId} ][ContainerId:コンテナー {ContainerId} ][ComputerName|HostName|ConnectionUri|VMName|VMId|ContainerId:と、][!ComputerName&!HostName&!ConnectionUri&!VMName&!VMId&!ContainerId:このパソコンに、]続けて使える接続[Name: {Name} ]を作る | 別のパソコンとの接続を作る
     Get-PSSession | r | [ComputerName:{ComputerName} との][!ComputerName:別のパソコンとの]接続[Name: {Name} ][Id: {Id} ]の一覧を出す | 別のパソコンとの接続の一覧を出す
     Remove-PSSession | s | 別のパソコンとの接続 {Session|Name|Id|ComputerName~（受け取ったもの）} を切る | 別のパソコンとの接続を切る
     Disconnect-PSSession | s | 接続 {Session|Name|Id~（受け取ったもの）} を、動いているものを残したまま離れる | 接続から、動いているものを残したまま離れる
@@ -501,7 +501,7 @@
     Clear-Variable | s | 変数 {Name} の中身を空にする | 変数の中身を空にする
     Get-History | r | 前に打ったコマンド[Id:（番号 {Id}）]の一覧を出す[Count:（{Count} 件）] | 前に打ったコマンドの一覧を出す
     Invoke-History | m | 前に打ったコマンド[Id: {Id} ]をもう一度動かす | 前に打ったコマンドをもう一度動かす
-    Clear-History | s | 前に打ったコマンドの記録を消す
+    Clear-History | s | [Id:番号 {Id} の][CommandLine:{CommandLine} に合う][Count&Newest:新しいほうから {Count} 個の、][Count&!Newest:古いほうから {Count} 個の、]前に打ったコマンドの記録を消す | 前に打ったコマンドの記録を消す
     Invoke-Expression | m | {Command~受け取った文字} を、PowerShell のコマンドとして動かす | 文字列を、コマンドとして動かす
     Get-Verb | r | コマンドの名前に使う動詞の一覧を出す
     Get-PSCallStack | r | 今、どの関数の中にいるかを出す

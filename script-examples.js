@@ -6,6 +6,7 @@
 param(
     [Parameter(Mandatory)]
     [string]$LogDir,
+    [ValidateRange(1, 3650)]
     [int]$Days = 30
 )
 
@@ -17,13 +18,13 @@ if ($old.Count -eq 0) {
     exit 0
 }
 
-$zip = Join-Path $LogDir "log_$(Get-Date -Format yyyyMMdd).zip"
+$zip = Join-Path $LogDir "log_$(Get-Date -Format yyyyMMdd_HHmmss).zip"
 try {
     $old | Compress-Archive -DestinationPath $zip -ErrorAction Stop
-    $old | Remove-Item
+    $old | Remove-Item -ErrorAction Stop
     Write-Host "$($old.Count) 個のログを $zip にまとめました"
 } catch {
-    Write-Error "まとめられませんでした: $_"
+    Write-Error "途中で止まりました: $_"
     exit 1
 }
 ` },
@@ -37,8 +38,13 @@ foreach ($name in $names) {
         continue
     }
     if ($service.Status -ne 'Running') {
-        Start-Service -Name $name
-        Add-Content -Path .\service.log -Value "$(Get-Date) $name を始めました" -Encoding UTF8
+        try {
+            Start-Service -Name $name -ErrorAction Stop
+            $text = "$name を始めました"
+        } catch {
+            $text = "$name を始められませんでした: $_"
+        }
+        Add-Content -Path .\service.log -Value "$(Get-Date) $text" -Encoding UTF8
     } else {
         Write-Host "$name は動いています"
     }
@@ -51,10 +57,11 @@ foreach ($name in $names) {
 }
 
 $target = Read-Host '調べるフォルダー'
-if (-not (Test-Path $target)) {
+if (-not (Test-Path $target -PathType Container)) {
     throw "$target が見つかりません"
 }
 
+# 見る権利のないフォルダーは、飛ばして続ける
 Get-ChildItem -Path $target -Recurse -File -ErrorAction SilentlyContinue |
     Sort-Object Length -Descending |
     Select-Object -First 20 |

@@ -66,8 +66,8 @@
     const te = (t) => t.replace(/(?:（[^（）]*）)?$/, (tail) => `\u0003${tail}`).replace(/する\u0003/, 'して\u0003').replace(/([作取切送割戻削残計測])る\u0003/, '$1って\u0003').replace(/減らす\u0003/, '減らして\u0003').replace(/([すくぐむぶつう])\u0003/, (_, c) => `${{ す: 'して', く: 'いて', ぐ: 'いで', む: 'んで', ぶ: 'んで', つ: 'って', う: 'って' }[c]}\u0003`).replace(/る\u0003/, 'て\u0003').replace('\u0003', '');
 
     // -Recurse:$x のように、変数で決めるスイッチは、付けたとも付けていないとも言えない。extras で別に書く
-    const unsure = (b) => Boolean(b && b.param && b.param.sw && b.value && !/^\$(?:true|false|0|1)$/i.test(a.textOf(b.value)));
-    const on = (b) => b && !unsure(b) && !(b.param.sw && b.value && /^\$(?:false|0)$/i.test(a.textOf(b.value)));
+    const unsure = (b) => Boolean(b && b.param && b.param.sw && b.value && a.truth(b) === undefined);
+    const on = (b) => b && !(b.param.sw && b.value && a.truth(b) !== true);
     function render(text, c) {
       const get = (n) => { const b = c.bind.get(n); return on(b) ? b : null; };
       const test = (atom) => {
@@ -247,6 +247,8 @@
       // 文字列で渡したコマンドは、別に読んだもの。入力欄の範囲は、その文字列の全体にする
       const place = (x) => ({ ...x, start: other.at.start, end: other.at.end, cmd: undefined, own: undefined, kids: x.kids.map(place) });
       if (other && other.inner) s.kids.push(...other.inner.steps.map(place));
+      const run = root.CmdletShellCall.ofText(c, a);
+      if (run) { const put = (x) => ({ ...x, start: e.start, end: e.end, cmd: undefined, own: undefined, kids: x.kids.map(put) }); s.kids.push(...run.inner.steps.map(put)); }
       // 辞書にないコマンドや関数に { } を渡しているときも、中身を出す
       if (c.kind !== 'cmdlet' && !other) for (const y of e.args) { const v = y.type === 'param' ? y.value : y; if (v && v.type === 'scriptblock') s.kids.push(...stepsOf(blockBody(v.body))); }
       if (c.kind === 'cmdlet') {
@@ -610,10 +612,12 @@
       add(/(?:^|[^\\])\$$/, `${q('$')} は、終わり`);
       add(/\\d/, `${q('\\d')} は、数字`);
       add(/\\s/, `${q('\\s')} は、空白`);
-      add(/\\w/, `${q('\\w')} は、文字か数字か _`);
+      add(/\\w/, `${q('\\w')} は、文字（日本語も含む）か数字か _`);
       add(/\\\./, `${q('\\.')} は、点そのもの`);
+      // [+.] のように、[ ] の中では、記号もただの文字になる
+      const out2 = t.replace(/\[(?:\\.|[^\]\\])*\]/g, '');
       add(/(?:^|[^\\])\.\*/, `${q('.*')} は、何文字でも`);
-      add(/(?:^|[^\\])\+/, `${q('+')} は、前のものの 1 回以上の繰り返し`);
+      if (/(?:^|[^\\])\+/.test(out2)) add(/\+/, `${q('+')} は、前のものの 1 回以上の繰り返し`);
       add(/(?:^|[^\\])\[[^\]]+\]/, `${q('[ ]')} は、中のどれか 1 文字`);
       add(/(?:^|[^\\])\|/, `${q('|')} は、どちらか`);
       return out.join('、');
@@ -730,7 +734,7 @@
         case 'foreach': return [word(x, 'foreach', `${code(x.name)} に 1 つずつ入れて、{ } の中を繰り返す`, [...rowsOf(x.list), ...x.body.body.flatMap(rowsOf)])];
         case 'while': case 'dowhile': return [word(x, x.type === 'while' ? 'while' : 'do', KEY[x.type], [...condRows(x.cond.inner || x.cond), ...x.body.body.flatMap(rowsOf)])];
         case 'for': return [word(x, 'for', KEY.for, [...[x.init, x.cond, x.step].flatMap((y) => rowsOf(y)), ...x.body.body.flatMap(rowsOf)])];
-        case 'switch': return [word(x, 'switch', `${cleanCond(x.value)} の値で分かれる`, [...(x.value ? condRows(x.value.inner || x.value) : []), ...x.cases.flatMap((c) => [row(c.test, `${noun(c.test)} のとき`, { kind: 'op', kids: c.body.body.flatMap(rowsOf) })])])];
+        case 'switch': return [word(x, 'switch', `${cleanCond(x.value)} の値で分かれる`, [...(x.value ? condRows(x.value.inner || x.value) : []), ...x.cases.flatMap((c) => [row(c.test, c.test.type === 'string' && c.test.kind === 'bare' && /^default$/i.test(c.test.value) ? 'どれでもないとき' : `${noun(c.test)} ${(x.flags || []).some((f) => /^r/i.test(String(f.name || f))) ? 'に合うとき' : (x.flags || []).some((f) => /^w/i.test(String(f.name || f))) ? 'の形に合うとき' : 'のとき'}`, { kind: 'op', kids: c.body.body.flatMap(rowsOf) })])])];
         case 'try': return [word(x, 'try', 'エラーが起きるかもしれないことを動かす', x.body.body.flatMap(rowsOf)), ...x.catches.map((c) => word(c, 'catch', 'エラーが起きたときに動かす', c.body.body.flatMap(rowsOf))), ...(x.final ? [row({ start: x.final.start, end: Math.min(x.final.start + 1, x.final.end) }, 'エラーがあってもなくても、最後に動かす', { kind: 'op', src: 'finally', kids: x.final.body.flatMap(rowsOf) })] : [])];
         case 'function': return [row({ start: x.start, end: x.nameNode ? x.nameNode.end : x.end }, `関数 ${q(x.name)} を作る`, { kind: 'op', kids: [...paramRows(null, x.params && x.params.length ? x.params : x.body && x.body.params), ...(x.body ? blockRows({ ...x.body, params: [] }) : [])] })];
         case 'return': case 'exit': case 'throw': return [word(x, x.type, KEY[x.type], x.value ? (x.value.type === 'pipeline' ? rowsOf(x.value) : exprRows(x.value)) : [])];
@@ -784,6 +788,7 @@
         else if (u.reason === 'extra' && c.spec.loose) continue;
         else if (u.reason === 'extra') say2(`${code(u.node)} を受け取る引数がありません。空白を含む値なら、${q('"')} か ${q("'")} で囲みます`, u.node);
       }
+      for (const b of c.bind.bound) if (b.param && b.param.sw && b.value && /^(?:string|number)$/.test((bare(b.value) || {}).type)) say2(`${q(`-${b.param.name}:`)} に書けるのは、${q('$true')} か ${q('$false')} です`, b.value);
       if (c.bind.clash) say2(`${q(c.name)} では、${c.bind.bound.filter((b) => b.param && !b.param.common && !b.param.sets.has('*')).map((b) => q(`-${b.param.name}`)).join(' と ')} を一緒に使えません`, c.node);
       for (const b of c.bind.bound) {
         if (!b.param || !b.value || b.hidden) continue;
@@ -870,6 +875,8 @@
     const out = { src: input, a, steps, rows, errors, commands: a.commands, keywords: a.tree.keywords, operators: a.tree.operators, comments: a.tree.comments, seven: a.tree.seven, effect: effect.summary(), warnings: [], subs: subsOf(a.ast) };
     markSubs(steps, out.subs, 0);
     markSubs(rows, out.subs, 0);
+    // 構文の誤りがあって、読めない所があれば、参照のみとは言い切れない
+    if (out.effect && out.effect.level === 'read' && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
     return out;
   }

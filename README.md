@@ -64,10 +64,12 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 
 ```
 node tools/test/texts.js
+node tools/test/edit.js
 node tools/test/build.js
 node tools/test/robust.js
 ```
 
-- `texts.js` は、例の説明の文が前と変わっていないかを調べます。意図して変えたときは、出た差を読んでから `--update` を付けて記録し直します
+- `texts.js` は、例と `cases.txt` の説明の文が前と変わっていないかを調べます。意図して変えたときは、出た差を読んでから `--update` を付けて記録し直します
+- `edit.js` は、組み立ての欄での書き換えと補完の結果が、決めたとおりかを調べます
 - `build.js` は、辞書のすべてのコマンドと引数で、組み立ての欄の操作を試します。ファイル名を付けると、組み立てたコマンドを JSON で書き出すので、本物の PowerShell の構文解析に渡して確かめられます
 - `robust.js` は、途中まで打ったものや文字の欠けたものを渡して、例外が出ないかを調べます

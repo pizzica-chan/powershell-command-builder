@@ -204,7 +204,7 @@
     function fill(text, target, args) {
       let s = text;
       for (let k = 0; k < 3; k++) s = s.replace(/\[(!?)(\d):([^[\]]*)\]/g, (_, not, n, t) => (Boolean(args[n - 1]) !== Boolean(not) ? t : ''));
-      return tidy(s.replace(/\{(\d|\*)\}/g, (_, n) => (n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
+      return tidy(s.replace(/\{(\d|\*|2\+)\}/g, (_, n) => (n === '2+' ? list(args.slice(1)) || '…' : n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
     }
     function methodOf(x) {
       const name = x.name.type === 'string' ? x.name.value : null;
@@ -218,6 +218,8 @@
       const m = Net.METHODS.get(name.toLowerCase());
       // (…).Where({ 条件 })
       if (/^where$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'scriptblock') return { effect: m[0], text: `${noun(x.target)} から、${cond(bare(x.args[0]).body)}ものを選ぶ` };
+      // 文字列の Remove は、位置で取り除く
+      if (/^remove$/i.test(name) && x.args && x.args[0] && bare(x.args[0]).type === 'number' && (x.args[1] ? bare(x.args[1]).type === 'number' : bare(x.target).type === 'string')) return { effect: 'r', text: `${noun(x.target)} の ${noun(x.args[0])} 文字目（0 から数える）から${x.args[1] ? ` ${noun(x.args[1])} 文字` : '後ろ'}を取り除く` };
       return m ? { effect: m[0], text: fill(m[1], noun(x.target), x.args || []) } : null;
     }
     const typeName = (name) => { const t = Net.typeText(name || ''); return t ? `${t}（\u0001[${name}]\u0002）` : `\u0001${name}\u0002`; };
@@ -253,7 +255,8 @@
             return n === 1 && spots.length === 1 ? `${l} の \u0001${spots[0]}\u0002 の所に、${r} を入れる` : `${l} の {0} などの所に、${r} を${n > 1 || several ? '順に' : ''}入れる`;
           }
           case 'as': return `${l} を ${r} にする（できなければ空になる）`;
-          case '+': return stringy(y.left) || stringy(y.right) ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
+          // 左が数なら、右が文字列でも足し算になる
+          case '+': return stringy(y.left) || (stringy(y.right) && bare(y.left).type !== 'number') ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
           case '-': case '*': case '/': case '%':
             return `${code(y)} を計算する${op === '%' ? '（% は割った余り）' : ''}`;
           case 'band': case 'bor': case 'bxor': case 'shl': case 'shr': return `${code(y)} をビットごとに計算する`;
@@ -300,7 +303,9 @@
         const last = p && p.type === 'pipeline' && p.elems[p.elems.length - 1];
         const lc = last && last.type === 'command' && a.byNode.get(last);
         // True か False を返すコマンド。ほかは、結果があるかどうかで決まる
-        const asks = !lc || /^(?:Test|Confirm|Compare)-/i.test(lc.name) || (lc.bind && ['Quiet', 'Contains', 'Match'].some((n) => lc.bind.get(n))) || lc.name === 'Read-Host';
+        const asks = !lc || /^(?:Test|Confirm)-/i.test(lc.name) || (lc.bind && ['Quiet', 'Contains', 'Match'].some((n) => lc.bind.get(n)));
+        if (lc && lc.name === 'Read-Host') return `打ち込まれた文字が空${no ? 'の' : 'ではない'}`;
+        if (lc && lc.name === 'Compare-Object') return `${code(x)} で、違いが${no ? '見つからない' : '見つかる'}`;
         if (!asks) return `${code(x)} の結果が${no ? '空か False の' : '空でも False でもない'}`;
         return `${code(x)} の結果が ${no ? 'False' : 'True'} になる`;
       }

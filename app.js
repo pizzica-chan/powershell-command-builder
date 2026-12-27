@@ -13,7 +13,7 @@
   const Net = window.NetText;
   const B = window.CommandBuilder;
   const EXAMPLES = window.CommandExamples;
-  const { esc, rich, h, touch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
+  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
   const { CATEGORIES } = Dict;
 
   const inputEl = $('command');
@@ -35,16 +35,19 @@
   const past = { list: [{ text: '', at: 0 }], i: 0, kind: '', time: 0 };
   const GROUP_MS = 800;
   const MAX_PAST = 300;
+  const MAX_SIZE = 5000000; // 覚えておく文字の数
 
   function remember(text, at, kind) {
-    if (past.list[past.i].text === text) return;
+    if (past.list[past.i].text === text) { past.list[past.i].at = at; return; }
     const t = Date.now();
     // 続けて打った文字は 1 回で戻せるようにまとめる
     const join = kind && kind === past.kind && t - past.time < GROUP_MS && past.i > 0 && past.i === past.list.length - 1;
     past.list.length = past.i + 1;
     if (join) past.list[past.i] = { text, at };
     else past.list.push({ text, at });
-    if (past.list.length > MAX_PAST) past.list.shift();
+    // 長いスクリプトを何度も書き換えても、使うメモリが増え続けないようにする
+    let size = past.list.reduce((n, x) => n + x.text.length, 0);
+    while (past.list.length > MAX_PAST || (size > MAX_SIZE && past.list.length > 2)) size -= past.list.shift().text.length;
     past.i = past.list.length - 1;
     past.kind = kind;
     past.time = t;
@@ -118,10 +121,12 @@
     el.dataset.start = start;
     el.dataset.end = end;
     el.tabIndex = 0;
-    el.addEventListener('mouseenter', () => { if (!touch) setHover([start, end]); });
-    el.addEventListener('mouseleave', () => { if (!touch) setHover(null); });
+    el.addEventListener('mouseenter', () => { if (!isTouch()) setHover([start, end]); });
+    el.addEventListener('mouseleave', () => { if (!isTouch()) setHover(null); });
     el.addEventListener('focus', () => setHover([start, end]));
     el.addEventListener('blur', () => setHover(null));
+    // 指で押しても選ばれない端末がある
+    el.addEventListener('click', () => setHover([start, end]));
     return el;
   }
 
@@ -159,10 +164,7 @@
       text: '$( ) で囲む',
       onclick: () => { const src = inputEl.value; commit({ text: `${src.slice(0, w.start)}$(${src.slice(w.start, w.end)})${src.slice(w.end)}`, at: w.end + 3 }); },
     })) : null);
-    box.replaceChildren(...alertEls(now.warnings, (el, start, end) => {
-      el.addEventListener('mouseenter', () => { if (!touch) setHover([start, end]); });
-      el.addEventListener('mouseleave', () => { if (!touch) setHover(null); });
-    }, fix));
+    box.replaceChildren(...alertEls(now.warnings, linked, fix));
     if (means.length) box.append(h('p', { class: 'hint', text: `${means.join('。')}。` }));
     const badge = $('alert-badge');
     const danger = now.warnings.filter((w) => w.level === 'danger').length;
@@ -209,16 +211,17 @@
   /** @param {string} text */
   function read(text) {
     try {
-      return explain(text);
+      // 説明の中でコードの始まりと終わりに使う文字は、入力にあれば空白として読む
+      return explain(text.replace(/[\u0001\u0002]/g, ' '));
     } catch (e) {
       console.error(e);
       return { ...explain(''), src: text, errors: [{ message: 'このツールの不具合で、説明を出せませんでした。書き方を少し変えると、出せることがあります', start: 0, end: 0, incomplete: false }] };
     }
   }
   // 解析し直して、組み立てる欄のほかを描き直す
-  function update() {
-    // 前の知らせの「元に戻す」が残っていると、何を戻すのかが分からなくなる
-    for (const b of document.querySelectorAll('.toast button')) b.parentElement.remove();
+  function update(typing = false) {
+    // 前の知らせの「元に戻す」が残っていると、何を戻すのかが分からなくなる。同じ欄で打ち続けている間は残す
+    if (!typing) for (const b of document.querySelectorAll('.toast button')) b.parentElement.remove();
     const k = current ? now.commands.indexOf(current) : -1;
     now = read(inputEl.value);
     setSubs('command', [now]);
@@ -244,13 +247,17 @@
   // typing は組み立てる欄の入力欄で文字を打っているとき。打っている入力欄を作り直すと、変換中の文字が消えるので、欄は描き直さない
   /** @param {any} result @param {{ typing?: boolean, select?: number }} [options] */
   function commit(result, { typing = false, select } = {}) {
+    const before = past.i;
     write(result.text, result.at === undefined ? result.text.length : result.at);
     remember(result.text, inputEl.selectionStart, typing ? 'form' : '');
-    update();
+    update(typing);
     if (select !== undefined) selectAt(select);
     renderView();
     if (typing) dirty = true;
     else renderBuild();
+    // 描き直すと前の知らせが消えるので、最後に出す
+    const to = past.i === before ? before - 1 : before;
+    if (result.note) toast(result.note, () => travel(to - past.i));
   }
 
   // ---------- 組み立てる ----------
@@ -264,14 +271,16 @@
   function refresh() {
     if (!dirty || pressing) return;
     const a = document.activeElement;
-    if (a && buildEl.contains(a) && a.matches('input[type="text"]')) return;
+    if (a && buildEl.contains(a) && a.matches('input[type="text"], textarea')) return;
     renderBuild();
   }
   buildEl.addEventListener('focusout', () => setTimeout(refresh, 0));
 
   const waiting = new Set(); // 値を入れるために開いてあるだけで、まだコマンドに入っていない引数
   const custom = new Set(); // 候補から選ばずに、自分で書いている引数
-  const moreOpen = new Set(); // 開いてある「ほかの引数」
+  const moreOpen = new Map(); // 「ほかの引数」を、開いたか閉じたか
+  const moreQuery = new Map(); // 「引数を探す」に入れた言葉
+  const moreProps = new Set(); // すべて出してある、項目の一覧
   let filter = { text: '', prop: '', op: '-eq', value: '' }; // 「条件を作る」に入れてあるもの
   let last = '';
 
@@ -281,9 +290,9 @@
     /** @type {any} */
     const a = document.activeElement;
     const key = a && buildEl.contains(a) ? a.dataset.key : null;
-    const range = key && a.matches('input[type="text"], input[type="search"]') ? [a.selectionStart, a.selectionEnd] : null;
+    const range = key && a.matches('input[type="text"], input[type="search"], textarea') ? [a.selectionStart, a.selectionEnd] : null;
     const id = current ? `${now.commands.indexOf(current)} ${current.name}` : '';
-    if (id !== last) { waiting.clear(); custom.clear(); filter = { text: '', prop: '', op: '-eq', value: '' }; last = id; }
+    if (id !== last) { for (const x of [waiting, custom, moreOpen, moreQuery, moreProps]) x.clear(); filter = { text: '', prop: '', op: '-eq', value: '' }; last = id; }
     const list = editableCommands();
     buildEl.replaceChildren(...(picker || !list.length ? [pickerPanel(list)] : [chainPanel(list), commandPanel(current), linkPanel(current)]).filter(Boolean));
     if (key) focusKey(key, range);
@@ -308,7 +317,8 @@
       }
       chips.push(h('button', {
         type: 'button', class: 'chip', text: c.word, 'aria-pressed': String(c === current), 'data-key': `chain ${k}`,
-        onclick: () => { current = c; renderView(); renderBuild(); },
+        // 欄を描き直す前に押されることがあるので、今の一覧から選び直す
+        onclick: () => { current = editableCommands()[k] || current; renderView(); renderBuild(); },
       }));
     });
     return h('div', { class: 'chips chain', role: 'group', 'aria-label': '組み立てるコマンドを選ぶ' }, chips);
@@ -317,6 +327,13 @@
   // ---- 選んでいるコマンド ----
 
   const short = (t) => (t || '').replace(/ ?\{v\} ?/g, '…');
+  function removeCurrent() {
+    const r = B.removeCommand(inputEl.value, current);
+    if (!r) return;
+    commit(r);
+    // 同じボタンを選んだままにすると、Enter を続けて押したときに、次のコマンドまで消える
+    focusKey(picker || !current ? 'pick' : 'replace');
+  }
   function commandPanel(c) {
     const box = h('div', {});
     const sum = c.info ? c.info.sum : c.native ? c.native.sum : c.kind === 'cmdlet' ? window.CmdletExplain.byVerb(c.name) : '';
@@ -326,7 +343,8 @@
       h('div', { class: 'now-tools' },
         c.alias && !c.alias.own ? h('button', { type: 'button', text: `${c.name} と書く`, title: '別名を、もとの名前に書き換える', 'data-key': 'full', onclick: () => commit(B.setName(inputEl.value, current, current.name), { select: current.start }) }) : null,
         h('button', { type: 'button', text: 'ほかのコマンドに替える', 'data-key': 'replace', onclick: () => openPicker('replace') }),
-        h('button', { type: 'button', text: 'このコマンドを消す', 'data-key': 'remove', onclick: () => commit(B.removeCommand(inputEl.value, current)) }))));
+        // && でつないだものや、変数に入れるコマンドは、それだけを消すと残りが読めなくなるので、ボタンを出さない
+        B.removeCommand(inputEl.value, c) ? h('button', { type: 'button', text: 'このコマンドを消す', 'data-key': 'remove', onclick: removeCurrent }) : null)));
     if (c.kind !== 'cmdlet') {
       box.append(h('p', { class: 'hint', text: { function: 'この入力の中で作った関数です。引数は上の欄で書き換えてください。', native: 'Windows のプログラムは、項目を選んで組み立てられません。引数は上の欄で書き換えてください。' }[c.kind] || 'このコマンドは、このツールの辞書にありません。上の欄で書き換えてください。' }));
       return box;
@@ -350,6 +368,7 @@
     const common = [];
     for (const p of spec.params) {
       const text = short(Dict.paramText(c.name, p.name));
+      if (c.bind.bound.some((b) => b.hidden && b.param === p)) continue; // mkdir の -ItemType のように、決まっているもの
       if (p.common) common.push(p);
       else if (p.name === 'InputObject' && c.piped) continue;
       else if (main.has(p.name) || pos(p) === 0 || must(p) || (spec.params.length < 12 && text)) usual.push(p);
@@ -366,17 +385,19 @@
     const { usual, rest, common } = groups(c);
     const more = (id, title, list) => {
       if (!list.length) return null;
-      const used = list.filter((p) => c.bind.get(p.name));
+      const used = list.filter((p) => c.bind.get(p.name) || waiting.has(`param ${p.name}`));
       const body = h('div', { class: 'options' });
       const fill = (text) => {
         const w = norm(text);
         body.replaceChildren(...list.filter((p) => !w || norm(`${p.name} ${Dict.paramText(c.name, p.name)}`).includes(w)).map((p) => paramRow(c, p)));
       };
-      fill('');
-      const box = h('details', { class: 'more', open: moreOpen.has(id) || used.length > 0 },
+      // 引数の多いコマンドで遅くならないように、開いたときに作る
+      const box = h('details', { class: 'more', open: moreOpen.has(id) ? moreOpen.get(id) : used.length > 0 },
         h('summary', { text: `${title}（${list.length}）` }),
-        list.length > 12 ? h('input', { type: 'search', class: 'more-filter', placeholder: '引数を探す', 'aria-label': '引数を探す', oninput: (e) => fill(e.target.value) }) : null, body);
-      box.addEventListener('toggle', () => { if (box.open) moreOpen.add(id); else moreOpen.delete(id); });
+        list.length > 12 ? h('input', { type: 'search', class: 'more-filter', placeholder: '引数を探す', 'aria-label': '引数を探す', 'data-key': `more ${id}`, value: moreQuery.get(id) || '', oninput: (e) => { moreQuery.set(id, e.target.value); fill(e.target.value); } }) : null, body);
+      if (box.open) fill(moreQuery.get(id) || '');
+      const open = box.open;
+      box.addEventListener('toggle', () => { if (box.open !== open || moreOpen.has(id)) moreOpen.set(id, box.open); if (box.open && !body.children.length) fill(moreQuery.get(id) || ''); });
       return box;
     };
     return [
@@ -419,67 +440,87 @@
   // 一緒に使えない引数があれば、代わりに外してから足す
   function addNew(p, v) {
     const out = B.rivals(current, p);
-    if (!out.length) return B.addParam(inputEl.value, current, p, v);
+    if (!out.length) return { ...B.addParam(inputEl.value, current, p, v), note: '' };
     const r = B.dropRivals(inputEl.value, current, p);
-    toast(`-${p.name} と一緒に使えない ${[...new Set(out.map((b) => `-${b.param.name}`))].join('、')} を外しました`, () => travel(-1));
-    return B.addParam(r.text, r.c, p, v);
+    return { ...B.addParam(r.text, r.c, p, v), note: `-${p.name} と一緒に使えない ${[...new Set(out.map((b) => `-${b.param.name}`))].join('、')} を外しました` };
   }
   const bindNow = (p) => { const b = current.bind.get(p.name); return b && !b.hidden ? b : null; };
-  function apply(p, v, typing) {
+  function apply(p, v, typing, note = '') {
     const at = current.start;
     const b = bindNow(p);
     if (v.trim() === '') { if (b) { waiting.add(`param ${p.name}`); commit(B.removeParam(inputEl.value, current, b), { typing, select: at }); } return; }
-    commit(b && b.value ? B.setParam(inputEl.value, current, b, v) : b ? { text: `${inputEl.value.slice(0, b.node.end)} ${B.write(p, v)}${inputEl.value.slice(b.node.end)}`, at: b.node.end + 1 + B.write(p, v).length } : addNew(p, v), { typing, select: at });
+    const r = b && b.value ? B.setParam(inputEl.value, current, b, v) : b ? { text: `${inputEl.value.slice(0, b.node.end)} ${B.write(p, v)}${inputEl.value.slice(b.node.end)}`, at: b.node.end + 1 + B.write(p, v).length } : addNew(p, v);
+    commit(note ? { ...r, note } : r, { typing, select: at });
   }
   function valueInput(c, p, b, key) {
     const shown = b && b.value ? B.shown(p, b.value, inputEl.value) : '';
     const words = p.values.length ? p.values : p.kind === 'B' ? ['$true', '$false'] : Object.keys(Dict.CHOICES[p.kind] || Dict.CHOICES[p.name] || {});
     const known = words.find((w) => w.toLowerCase() === shown.toLowerCase());
-    if (words.length && words.length <= 60 && !p.list && !custom.has(key) && (!shown || known)) {
+    if (words.length && words.length <= 60 && (!p.list || known) && !custom.has(key) && (!shown || known)) {
       const T = Dict.CHOICES[p.kind] || Dict.CHOICES[p.name] || {};
       const OWN = '\u0000';
       return h('select', {
         'data-key': `${key} value`, 'aria-label': `-${p.name} の値`,
         onchange: (e) => { if (e.target.value === OWN) { custom.add(key); renderBuild(); focusKey(`${key} value`); return; } apply(p, e.target.value, false); },
-      }, h('option', { value: '', disabled: Boolean(shown), text: '選んでください' }), words.map((w) => h('option', { value: w, text: T[w] ? `${w}：${T[w]}` : w, selected: w === known })), h('option', { value: OWN, text: 'ほかの値を書く' }));
+      }, h('option', { value: '', text: shown ? '（指定しない）' : '選んでください' }), words.map((w) => h('option', { value: w, text: T[w] ? `${w}：${T[w]}` : w, selected: w === known })), h('option', { value: OWN, text: 'ほかの値を書く' }));
     }
     let before = shown;
-    return h('input', {
-      type: 'text', 'data-key': `${key} value`, 'aria-label': `-${p.name} の値`, value: shown, placeholder: NAME_HINT[p.name] || HINT[p.kind] || (words.length ? `例: ${words[0]}` : '値'),
+    // 1 行の入力欄に入れると、改行が消えて意味が変わる
+    const long = shown.includes('\n');
+    return h(long ? 'textarea' : 'input', {
+      type: long ? null : 'text', rows: long ? Math.min(12, shown.split('\n').length) : null, 'data-key': `${key} value`, 'aria-label': `-${p.name} の値`, value: shown, placeholder: NAME_HINT[p.name] || HINT[p.kind] || (words.length ? `例: ${words[0]}` : '値'),
       spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off',
       oninput: (e) => { if (e.target.value === before) return; before = e.target.value; apply(p, before, true); },
-      onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) e.target.blur(); },
+      onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing && !long) settle(e.target); },
     });
+  }
+  // 打ち終わったので、欄を描き直す。スマートフォンでは、キーボードを閉じる
+  function settle(el) {
+    if (isTouch()) el.blur(); else if (dirty) renderBuild();
   }
   // 前のコマンドが返すものから、選べる項目の名前を並べる
   const propsOf = (kind) => [...(Net.PROPS[kind] || new Map())].map(([n, t]) => [window.CommandComplete.proper(n), t]);
+  // 値を「,」で分けて、1 つずつにしたもの。name は、文字列なら引用符を外したもの
+  const itemsOf = (p) => { const x = bindNow(p); return x && x.value ? B.commas(inputEl.value.slice(x.value.start, x.value.end)).map((raw) => ({ raw, name: raw.replace(/^(['"])(.*)\1$/, '$2') })) : []; };
+  const FEW_PROPS = 14;
   function propChips(c, p, b) {
     if (!/^(?:Property|ExpandProperty|GroupBy)$/.test(p.name) || !c.getKind) return [];
-    const names = () => { const x = bindNow(p); return (x && x.value ? B.shown(p, x.value, inputEl.value) : '').split(',').map((v) => v.trim()).filter(Boolean); };
-    const have = b ? names() : [];
-    return [h('div', { class: 'chips prop-chips' }, propsOf(c.getKind).slice(0, 14).map(([n, t]) => {
-      const on = have.some((x) => x.toLowerCase() === n.toLowerCase());
-      return h('button', {
-        type: 'button', class: 'chip', 'aria-pressed': String(on), title: n, text: t, 'data-key': `prop ${p.name} ${n}`,
-        onclick: () => { const list = names(); const had = list.some((x) => x.toLowerCase() === n.toLowerCase()); apply(p, (had ? list.filter((x) => x.toLowerCase() !== n.toLowerCase()) : p.list ? [...list, n] : [n]).join(', '), false); },
-      });
-    }))];
+    const have = b ? itemsOf(p) : [];
+    const same = (x, n) => x.name.toLowerCase() === n.toLowerCase();
+    const all = propsOf(c.getKind);
+    const put = (n) => {
+      const list = itemsOf(p);
+      // 変数や式で書いてあるときは、項目の名前を足せないので、入れ替える
+      const other = list.filter((x) => /^[$(]/.test(x.raw));
+      const next = list.some((x) => same(x, n)) ? list.filter((x) => !same(x, n)) : p.list && !other.length ? [...list, { raw: n }] : [{ raw: n }];
+      apply(p, next.map((x) => x.raw).join(', '), false, other.length ? `${other.map((x) => x.raw).join('、')} を、選んだ項目に替えました` : '');
+    };
+    const shown = moreProps.has(p.name) ? all : all.filter(([n], k) => k < FEW_PROPS || have.some((x) => same(x, n)));
+    return [h('div', { class: 'chips prop-chips' }, shown.map(([n, t]) => h('button', {
+      type: 'button', class: 'chip', 'aria-pressed': String(have.some((x) => same(x, n))), title: n, text: t, 'data-key': `prop ${p.name} ${n}`, onclick: () => put(n),
+    })), all.length > shown.length ? h('button', { type: 'button', class: 'link-button', text: `ほかの項目も出す（あと ${all.length - shown.length} 個）`, 'data-key': `props ${p.name}`, onclick: () => { moreProps.add(p.name); renderBuild(); } }) : null)];
   }
 
   // ---- 条件を作る（Where-Object） ----
 
-  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）']];
+  const COMPARES = [['-eq', 'と同じ'], ['-ne', 'と違う'], ['-gt', 'より大きい（日時なら、より後）'], ['-ge', '以上'], ['-lt', 'より小さい（日時なら、より前）'], ['-le', '以下'], ['-like', 'の形に合う（* を使える）'], ['-notlike', 'の形に合わない'], ['-match', 'に合う（正規表現）'], ['-notmatch', 'に合わない（正規表現）'], ['-in', 'のどれかと同じ（a, b のように並べる）'], ['-notin', 'のどれとも違う（a, b のように並べる）']];
   function whereForm(c) {
     if (c.name !== 'Where-Object') return [];
     const props = propsOf(c.getKind);
-    if (!filter.prop && props.length) filter.prop = props[0][0];
+    // 前のコマンドが替わって、選んでいた項目がなくなったときも、選び直す
+    if (props.length && !props.some(([n]) => n === filter.prop)) filter.prop = props[0][0];
     const b = c.bind.get('FilterScript');
     const simple = c.bind.get('Property');
     const old = b && b.value && b.value.type === 'scriptblock' ? B.shown({ kind: 'b' }, b.value, inputEl.value) : '';
+    // 式の中に書く値。式として読めないものは、文字列にする
+    const one = (v) => ((/^(?:\$|\(|\[|["'])/.test(v) && B.oneValue(v)) || /^-?(?:\d+\.?\d*|\.\d+)(?:kb|mb|gb|tb|pb)?$/i.test(v) ? v : `'${v.replace(/'/g, "''")}'`);
     const text = () => {
       const v = filter.value.trim();
-      const plain = /^(?:\$|\(|\[|["'])/.test(v) || /^-?[\d.]+(?:kb|mb|gb|tb)?$/i.test(v);
-      return v && filter.prop ? `$_.${filter.prop} ${filter.op} ${plain ? v : `'${v.replace(/'/g, "''")}'`}` : '';
+      if (!v || !filter.prop) return '';
+      const list = /in$/.test(filter.op) && !/^[$(@]/.test(v);
+      // 記号や空白の入った名前は、引用符で囲む
+      const prop = /^[\p{L}_][\p{L}\p{N}_]*(?:\.[\p{L}_][\p{L}\p{N}_]*)*$/u.test(filter.prop) ? filter.prop : `'${filter.prop.replace(/'/g, "''")}'`;
+      return `$_.${prop} ${filter.op} ${list ? B.commas(v).map(one).join(', ') : one(v)}`;
     };
     const put = (join) => {
       const c = current;
@@ -487,14 +528,19 @@
       const old = b && b.value && b.value.type === 'scriptblock' ? B.shown({ kind: 'b' }, b.value, inputEl.value) : '';
       const t = text();
       if (!t) { toast('項目と値を入れてください'); return; }
-      const all = join && old ? `${old} ${join} ${t}` : t;
+      // -or の入った条件に「かつ」で足すと、つながり方が変わるので、( ) で囲む
+      const before = join && old && /(?:^|\s)-x?or\s/i.test(old) && join === '-and' ? `(${old})` : old;
+      const all = join && old ? `${before} ${join} ${t}` : t;
+      const block = B.write({ kind: 'b' }, all);
       const src = inputEl.value;
       if (simple && !b) {
-        // Where-Object Status -eq Running の形は、{ } の形に書き換える
+        // Where-Object Status -eq Running の形は、{ } の形に書き換える。条件ではない引数は残す
         const { args } = c.node;
-        commit({ text: `${src.slice(0, args[0].start)}{ ${all} }${src.slice(args[args.length - 1].end)}`, at: args[0].start + all.length + 4 }, { select: c.start });
-      } else if (b && b.value) commit({ text: `${src.slice(0, b.value.start)}{ ${all} }${src.slice(b.value.end)}`, at: b.value.start + all.length + 4 }, { select: c.start });
-      else commit({ text: `${src.slice(0, B.tail(c))} { ${all} }${src.slice(B.tail(c))}`, at: B.tail(c) + all.length + 5 }, { select: c.start });
+        const rest = c.bind.bound.filter((x) => x.param && x.node && (x.param.common || x.param.name === 'InputObject')).map((x) => src.slice(x.node.start, Math.max(x.node.end, x.value ? x.value.end : 0)));
+        const next = [block, ...rest].join(' ');
+        commit({ text: src.slice(0, args[0].start) + next + src.slice(args[args.length - 1].end), at: args[0].start + next.length }, { select: c.start });
+      } else if (b && b.value) commit({ text: src.slice(0, b.value.start) + block + src.slice(b.value.end), at: b.value.start + block.length }, { select: c.start });
+      else commit({ text: `${src.slice(0, B.tail(c))} ${block}${src.slice(B.tail(c))}`, at: B.tail(c) + block.length + 1 }, { select: c.start });
     };
     return [h('h3', { text: '条件を作る' }), h('div', { class: 'where-form' },
       props.length
@@ -512,22 +558,31 @@
   // ---- 次につなぐ ----
 
   function linkPanel(c) {
-    const out = c.node.redirs.find((r) => (r.op === '>' || r.op === '>>') && !r.from);
+    const src = inputEl.value;
+    const [out, ...others] = B.outs(c);
     const fileKey = 'redir';
-    const link = (how, text) => h('button', { type: 'button', text, 'data-key': `link ${how}`, onclick: () => openPicker(how) });
-    const isNull = out && /^\$null$/i.test(inputEl.value.slice(out.target.start, out.target.end));
+    const link = (how, text) => (B.append(src, c, how, 'Get-Date') ? h('button', { type: 'button', text, 'data-key': `link ${how}`, onclick: () => openPicker(how) }) : null);
+    const isNull = out && /^\$null$/i.test(src.slice(out.target ? out.target.start : 0, out.target ? out.target.end : 0));
+    const redir = (op, v, options) => commit(B.setRedir(inputEl.value, current, op, v), { select: c.start, ...options });
+    // 途中のコマンドの結果をファイルに書くと、次のコマンドに渡らなくなるので、最後のコマンドにだけ出す
+    const last = c.at === c.pipe.elems.length - 1;
+    const next = [link('|', '結果を次のコマンドに渡す（|）'), link('\n', '次の行で、別のコマンドを動かす')].filter(Boolean);
     return h('div', { class: 'link-panel' },
-      h('h3', { text: '結果の行き先' }),
-      out ? h('div', { class: 'field-row' },
-        h('span', { class: 'value-name', text: isNull ? '捨てる（$null）' : out.op === '>>' ? '書き足すファイル' : '書き込むファイル' }),
-        isNull ? null : h('input', { type: 'text', 'data-key': fileKey, 'aria-label': 'ファイル', value: B.shown({ kind: '' }, out.target, inputEl.value), spellcheck: 'false', autocapitalize: 'off', oninput: (e) => { if (e.target.value.trim()) commit(B.setRedir(inputEl.value, current, out.op, e.target.value), { typing: true, select: c.start }); } }),
-        h('button', { type: 'button', class: 'icon-button', text: '✕', 'aria-label': '行き先を外す', onclick: () => commit(B.setRedir(inputEl.value, current, '>', ''), { select: c.start }) }))
-        : h('div', { class: 'now-tools', style: 'margin-top: 0' },
-          h('button', { type: 'button', text: 'ファイルに書き込む（>）', 'data-key': 'to file', onclick: () => { commit(B.setRedir(inputEl.value, current, '>', 'out.txt'), { select: c.start }); focusKey(fileKey, [0, 7]); } }),
-          h('button', { type: 'button', text: 'ファイルに書き足す（>>）', 'data-key': 'to file2', onclick: () => { commit(B.setRedir(inputEl.value, current, '>>', 'out.txt'), { select: c.start }); focusKey(fileKey, [0, 7]); } }),
-          h('button', { type: 'button', text: '画面に出さない（> $null）', 'data-key': 'to null', onclick: () => commit(B.setRedir(inputEl.value, current, '>', '$null'), { select: c.start }) })),
-      h('h3', { text: '次につなぐ' }),
-      h('div', { class: 'now-tools', style: 'margin-top: 0' }, link('|', '結果を次のコマンドに渡す（|）'), link('\n', '次の行で、別のコマンドを動かす')));
+      out || last ? h('h3', { text: '結果の行き先' }) : null,
+      out && out.target ? h('div', {},
+        h('div', { class: 'field-row' },
+          h('span', { class: 'value-name', text: isNull ? '捨てる（$null）' : out.op === '>>' ? '書き足すファイル' : '書き込むファイル' }),
+          isNull ? null : h('input', { type: 'text', 'data-key': fileKey, 'aria-label': 'ファイル', value: B.shown({ kind: '' }, out.target, src), spellcheck: 'false', autocapitalize: 'off', oninput: (e) => redir(out.op, e.target.value.trim() ? e.target.value : '', { typing: true }), onkeydown: (e) => { if (e.key === 'Enter' && !e.isComposing) settle(e.target); } }),
+          h('button', { type: 'button', class: 'icon-button', text: '✕', 'aria-label': '行き先を外す', onclick: () => redir('>', '') })),
+        isNull ? null : h('div', { class: 'now-tools', style: 'margin-top: 4px' }, h('button', { type: 'button', text: out.op === '>>' ? '上書きに替える（>）' : '書き足しに替える（>>）', 'data-key': 'redir op', onclick: () => redir(out.op === '>>' ? '>' : '>>', B.shown({ kind: '' }, out.target, inputEl.value)) })),
+        others.length ? h('p', { class: 'hint', text: `行き先が ${others.length + 1} つ書いてあります。ここで変えられるのは、はじめの 1 つです。` }) : null)
+        : last ? h('div', { class: 'now-tools', style: 'margin-top: 0' },
+          h('button', { type: 'button', text: 'ファイルに書き込む（>）', 'data-key': 'to file', onclick: () => { redir('>', 'out.txt'); focusKey(fileKey, [0, 7]); } }),
+          h('button', { type: 'button', text: 'ファイルに書き足す（>>）', 'data-key': 'to file2', onclick: () => { redir('>>', 'out.txt'); focusKey(fileKey, [0, 7]); } }),
+          h('button', { type: 'button', text: '画面に出さない（> $null）', 'data-key': 'to null', onclick: () => redir('>', '$null') })) : null,
+      next.length ? h('h3', { text: '次につなぐ' }) : null,
+      next.length ? h('div', { class: 'now-tools', style: 'margin-top: 0' }, next) : null,
+      out ? h('p', { class: 'hint', text: 'ファイルに書いた結果は、次のコマンドには渡りません。両方にするなら、行き先を外して Tee-Object につなぎます。' }) : null);
   }
 
   // ---- コマンドを選ぶ ----
@@ -547,7 +602,7 @@
     renderBuild();
     showBuildTop();
     // スマートフォンでは、キーボードが出て一覧が隠れるので、探す欄を自動では選ばない
-    if (!touch) focusKey('pick');
+    if (!isTouch()) focusKey('pick');
   }
 
   // 同じ意味の、別の言い方でも見つかるようにする
@@ -602,12 +657,17 @@
     const src = inputEl.value;
     const mode = picker ? picker.mode : 'new';
     let r;
-    if (mode === 'replace') r = B.changeCommand(src, current, name);
+    if (mode === 'replace') {
+      r = B.changeCommand(src, current, name);
+      if (r.lost.length) r.note = `${name} にはそのまま使えない ${r.lost.join(' ')} を外しました`;
+    }
     else if (mode === 'new' || !current) { const t = src.trimEnd(); r = { text: t ? `${t}\n${name}` : name }; } else r = B.append(src, current, mode, name);
+    if (!r) { toast('ここには、コマンドを足せません'); return; }
     if (r.at === undefined) r.at = r.text.length;
     picker = null;
     commit(r, { select: r.at });
     showBuildTop();
+    focusKey('replace');
   }
   function chooseExample(x) {
     const before = past.i;
@@ -646,9 +706,10 @@
     exampleCat = cat || '';
     fillExamples();
     if (examplesEl.showModal) examplesEl.showModal(); else examplesEl.setAttribute('open', '');
-    (touch ? $('examples-close') : $('examples-query')).focus();
+    (isTouch() ? $('examples-close') : $('examples-query')).focus();
   }
   function closeExamples() {
+    if (!examplesEl.open) return;
     if (examplesEl.close) examplesEl.close(); else examplesEl.removeAttribute('open');
   }
 
@@ -674,11 +735,13 @@
       // 例はコマンドをまるごと入れ替えるので、つなぐときには出さない
       if (mode !== 'new') examples = [];
       const FEW = 6;
+      const MOST = q ? 30 : 300;
       const rest = examples.length - FEW;
       results.replaceChildren(
         ...section('やりたいこと', examples.slice(0, rest > 1 ? FEW : examples.length).map(exampleButton)),
         ...(rest > 1 ? [h('button', { type: 'button', class: 'link-button', text: `ほかの例も見る（あと ${rest} 件）`, onclick: () => openExamples(picker.query, picker.cat) })] : []),
-        ...section(title, commands.slice(0, q ? 30 : 300).map(button)));
+        ...section(title, commands.slice(0, MOST).map(button)),
+        ...(commands.length > MOST ? [h('p', { class: 'hint', text: `${commands.length} 個のうち、近いものから ${MOST} 個を出しています。言葉を足すと絞れます。` })] : []));
       if (!commands.length && !examples.length) results.append(h('p', { class: 'hint', text: '見つかりません。別の言葉で探すか、上の欄にコマンドを直接書いてください。' }));
       for (const b of cats.querySelectorAll('.chip')) b.setAttribute('aria-pressed', String(!q && b.dataset.cat === picker.cat));
     };
@@ -700,18 +763,25 @@
   // 読み込み直しても消えないように、このタブを閉じるまでの間だけ、ブラウザの中に残す
   const STORE = 'powershell-command-builder';
   function keep() {
+    let kept = true;
     try { sessionStorage.setItem(STORE, inputEl.value); } catch (_) {
+      kept = false;
       // 大きすぎて残せないとき。前に残した古いものが、開き直したときに出てこないように消す
       try { sessionStorage.removeItem(STORE); } catch (_e) { /* 保存できないブラウザでも、使い続けられる */ }
     }
-    if (location.hash) try { history.replaceState(null, '', location.href.split('#')[0]); } catch (_) { /* 上と同じ */ }
+    // 残せないブラウザでは、読み込み直したときのために、開いたときの URL のままにしておく
+    if (location.hash && (kept || fromHash() !== inputEl.value)) try { history.replaceState(null, '', location.href.split('#')[0]); } catch (_) { /* 上と同じ */ }
   }
   function kept() {
     try { return sessionStorage.getItem(STORE); } catch (_) { return null; }
   }
   function fromHash() {
-    const v = new URLSearchParams(location.hash.slice(1)).get('c');
-    return v ? v.replace(/\r\n?/g, '\n') : null;
+    const m = /(?:^#|&)c=([^&]*)/.exec(location.hash);
+    if (!m || !m[1]) return null;
+    try { return decodeURIComponent(m[1].replace(/\+/g, ' ')).replace(/\r\n?/g, '\n'); } catch (_) {
+      toast('URL が途中で切れているか壊れているので、コマンドを読み込めませんでした');
+      return null;
+    }
   }
   function shareUrl() {
     // 最後が . や * などの記号だと、チャットやメールに貼ったとき、そこがリンクから外れることがあるので、% の書き方にする
@@ -770,8 +840,11 @@
     // 画面からコピーしたときの、行の先頭の PS C:\> を外す
     inputEl.addEventListener('paste', (e) => {
       const raw = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
-      const text = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-      const plain = inputEl.selectionStart === 0 || inputEl.value[inputEl.selectionStart - 1] === '\n' ? fixPrompt(text) : text;
+      const all = raw.replace(/\r\n?/g, '\n');
+      // 行の途中に、何行かを貼り付けるときは、最後の改行も残す
+      const text = !/\n./.test(all) || /^(?:\n|$)/.test(inputEl.value.slice(inputEl.selectionEnd)) ? all.replace(/\n+$/, '') : all;
+      const lead = inputEl.selectionStart === 0 || inputEl.value[inputEl.selectionStart - 1] === '\n' ? 0 : text.indexOf('\n') + 1 || text.length;
+      const plain = text.slice(0, lead) + (lead < text.length ? fixPrompt(text.slice(lead)) : '');
       if (plain === raw) return;
       e.preventDefault();
       inputEl.setRangeText(plain, inputEl.selectionStart, inputEl.selectionEnd, 'end');
@@ -787,7 +860,7 @@
       if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing || $('tab-command').hidden) return;
       const t = /** @type {any} */ (e.target);
       // 組み立てる欄の入力欄ではその欄の中の文字を戻す、ブラウザの動きのままにする
-      if (t !== inputEl && t.matches && t.matches('input[type="text"], input[type="search"]')) return;
+      if (t !== inputEl && t.matches && (t.matches('input[type="text"], input[type="search"]') || t.tagName === 'TEXTAREA' || examplesEl.open)) return;
       const k = e.key.toLowerCase();
       const step = k === 'z' ? (e.shiftKey ? 1 : -1) : k === 'y' ? 1 : 0;
       if (!step) return;
@@ -835,7 +908,9 @@
     $('copy-link').hidden = framed || !/^https?:$/.test(location.protocol);
     $('copy-link').addEventListener('click', () => {
       if (!inputEl.value.trim()) { toast('コマンドがありません'); return; }
-      copy(shareUrl(), '共有 URL をコピーしました。コマンドがそのまま入っているので、パスワードなどがないか確かめてから送ってください');
+      const url = shareUrl();
+      const LONG = 2000; // これより長い URL は、途中で切る相手がある
+      copy(url, url.length > LONG ? `共有 URL をコピーしました。${url.length} 文字あって長いので、貼り付ける所によっては途中で切れます。スクリプトは、ファイルで渡すほうが確実です` : '共有 URL をコピーしました。コマンドがそのまま入っているので、パスワードなどがないか確かめてから送ってください');
     });
     $('clear').addEventListener('click', () => {
       if (!inputEl.value) return;
@@ -889,7 +964,9 @@
       return kind && { el: src, kind };
     }
     const code = t.closest('code');
-    const kind = code && window.CommandKinds.kindOf([now], code.textContent);
+    // 同じ文字がいくつもあるときは、説明の項目に対応する範囲のものにする
+    const item = /** @type {HTMLElement | null} */ (t.closest('[data-start]'));
+    const kind = code && window.CommandKinds.kindOf([now], code.textContent, item ? [Number(item.dataset.start), Number(item.dataset.end)] : null);
     return kind ? { el: code, kind } : null;
   }
 
