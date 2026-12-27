@@ -56,7 +56,7 @@
     if (!found.has(spec)) found.set(spec, new Map());
     const done = found.get(spec);
     // 打つたびに増え続けないようにする
-    if (done.size > 1000) done.clear();
+    if (done.size > 20000) done.clear();
     if (!done.has(low)) done.set(low, lookup(spec, low));
     return done.get(low);
   }

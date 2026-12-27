@@ -65,11 +65,8 @@
             const e = run.inner.effect;
             return !e ? out('maybe', say(c)) : { level: e.level, what: e.level === 'read' ? [] : e.what.length ? [e.what.join('、')] : [say(c)] };
           }
-          if (low === 'new-object' && get('TypeName') && get('ArgumentList')) {
-            const v = bare(get('ArgumentList').value);
-            const o = P.opening(literal(get('TypeName').value), 'new', v.type === 'array' ? v.items : [v]);
-            if (o) return out(NAMES[o.effect], o.text);
-          }
+          const opened = low === 'new-object' && P.openingBy(c);
+          if (opened) return out(NAMES[opened.effect], opened.text);
           if (low === 'new-object' && get('ComObject')) return out('maybe', say(c));
           if (low === 'remove-psdrive' || low === 'new-psdrive') return isOn(get('Persist')) ? out('change', say(c)) : out('shell', say(c));
           if (low === 'repair-volume' && isOn(get('Scan'))) return out('read');

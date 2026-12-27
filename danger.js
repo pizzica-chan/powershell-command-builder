@@ -13,6 +13,8 @@
   const { HIDDEN } = root.CmdletShellCall;
   const OVER = '同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません';
 
+  const HEAD = '同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります';
+
   // Windows のプログラムの注意。args は、名前の後ろの文字列
   function nativeRules(n, args) {
     const out = [];
@@ -146,10 +148,7 @@
       if (n === 'new-scheduledtaskaction') later(root.CmdletShellCall.ofTask(c, a), x);
       if (/^(?:invoke-command|start-job|start-threadjob)$/.test(n) && c.bind.get('FilePath')) add('caution', x, HIDDEN);
       if (overwrites(c, n)) add('caution', x, OVER);
-      if (n === 'new-object' && val(c, 'TypeName') && val(c, 'ArgumentList')) {
-        const v = bare(val(c, 'ArgumentList'));
-        if ((P.opening(text(val(c, 'TypeName')), 'new', v.type === 'array' ? v.items : [v]) || {}).over) add('caution', x, OVER);
-      }
+      if (n === 'new-object') opened(P.openingBy(c), x);
       if (/^(?:copy|move)-item$/.test(n) && (has(c, 'Force') || (n === 'copy-item' && /[^\\/.]\.\w+$/.test(text(val(c, 'Destination')) || ''))) && !HIVE.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('caution', x, `${n === 'copy-item' ? 'コピー先' : '移す先'}に同じ名前のファイルがあると、聞かずに上書きします。もとの中身は、元に戻せません`);
       if (n === 'copy-item' && has(c, 'Recurse')) {
         const [from, to] = [text(val(c, 'Path', 'LiteralPath')), text(val(c, 'Destination'))];
@@ -158,6 +157,10 @@
       if (n === 'move-item' && /^(?:env|variable|alias|function):/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('pitfall', x, `${q('Move-Item')} は、環境変数や変数などには使えず、エラーになります。名前を変えるなら ${q('Rename-Item')} を使います`);
       if (n === 'start-process') {
         if (!inner(c, x) && root.CmdletShellCall.SCRIPT.test(a.guess(val(c, 'FilePath')) || '')) add('caution', x, HIDDEN);
+        // Start-Process mshta -ArgumentList … のように、プログラムを別に動かすとき
+        const app = inner(c, x) ? null : root.CmdletDict.nativeOf((a.guess(val(c, 'FilePath')) || '').replace(/^.*[\\/]/, ''));
+        const list = bare(val(c, 'ArgumentList'));
+        if (app) for (const w of nativeRules(app.name, (list ? (list.type === 'array' ? list.items : [list]) : []).map((y) => a.guess(y) ?? a.textOf(y)).join(' '))) add(w.level, x, w.text);
         if (/^runas$/i.test(text(val(c, 'Verb')) || '')) add('caution', x, '管理者の権限で動くので、パソコンのすべてを変えられます。動かすものが合っているかを確かめてください');
       }
       if (n === 'set-mppreference' && c.bind.bound.some((b) => b.param && /^Disable/.test(b.param.name) && a.truth(b) !== false)) add('danger', x, 'ウイルス対策の一部が切れます');
@@ -166,6 +169,11 @@
       // 読んでいるファイルに、同じパイプで書き込む
       if (/^(?:set-content|add-content|out-file|export-csv)$/.test(n) && c.piped) same(c, text(val(c, 'Path', 'LiteralPath', 'FilePath')), x);
       if (/^(?:invoke-command|enter-pssession|stop-computer|restart-computer)$/.test(n)) { const v = val(c, 'ComputerName'); if (v && bare(v).type === 'array') add('caution', v, '書いてあるパソコンの、すべてで動きます'); }
+    }
+    // ファイルを開くもの。もとの中身が消えるか、上書きされるときに知らせる
+    function opened(o, x) {
+      if (o && o.over) add('caution', x, o.over === 'head' ? HEAD : OVER);
+      return Boolean(o && o.over);
     }
     // もうあるファイルの中身を、なくしてしまう書き込みか
     function overwrites(c, n) {
@@ -351,7 +359,8 @@
       const name = x.name.value.toLowerCase();
       const type = x.static && x.target.type === 'type' ? x.target.name.replace(/^System\./i, '').toLowerCase() : '';
       if (type === 'io.directory' && name === 'delete' && a.truth({ value: x.args[1] || { type: 'var', name: 'false', scope: '' } }) !== false) add('danger', x, 'フォルダーを、中のものごと消します。ごみ箱には入らず、元に戻せません');
-      else if (type && (P.opening(type, name, x.args) || {}).over) add('caution', x, OVER);
+      else if (opened(P.openingOf(x), x)) return;
+      else if (!type && name === 'createtext' && !x.args.length) add('caution', x, OVER);
       else if (type === 'io.file' && (/^(?:writeall\w+|create|createtext)$/.test(name) || (/^(?:copy|move)$/.test(name) && x.args[2] && a.truth({ value: x.args[2] }) !== false))) add('caution', x, OVER);
       else if (/^io\.(?:file|directory)$/.test(type) && name === 'delete') add('caution', x, '消したものはごみ箱に入らず、元に戻せません');
       if (!type && name === 'kill' && !x.args.length) {

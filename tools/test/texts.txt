@@ -785,7 +785,7 @@ pitfall: `-AdditionalChildPath` は PowerShell 7 だけで使えます。Windows
 # kill -9 12
 [change]
 - `kill -9` をする（Linux の書き方なので、このままでは動かない）
-誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
+誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号 -Force` です
 caution: そのアプリで保存していない作業は消えます
 
 # set A=1
@@ -978,7 +978,7 @@ caution: そのアプリで保存していない作業は消えます
 
 # echo --% %USERPROFILE%
 [read]
-- `--%`、`%USERPROFILE%` を次に渡す（渡す先がなければ、画面に出る）
+- `--%`、`%USERPROFILE%` を次に渡す（渡す先がなければ、画面に出る。`--%` は、ただの文字として渡る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # ping --% %USERNAME%
@@ -1691,7 +1691,7 @@ caution: 管理者の権限で動くので、パソコンのすべてを変え�
 
 # echo --% hello world
 [read]
-- `--%`、`hello world` を次に渡す（渡す先がなければ、画面に出る）
+- `--%`、`hello world` を次に渡す（渡す先がなければ、画面に出る。`--%` は、ただの文字として渡る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Write-Output` では、`--%` という文字が、そのまま値として渡ります
 
 # 8 -shr 1 -eq 4
@@ -2054,7 +2054,7 @@ pitfall: `-InterfaceAlias` を書いていないので、動かすと入力を�
 # kill -9 123
 [change]
 - `kill -9` をする（Linux の書き方なので、このままでは動かない）
-誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
+誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号 -Force` です
 caution: そのアプリで保存していない作業は消えます
 
 # set FOO=bar
@@ -2525,7 +2525,7 @@ pitfall: 使うための条件があるアプリや、はじめて使うとき�
 
 # Get-ChildItem --% C:\
 [read]
-- `--%` の中にある `C:\` に合うファイルとフォルダーの一覧を出す
+- `--%` の中にある `C:\` に合うファイルとフォルダーの一覧を出す（`--%` は、ただの文字として渡る）
 pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Get-ChildItem` では、`--%` という文字が、そのまま値として渡ります
 
 # Invoke-WebRequest https://x -OutFile a.zip
@@ -2986,7 +2986,7 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 
 # New-Object System.IO.StreamWriter 'C:\a.txt'
 [change]
-- `System.IO.StreamWriter` のオブジェクトを作る
+- `'C:\a.txt'` を、書き込むために開く（もとの中身は消える）
 caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
 
 # [IO.File]::Open('C:\a.txt','Create')
@@ -3036,3 +3036,250 @@ pitfall: `%PATH%` は cmd の書き方で、PowerShell では値に変わりま�
 - `set A=its` をする（cmd の書き方なので、このままでは動かない）
 誤り: `set A=its` は cmd の書き方です。PowerShell で環境変数に値を入れるなら `$env:A = 'its'` です
 誤り: `'` で始まる文字列が閉じていません
+
+# kill -15 123
+[change]
+- `kill -15` をする（Linux の書き方なので、このままでは動かない）
+誤り: `kill -15` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号` です
+caution: そのアプリで保存していない作業は消えます
+
+# kill -KILL 12 34
+[change]
+- `kill -KILL` をする（Linux の書き方なので、このままでは動かない）
+誤り: `kill -KILL` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号 -Force` です
+caution: そのアプリで保存していない作業は消えます
+
+# kill -9 $p
+[change]
+- `kill -9` をする（Linux の書き方なので、このままでは動かない）
+誤り: `kill -9` は Linux の書き方です。PowerShell では `Stop-Process -Id 番号 -Force` です
+caution: そのアプリで保存していない作業は消えます
+
+# Start-Process mshta -ArgumentList 'https://example.com/x.hta'
+[maybe]
+- `mshta` を `'https://example.com/x.hta'` を付けて別に動かす
+caution: ネット上のファイルを取ってきて、中身を確かめないまま動かします
+
+# Start-Process mshta.exe 'C:\a.hta'
+[maybe]
+- `mshta.exe` を `'C:\a.hta'` を付けて別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process rundll32 -ArgumentList 'C:\x.dll,Run'
+[maybe]
+- `rundll32` を `'C:\x.dll,Run'` を付けて別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process C:\Windows\System32\rundll32.exe 'user32.dll,LockWorkStation'
+[maybe]
+- `C:\Windows\System32\rundll32.exe` を `'user32.dll,LockWorkStation'` を付けて別に動かす
+
+# Start-Process shutdown -ArgumentList '/s','/t','0'
+[maybe]
+- `shutdown` を `'/s'`、`'/t'`、`'0'` を付けて別に動かす
+caution: 保存していない作業は消えます
+
+# Start-Process mshta -ArgumentList $url
+[maybe]
+- `mshta` を `$url` を付けて別に動かす
+caution: 動かすファイルの中身は、ここからは分かりません。何をするかを読んで、確かめてから動かします
+
+# Start-Process mshta
+[maybe]
+- `mshta` を別に動かす
+
+# Start-Process notepad 'a.txt'
+[maybe]
+- `notepad` を `'a.txt'` を付けて別に動かす
+
+# Start-Process reg -ArgumentList 'delete HKCU\Software\X /f' -WhatIf
+[read]
+- 次のことを、実際にはせず、何が起きるかだけを出す: `reg` を `'delete HKCU\Software\X /f'` を付けて別に動かす
+
+# Start-Process git -ArgumentList 'reset --hard'
+[maybe]
+- `git` を `'reset --hard'` を付けて別に動かす
+danger: コミットしていない変更が消えて、元に戻せません
+
+# [IO.File]::OpenWrite("C:\a.txt")
+[change]
+- `"C:\a.txt"` を、書き込むために開く（もとの中身は、先頭から上書きする。なければ作る）
+caution: 同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります
+
+# [System.IO.File]::Open('C:\a.txt','OpenOrCreate','Write')
+[change]
+- `'C:\a.txt'` を、書き込むために開く（もとの中身は、先頭から上書きする。なければ作る）
+caution: 同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります
+
+# [IO.File]::Open('C:\a.txt','Open','ReadWrite','None')
+[maybe]
+- `'C:\a.txt'` を開く
+
+# [IO.File]::OpenRead('C:\a.txt')
+[read]
+- `'C:\a.txt'` を読むために開く
+
+# (Get-Item a.txt).OpenWrite()
+[change]
+- `(Get-Item a.txt)` を、書き込むために開く（もとの中身は、先頭から上書きする。なければ作る）
+  - 先に、`a.txt` の情報を取り出す
+caution: 同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります
+
+# (Get-Item a.txt).CreateText()
+[change]
+- `(Get-Item a.txt)` を空にして、文字を書き込むために開く
+  - 先に、`a.txt` の情報を取り出す
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# (Get-Item a.txt).Open('Create')
+[change]
+- `(Get-Item a.txt)` を、書き込むために開く（もとの中身は消える）
+  - 先に、`a.txt` の情報を取り出す
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# (Get-Item a.txt).Create()
+[maybe]
+- `(Get-Item a.txt)` の `Create` を呼び出す
+  - 先に、`a.txt` の情報を取り出す
+
+# $w = [IO.File]::OpenWrite('a.txt')
+[change]
+- `'a.txt'` を、書き込むために開いて（もとの中身は、先頭から上書きする。なければ作る）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります
+
+# start "title" del /s C:\work\*
+[maybe]
+- `start "title" del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" del` は cmd の書き方です。PowerShell では `cmd /c del /s C:\work\*` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+
+# start "title" /wait del a.txt
+[maybe]
+- `start "title" del` をする（cmd の書き方なので、このままでは動かない）
+誤り: `start "title" del` は cmd の書き方です。PowerShell では `cmd /c del a.txt` です（`start` は `Start-Process` の別名で、`del` は cmd の中だけにあるコマンドです）
+
+# start "C:\app.exe" copy
+[maybe]
+- `"C:\app.exe"` を `copy` を付けて別に動かす
+
+# start "notepad" copy
+[maybe]
+- `"notepad"` を `copy` を付けて別に動かす
+
+# start "title" notepad.exe
+[maybe]
+- `"title"` を `notepad.exe` を付けて別に動かす
+
+# New-Object System.IO.StreamWriter('a.txt')
+[change]
+- `'a.txt'` を、書き込むために開く（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# New-Object System.IO.StreamWriter 'a.txt',$true
+[change]
+- `'a.txt'` の終わりに書き足すために開く
+
+# New-Object IO.FileStream -ArgumentList 'a.txt','Create'
+[change]
+- `'a.txt'` を、書き込むために開く（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# New-Object IO.FileStream 'a.txt','Open'
+[maybe]
+- `'a.txt'` を開く
+
+# $w = New-Object System.IO.StreamWriter('a.txt')
+[change]
+- `'a.txt'` を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# New-Object System.IO.StreamWriter($path)
+[change]
+- `$path` を、書き込むために開く（もとの中身は消える）
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# New-Object System.Text.StringBuilder 'a'
+[read]
+- `System.Text.StringBuilder` のオブジェクトを作る
+
+# Remove-Item --% C:\ -Recurse
+[change]
+- `--%` を消す（`--%` は、ただの文字として渡る）
+誤り: `C:\ -Recurse` を受け取る引数がありません。空白を含む値なら、`"` か `'` で囲みます
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: `--%` は、Windows のプログラムに渡すときの書き方です。`Remove-Item` では、`--%` という文字が、そのまま値として渡ります
+
+# $fs = [IO.File]::Open('a.txt','Append'); $w = New-Object IO.StreamWriter($fs)
+[change]
+- `'a.txt'` の終わりに書き足すために開いて、変数 `$fs` に入れる
+- `$fs` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $fs = [IO.File]::OpenRead('a.txt'); $w = [IO.StreamWriter]::new($fs)
+[maybe]
+- `'a.txt'` を読むために開いて、変数 `$fs` に入れる
+- `$fs` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $ms = New-Object IO.MemoryStream; $w = [IO.StreamWriter]::new($ms)
+[maybe]
+- `IO.MemoryStream` のオブジェクトを作って、変数 `$ms` に入れる
+- `$ms` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $p = 'a.txt'; $w = [IO.StreamWriter]::new($p)
+[change]
+- 変数 `$p` に `'a.txt'` を入れる
+- `$p` を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $w = [IO.StreamWriter]::new($tcp.GetStream())
+[maybe]
+- `$tcp.GetStream()` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $w = [IO.StreamWriter]::new((Join-Path $env:TEMP 'a.txt'))
+[change]
+- `(Join-Path $env:TEMP 'a.txt')` を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+  - 先に、`$env:TEMP` と `'a.txt'` をつないで、1 つの場所にする
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $w = [IO.StreamWriter]::new($stream)
+[maybe]
+- `$stream` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $w = [IO.StreamWriter]::new($path)
+[change]
+- `$path` を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $w = [IO.StreamWriter]::new([IO.File]::OpenWrite('a.txt'))
+[change]
+- `[IO.File]::OpenWrite('a.txt')` に、文字を書き込めるようにして、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります
+
+# $w = New-Object IO.StreamWriter $stream, ([Text.Encoding]::UTF8)
+[maybe]
+- `$stream` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# $fs = New-Object System.IO.FileStream('a.txt','Create'); $w = New-Object System.IO.StreamWriter($fs)
+[change]
+- `'a.txt'` を、書き込むために開いて（もとの中身は消える）、変数 `$fs` に入れる
+- `$fs` に、文字を書き込めるようにして、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $f = Get-Item a.txt; $w = [IO.StreamWriter]::new($f.FullName)
+[change]
+- `a.txt` の情報を取り出す
+- 結果を変数 `$f` に入れる
+- `$f` の場所と名前（`FullName`）を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $w = [IO.StreamWriter]::new([string]$x)
+[change]
+- `$x`（文字列として）を、書き込むために開いて（もとの中身は消える）、変数 `$w` に入れる
+caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+
+# $w = [IO.StreamWriter]::new($r.GetRequestStream())
+[maybe]
+- `$r.GetRequestStream()` に、文字を書き込めるようにして、変数 `$w` に入れる
+
+# (Get-Item a.txt).AppendText()
+[change]
+- `(Get-Item a.txt)` の終わりに、文字を書き足すために開く
+  - 先に、`a.txt` の情報を取り出す

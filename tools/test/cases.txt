@@ -392,3 +392,53 @@ New-Object System.IO.StreamWriter 'C:\a.txt'
 set A=1
 set PATH=%PATH%;C:\x
 set A=it's
+kill -15 123
+kill -KILL 12 34
+kill -9 $p
+Start-Process mshta -ArgumentList 'https://example.com/x.hta'
+Start-Process mshta.exe 'C:\a.hta'
+Start-Process rundll32 -ArgumentList 'C:\x.dll,Run'
+Start-Process C:\Windows\System32\rundll32.exe 'user32.dll,LockWorkStation'
+Start-Process shutdown -ArgumentList '/s','/t','0'
+Start-Process mshta -ArgumentList $url
+Start-Process mshta
+Start-Process notepad 'a.txt'
+Start-Process reg -ArgumentList 'delete HKCU\Software\X /f' -WhatIf
+Start-Process git -ArgumentList 'reset --hard'
+[IO.File]::OpenWrite("C:\a.txt")
+[System.IO.File]::Open('C:\a.txt','OpenOrCreate','Write')
+[IO.File]::Open('C:\a.txt','Open','ReadWrite','None')
+[IO.File]::OpenRead('C:\a.txt')
+(Get-Item a.txt).OpenWrite()
+(Get-Item a.txt).CreateText()
+(Get-Item a.txt).Open('Create')
+(Get-Item a.txt).Create()
+$w = [IO.File]::OpenWrite('a.txt')
+start "title" del /s C:\work\*
+start "title" /wait del a.txt
+start "C:\app.exe" copy
+start "notepad" copy
+start "title" notepad.exe
+New-Object System.IO.StreamWriter('a.txt')
+New-Object System.IO.StreamWriter 'a.txt',$true
+New-Object IO.FileStream -ArgumentList 'a.txt','Create'
+New-Object IO.FileStream 'a.txt','Open'
+$w = New-Object System.IO.StreamWriter('a.txt')
+New-Object System.IO.StreamWriter($path)
+New-Object System.Text.StringBuilder 'a'
+Remove-Item --% C:\ -Recurse
+$fs = [IO.File]::Open('a.txt','Append'); $w = New-Object IO.StreamWriter($fs)
+$fs = [IO.File]::OpenRead('a.txt'); $w = [IO.StreamWriter]::new($fs)
+$ms = New-Object IO.MemoryStream; $w = [IO.StreamWriter]::new($ms)
+$p = 'a.txt'; $w = [IO.StreamWriter]::new($p)
+$w = [IO.StreamWriter]::new($tcp.GetStream())
+$w = [IO.StreamWriter]::new((Join-Path $env:TEMP 'a.txt'))
+$w = [IO.StreamWriter]::new($stream)
+$w = [IO.StreamWriter]::new($path)
+$w = [IO.StreamWriter]::new([IO.File]::OpenWrite('a.txt'))
+$w = New-Object IO.StreamWriter $stream, ([Text.Encoding]::UTF8)
+$fs = New-Object System.IO.FileStream('a.txt','Create'); $w = New-Object System.IO.StreamWriter($fs)
+$f = Get-Item a.txt; $w = [IO.StreamWriter]::new($f.FullName)
+$w = [IO.StreamWriter]::new([string]$x)
+$w = [IO.StreamWriter]::new($r.GetRequestStream())
+(Get-Item a.txt).AppendText()

@@ -209,11 +209,29 @@
       return tidy(s.replace(/\{(\d|\*|2\+)\}/g, (_, n) => (n === '2+' ? list(args.slice(1)) || '…' : n === '*' ? list(args) : n === '0' ? target : args[n - 1] ? noun(args[n - 1]) : '…')));
     }
     // ファイルを書き込むために開くもの。over は、もとの中身が消えるか
+    // ファイルの名前ではなく、もう開いてあるもの（ストリーム）か。分からない変数は、名前で見当を付ける
+    function isStream(v, depth = 0) {
+      const y = v && bare(v);
+      if (!y || depth > 5 || a.guess(y) !== null) return false;
+      const STREAM = /stream$/i;
+      if (y.type === 'cast') return STREAM.test(y.to.name || '') || (!/^(?:system\.)?string$/i.test(y.to.name || '') && isStream(y.child, depth + 1));
+      if (y.type === 'var') { const w = a.valueOf(y); return w ? isStream(w, depth + 1) : /(?:stream|^(?:fs|ms|ns))$/i.test(y.name); }
+      if (y.type === 'member') return STREAM.test(literal(y.name) || '');
+      if (y.type === 'call') {
+        const n = String(literal(y.name) || '').toLowerCase();
+        return y.static ? (n === 'new' ? STREAM.test(typeOf(y)) : /^(?:System\.)?IO\.File$/i.test(typeOf(y)) && /^(?:open|openread|openwrite|create)$/.test(n)) : /stream$|^open(?:read|write)?$|^create$/.test(n);
+      }
+      const c = y.type === 'command' && a.byNode.get(y);
+      const t = c && c.name === 'New-Object' && c.bind.get('TypeName');
+      return Boolean(t && STREAM.test(a.text(t.value) || ''));
+    }
     function opening(typeName0, name, args) {
       const type = String(typeName0 || '').replace(/^System\./i, '').toLowerCase();
       if (!args.length) return null;
       const file = noun(args[0]);
+      if (type === 'io.file' && name === 'openwrite') return { effect: 'c', over: 'head', text: `${file} を、書き込むために開く（もとの中身は、先頭から上書きする。なければ作る）` };
       if (type === 'io.streamwriter' && name === 'new') {
+        if (isStream(args[0])) return { effect: 'm', over: false, text: `${file} に、文字を書き込めるようにする` };
         const more = args[1] && a.truth({ value: args[1] });
         return more === true ? { effect: 'c', over: false, text: `${file} の終わりに書き足すために開く` } : { effect: 'c', over: true, text: `${file} を、書き込むために開く（もとの中身は消える）` };
       }
@@ -222,15 +240,30 @@
       const mode = word(args[1]).toLowerCase();
       if (/^(?:create|truncate)$/.test(mode)) return { effect: 'c', over: true, text: `${file} を、書き込むために開く（もとの中身は消える）` };
       if (mode === 'append') return { effect: 'c', over: false, text: `${file} の終わりに書き足すために開く` };
+      if (/^open(?:orcreate)?$/.test(mode) && /^write$/i.test(word(args[2]))) return { effect: 'c', over: 'head', text: `${file} を、書き込むために開く（もとの中身は、先頭から上書きする${mode === 'open' ? '' : '。なければ作る'}）` };
       if (/^(?:createnew|openorcreate)$/.test(mode)) return { effect: 'c', over: false, text: mode === 'createnew' ? `ファイル ${file} を新しく作って開く（もうあればエラーになる）` : `${file} を開く（なければ作る）` };
       return { effect: /^read$/i.test(word(args[2])) ? 'r' : 'm', over: false, text: `${file} を開く` };
+    }
+    // メソッドの呼び出し x が、ファイルを開くものなら、その内容。(Get-Item a.txt).Open('Create') のような形も読む
+    function openingOf(x) {
+      if (x.name.type !== 'string') return null;
+      const name = x.name.value.toLowerCase();
+      const args = x.args || [];
+      if (x.static) return x.target.type === 'type' ? opening(typeOf(x), name, args) : null;
+      return name === 'openwrite' || (name === 'open' && args[0] && /^(?:create|createnew|open|openorcreate|truncate|append)$/i.test(a.text(args[0]) || '')) ? opening('IO.File', name, [x.target, ...args]) : null;
+    }
+    // New-Object で、ファイルを開くもの
+    function openingBy(c) {
+      const [t, v] = ['TypeName', 'ArgumentList'].map((n) => c.bind.get(n) && c.bind.get(n).value);
+      if (!t || !v) return null;
+      return opening(a.text(t), 'new', bare(v).type === 'array' ? bare(v).items : [bare(v)]);
     }
     function methodOf(x) {
       const name = x.name.type === 'string' ? x.name.value : null;
       if (name === null) return null;
+      const o = openingOf(x);
+      if (o) return o;
       if (x.static) {
-        const o = opening(typeOf(x), name.toLowerCase(), x.args || []);
-        if (o) return o;
         const s = Net.staticOf(typeOf(x), name);
         // 2 つ目より後ろが \ や C: から始まると、Combine はその前を捨てる
         let args = x.args || [];
@@ -498,7 +531,7 @@
       return noun(v);
     }
 
-    return { code, noun, verb, cond, member, propName, propText, methodOf, opening, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
+    return { code, noun, verb, cond, member, propName, propText, methodOf, openingOf, openingBy, value, calc, isNow, levelOf, tidy, list, typeName, isIt, hash };
   }
 
   root.CmdletPhrase = { make, codeOf, tidy, base };

@@ -200,6 +200,9 @@
               else if (/\.(?:txt|csv|log|html?|pdf|docx?|xlsx?|pptx?|png|jpe?g|gif|zip|xml|json|md)$|[\\/]$|^\.{1,2}$/i.test(f)) t = t.replace('を別に動かす', 'を、決まっているアプリで開く');
             }
           }
+          const o = low === 'new-object' && P.openingBy(c);
+          if (o) t = o.text;
+          if (c.node.args.some((x) => a.textOf(x) === '--%')) t = `${t}（${q('--%')} は、ただの文字として渡る）`;
           if (on(c.bind.get('NoClobber'))) t = t.replace('もとの中身は消える', 'もうあれば、書き込まずにエラーになる');
           // 名前を { } で決めるとき
           if (low === 'rename-item' && c.bind.get('NewName') && c.bind.get('NewName').value && c.bind.get('NewName').value.type === 'scriptblock') t = t.replace(/ を \u0001[^\u0002]*\u0002 に変える/, ' を、次のように決めたものに変える').replace(/名前を \u0001[^\u0002]*\u0002 に変える/, '名前を、次のように決めたものに変える');
@@ -580,7 +583,7 @@
       const out = [];
       const foreign = cmdHint(c);
       const odd = (foreign && foreign[5]) || [];
-      const oddRow = (x) => row(x, odd.includes(x) ? `${foreign[3] || 'cmd'} の書き方${a.textOf(x).includes('=') ? '' : 'のオプション'}。PowerShell では使えない` : '渡す値', { kind: odd.includes(x) ? 'unknown' : 'arg' });
+      const oddRow = (x) => row(x, odd.includes(x) ? `${foreign[3] || 'cmd'} の書き方${/^[-/]/.test(a.textOf(x)) ? 'のオプション' : ''}。PowerShell では使えない` : '渡す値', { kind: odd.includes(x) ? 'unknown' : 'arg' });
       for (const b of c.bind.bound) {
         if (b.hidden) continue;
         if (odd.length && !b.node) { out.push(oddRow(b.value)); continue; }
@@ -844,13 +847,18 @@
       const sig = w === 'kill' && c.node.args[0] && /^-(?:1|2|9|15|SIG\w+|HUP|INT|KILL|TERM)$/i.exec(a.textOf(c.node.args[0]));
       if (sig) {
         const ids = c.node.args.slice(1).map((x) => a.textOf(x));
-        return [`kill ${sig[0]}`, `は ${q('Stop-Process -Id 番号')} です`, c.node.args[0], 'Linux', ids.length && ids.every((x) => /^\d+$/.test(x)) ? `Stop-Process -Id ${ids.join(', ')}` : '', [c.node.args[0]]];
+        // -9 は、聞かずに止める。Stop-Process は、ほかの人のプロセスのときに聞いてくるので、-Force を付ける
+        const force = /^-(?:9|(?:SIG)?KILL)$/i.test(sig[0]) ? ' -Force' : '';
+        return [`kill ${sig[0]}`, `は ${q(`Stop-Process -Id 番号${force}`)} です`, c.node.args[0], 'Linux', ids.length && ids.every((x) => /^\d+$/.test(x)) ? `Stop-Process -Id ${ids.join(', ')}${force}` : '', [c.node.args[0]]];
       }
       // start del … のように、cmd の中だけにあるコマンドは、start では動かせない
-      const first = w === 'start' && c.node.args.find((x) => !(x.type === 'string' && (/^\/[a-z]/i.test(x.value) || !x.value)));
+      // cmd の start "題名" del … では、はじめの " " は窓の題名になる。パスやプログラムの名前なら、動かすものとみなす
+      const [t0] = c.node.args;
+      const title = w === 'start' && t0 && t0.type === 'string' && t0.kind !== 'bare' && !/[\\/]|\.\w{2,4}$/.test(t0.value || '') && !Dict.nativeOf(t0.value || '') ? t0 : null;
+      const first = w === 'start' && c.node.args.find((x) => x !== title && !(x.type === 'string' && (/^\/[a-z]/i.test(x.value) || !x.value)));
       if (first && first.type === 'string' && first.kind === 'bare' && root.CmdletShellCall.isInner(first.value)) {
         const rest = `cmd /c ${src.slice(first.start, c.node.args[c.node.args.length - 1].end)}`;
-        return [`start ${first.value}`, `は ${q(rest)} です（${q('start')} は ${q('Start-Process')} の別名で、${q(first.value)} は cmd の中だけにあるコマンドです）`, first, '', rest, c.node.args.filter((x) => x.type === 'string' && /^\/[a-z]/i.test(x.value))];
+        return [`start ${title && title.value ? `${a.textOf(title)} ` : ''}${first.value}`, `は ${q(rest)} です（${q('start')} は ${q('Start-Process')} の別名で、${q(first.value)} は cmd の中だけにあるコマンドです）`, first, '', rest, c.node.args.filter((x) => x === title || (x.type === 'string' && /^\/[a-z]/i.test(x.value)))];
       }
       const H = {
         dir: { s: 'Get-ChildItem -Recurse', b: 'Get-ChildItem -Name', a: 'Get-ChildItem -Force', ad: 'Get-ChildItem -Directory', 'a:d': 'Get-ChildItem -Directory', od: 'Get-ChildItem | Sort-Object LastWriteTime', 'o:d': 'Get-ChildItem | Sort-Object LastWriteTime', w: 'Get-ChildItem | Format-Wide' },

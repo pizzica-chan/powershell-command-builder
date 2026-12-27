@@ -178,34 +178,41 @@
     const dotted = (x) => { const p = x && x.type === 'scriptblock' && parents.get(x); return Boolean(p && p.type === 'command' && p.inv === '.' && p.name === x); };
     // & { } の中は、すぐに動くが、入れた変数は外からは見えない
     const called = (x) => { const p = x && x.type === 'scriptblock' && parents.get(x); return Boolean(p && p.type === 'command' && p.inv === '&' && p.name === x); };
+    // 何度も調べるので、上にあるもののうち関係するものだけを、所ごとに覚えておく
+    const upper = (pick) => {
+      const done = new Map();
+      return (y) => {
+        if (!done.has(y)) { const l = []; for (let x = parents.get(y); x; x = parents.get(x)) if (pick(x)) l.push(x); done.set(y, l); }
+        return done.get(y);
+      };
+    };
+    const NEUTRAL = /^(?:pipeline|cmdexpr|command|paren|assign|subexpr|arrayexpr|cast)$/;
+    const PARTLY = (x) => parents.get(x) && x.end !== undefined && !NEUTRAL.test(x.type) && !dotted(x) && !dotted(parents.get(x));
+    const rooms = upper((x) => x.type === 'function' || called(x));
+    const doors = upper((x) => /^(?:function|scriptblock)$/.test(x.type) && !dotted(x));
+    const gates = upper(PARTLY);
+    const openGates = upper((x) => PARTLY(x) && !called(x) && !called(parents.get(x)));
+    const loops = upper((x) => (/^(?:function|scriptblock)$/.test(x.type) && !dotted(x)) || /^(?:foreach|for|while|dowhile)$/.test(x.type));
+    // Start-Job などの { }。外の変数は見えない
+    const jobs = upper((x) => {
+      if (x.type !== 'scriptblock') return false;
+      let c = parents.get(x);
+      while (c && c.type !== 'command') c = c.type === 'param' ? parents.get(c) : null;
+      return Boolean(c && (APART.test(String(literal(c.name) || '')) || c.args.some((y) => y.type === 'param' && /^pa/i.test(y.name))));
+    });
     // 使う所を含まない関数や & { } の中で入れた値は、外からは見えない
-    function local(at, use) {
-      for (let x = parents.get(at); x; x = parents.get(x)) if ((x.type === 'function' || called(x)) && !inside(x, use)) return true;
-      return false;
-    }
+    const local = (at, use) => rooms(at).some((x) => !inside(x, use));
     // 使う所を含まない関数や { } の中か。いつ動くかは、書いてある順番では決まらない
-    function apart(at, use) {
-      for (let x = parents.get(at); x; x = parents.get(x)) if (/^(?:function|scriptblock)$/.test(x.type) && !dotted(x) && !inside(x, use)) return true;
-      return false;
-    }
+    const apart = (at, use) => doors(at).some((x) => !inside(x, use));
     // 値を入れたあとに、必ず通る所か。through なら、& { } の中も、必ず通る所とみなす（変数ではなく、変数の中身を変えるとき）
     function sure(at, use, through = false) {
       if (use.start < at.end || !parents.has(use)) return false;
-      for (let x = parents.get(at); x; x = parents.get(x)) {
-        if (!parents.get(x) || x.end === undefined || /^(?:pipeline|cmdexpr|command|paren|assign|subexpr|arrayexpr|cast)$/.test(x.type)) continue;
-        if (dotted(x) || dotted(parents.get(x)) || (through && (called(x) || called(parents.get(x))))) continue;
-        if (!inside(x, use)) return false;
-      }
-      for (let x = use; x; x = parents.get(x)) {
-        if (x.type !== 'scriptblock' || inside(x, at)) continue;
-        let c = parents.get(x);
-        while (c && c.type !== 'command') c = c.type === 'param' ? parents.get(c) : null;
-        if (c && (APART.test(String(literal(c.name) || '')) || c.args.some((y) => y.type === 'param' && /^pa/i.test(y.name)))) return false;
-      }
+      if ((through ? openGates : gates)(at).some((x) => !inside(x, use)) || jobs(use).some((x) => !inside(x, at))) return false;
       return !wild.some((x) => (x.start >= at.end || apart(x, use)) && x.start < use.start && !inside(x, use));
     }
     // 使う所より後ろに書いてあっても、使う前に通ることがあるか。繰り返しや、あとで呼び出す { } と関数の中で使うとき
     function again(at, use, first) {
+      if (!loops(use).length) return false;
       for (let x = parents.get(use); x; x = parents.get(x)) {
         if (inside(x, first)) return false;
         if (/^(?:function|scriptblock)$/.test(x.type) && !dotted(x)) return true;
@@ -230,6 +237,13 @@
     }
     const editsOf = new Map(); // 変数の名前 → edits のうち、その変数のもの
     for (const e of edits) { const l = editsOf.get(e.name); if (l) l.push(e); else editsOf.set(e.name, [e]); }
+    const key = (p) => p.name.toLowerCase();
+    // 名前の組ごとの edits
+    const grouped = new Map();
+    const editsIn = (names) => { const k = [...names].sort().join(' '); if (!grouped.has(k)) grouped.set(k, edits.filter((e) => names.has(e.name))); return grouped.get(k); };
+    // 変数に入れたあとに、必ず通る所で変えているか
+    const followed = new Map();
+    const follows = (e) => { if (!followed.has(e)) followed.set(e, sure(writes.get(e.name)[0].at, e.at, true)); return followed.get(e); };
     // 同じ中身を指すことがある、ほかの変数
     const linked = new Set(same.flat());
     function twins(low) {
@@ -259,13 +273,12 @@
       const handed = [...names].some((n) => passed.has(n));
       // どの名前にも 1 度しか入れていなければ、$q = $p のあとは、どれも同じ中身を指す
       const one = names.size > 1 && [...names].every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide && sure(writes.get(n)[0].at, v));
-      const key = (p) => p.name.toLowerCase();
       const now = new Map(pairs.map((p) => [key(p), p])); // 必ず入っているもの
       const maybe = new Map(); // 入っているかもしれないもの。名前 → 値の一覧
       const doubt = (p) => { const l = maybe.get(key(p)); if (l) l.push(p); else maybe.set(key(p), [p]); };
       const remade = new Map([...names].map((n) => [n, (writes.get(n) || []).some((x) => local(x.at, v))]));
       // 関数に渡していれば、関数の中で変えることもある
-      const list = handed ? edits.filter((e) => names.has(e.name) || local(e.at, v)) : names.size > 1 ? edits.filter((e) => names.has(e.name)) : editsOf.get(low) || [];
+      const list = handed ? edits.filter((e) => names.has(e.name) || local(e.at, v)) : names.size > 1 ? editsIn(names) : editsOf.get(low) || [];
       for (const e of list) {
         const own = e.name === low && !w.from;
         const passes = sure(e.at, v, true);
@@ -273,7 +286,7 @@
         if (own && !away && e.at.end <= w.at.start) continue;
         if (!away && e.at.start >= v.end && !again(e.at, v, w.at)) continue;
         // & { } の中で同じ名前の変数を作り直していれば、別のもの
-        const real = passes && !away && (own || (one && sure(writes.get(e.name)[0].at, e.at, true)));
+        const real = passes && !away && (own || (one && follows(e)));
         const hit = e.gone === '*' ? [...now.keys()] : [...(e.gone ? [e.gone] : []), ...e.pairs.map(key)];
         if (real) {
           if (e.gone === '*') maybe.clear();
@@ -381,6 +394,8 @@
       if (t !== undefined || !y || y.type !== 'string' || (b.param && b.param.sw)) return t;
       return /^(?:true|1)$/i.test(literal(y) || '') ? true : /^(?:false|0)$/i.test(literal(y) || '') ? false : undefined;
     };
+    // 変数に入れた式。分からなければ null
+    const valueOf = (v) => { const k = known.find(v); return k && k.node; };
     // コマンドの名前を調べる
     function resolve(node) {
       const n = node.name;
@@ -583,7 +598,7 @@
     // コマンドの中で直に使っている { } の中か
     // True か False だけが入る変数（[switch] と [bool] を付けたものと、$true、$false、Test-Path などの結果を入れたもの）
     const flags = new Set([...src.matchAll(/\[(?:switch|bool|boolean)\]\s*\$(\w+)|\$(\w+)\s*=\s*(?:\$(?:true|false)\b|Test-Path\b|[^\n;]*(?:-Quiet|\.(?:TcpTestSucceeded|Success|Exists|HasExited))\s*(?=[;\n}]|$))/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
-    return { src, tree, flags, text, guess, truth, stores: known.stores, stored: known.stored, left: known.left, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
+    return { src, tree, flags, text, guess, truth, valueOf, stores: known.stores, stored: known.stored, left: known.left, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
   }
 
   root.CmdletAnalyze = { analyze, literal, only, bare, isPath };
