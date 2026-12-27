@@ -383,7 +383,7 @@
         const kids = inner(y);
         const b = bare(y);
         if (v && !(b.type === 'binary' && b.op === '..') && !(b.type === 'call' && P.noun(b).startsWith('今から')) && x.op === '=') {
-          const plus = b.type === 'binary' && /^[-+*/%]$/.test(b.op) && !b.right.missing && !/つなぐ$/.test(v);
+          const plus = b.type === 'binary' && !a.sums.has(b) && /^[-+*/%]$/.test(b.op) && !b.right.missing && !/つなぐ$/.test(v);
           return [step(x, plus ? `${code(b)} を計算して、${name} に入れる${as}` : `${te(v)}、${name} に入れる${as}`, { kids })];
         }
         return [step(x, tidy(put(noun(y))), { kids })];

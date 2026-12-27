@@ -57,16 +57,19 @@
    *   find(v)    変数 v に入れた値 { node, sure }。sure は、v を使うときに、必ずその値が入っているか。
    *              あとで入れるもの、条件や関数の中で入れるものは、入っていないことがあるので、sure にしない
    *   hashOf(v)  @v の中身 { sure, pairs, maybe }。あとから足したり消したりしたものも数える。maybe は、入っているかもしれないもの
+   *   clashes()  エラーになって、何も変わらない所 { at, name, ordered }。name は、もう入っている名前。ordered は、写せない [ordered] のもの
+   *   sums       名前と値の組をつなぐ + → つなぐものの一覧
    *   stores     変数の名前 → 入れてある { }。stored は、その { } の一覧
    */
   function knownVars(ast) {
     const writes = new Map(); // 変数の名前 → 値を入れている所の一覧 { node, at, plus }
     const edits = []; // 名前と値の組を、あとから変えている所 { name, at, pairs, gone, fresh }。fresh は、同じ名前がもうあると、エラーになって何も変わらないもの
-    const same = []; // $q = $p のように、同じ中身を指すもの [q, p, copy]。$q = $p.Clone() は、写しなので copy が付く
+    const same = []; // $q = $p のように、同じ中身を指すもの [q, p, how]。$q = $p.Clone() は、写しなので how は 'copy'。$q = $a + $p は、$a が空なら $p と同じものになるので 'either'
     const passed = new Set(); // 関数やコマンドに、そのまま渡している変数
     const often = new Set(); // 何が入るか決まらない変数
     const touched = new Set(); // 中身の一部を変えるか、ほかに渡しているかもしれない変数
     const stores = new Map();
+    const sums = new Map(); // 名前と値の組をつなぐ + と、つなぐものの一覧
     const stored = new Set();
     const parents = new Map();
     const wild = []; // どの変数を変えるか分からないもの
@@ -80,6 +83,13 @@
     const pairsOf = (x) => { const h = inHash(x); return (h && h.type === 'hash' ? h.pairs.map((p) => ({ name: literal(p.key), value: p.value ? only(p.value) : null })) : null); };
     // $p.Clone() の $p
     const copied = (y) => (y && y.type === 'call' && !y.static && !y.args.length && y.target.type === 'var' && !y.target.scope && /^clone$/i.test(nameOf(y.name) || '') ? y.target : null);
+    // @{ } + $p のように、名前と値の組をつなぐものか。左の端が @{ } と分かっているものだけ。右の端までの、つなぐものの一覧
+    const tableVar = (y) => { const l = y.type === 'var' && !y.scope && writes.get(y.name.toLowerCase()); return Boolean(l && l.every((w) => w.table || w.plus)); };
+    const isTable = (y) => Boolean(pairsOf(y) || (copied(y) && tableVar(copied(y))) || tableVar(y) || (y.type === 'binary' && y.op === '+' && isTable(bare(y.left))));
+    const terms = (y) => (y.type === 'binary' && y.op === '+' ? [...terms(bare(y.left)), ...terms(bare(y.right))] : [y]);
+    const summed = (y) => (y && y.type === 'binary' && y.op === '+' && isTable(y) && terms(y).every((t) => pairsOf(t) || copied(t) || (t.type === 'var' && !t.scope && !t.splat)) ? terms(y) : null);
+    // ($a = $p).WhatIf = … や $a = $b = $p のように、入れたものを、さらに使うか
+    const reused = (parent) => !(parent && /^(?:script|block|scriptblock|subexpr|arrayexpr|for|foreach|while|dowhile|if|function|try|switch)$/.test(parent.type));
     // Set-Variable 名前 値。範囲が決まらないときや、ほかの引数があるときは、決まらないものとする
     const a0 = (v) => (v && bare(v).type === 'number' ? bare(v).text : '');
     function setter(x) {
@@ -113,13 +123,27 @@
           if (l.scope.toLowerCase() === 'env') continue;
           if (l.scope.toLowerCase() === 'variable') { drop(l.name); continue; }
           left.add(l);
+          if (reused(parent)) touched.add(l.name.toLowerCase());
           const more = x.op === '+=' && to === l && value && pairsOf(bare(value));
           if (more) { edits.push({ name: l.name.toLowerCase(), at: x, pairs: more, fresh: true }); add(l.name, { node: null, at: x, plus: true }); continue; }
           const from = to === l && value && x.op === '=' ? bare(value) : null;
           const twin = from && copied(from);
-          if (twin) same.push([l.name.toLowerCase(), twin.name.toLowerCase(), true]);
-          if (from && from.type === 'var') { same.push([l.name.toLowerCase(), from.name.toLowerCase()]); plain.add(from); }
-          add(l.name, { node: x.op === '=' && to === l ? value : null, at: x, wide: /^(?:script|global)$/i.test(l.scope) });
+          // $r = @{ } + $p と、$r += $p
+          const extra = x.op === '+=' && to === l && value && !l.scope && tableVar(l) ? bare(value) : null;
+          const sum = from ? summed(from) : extra && extra.type === 'var' && !extra.scope && !extra.splat ? [l, extra] : null;
+          if (sum) {
+            if (from) sums.set(from, sum);
+            const head = Boolean(pairsOf(sum[0]) || copied(sum[0]));
+            for (const t of sum) {
+              const y = copied(t) || (t.type === 'var' ? t : null);
+              if (!y) continue;
+              if (t !== l) plain.add(y);
+              if (y.name.toLowerCase() !== l.name.toLowerCase()) same.push([l.name.toLowerCase(), y.name.toLowerCase(), head || copied(t) ? 'copy' : 'either']);
+            }
+          }
+          if (twin) same.push([l.name.toLowerCase(), twin.name.toLowerCase(), 'copy']);
+          if (from && from.type === 'var') { same.push([l.name.toLowerCase(), from.name.toLowerCase()]); if (!reused(parent)) plain.add(from); }
+          add(l.name, { node: x.op === '=' && to === l ? value : null, sum, table: Boolean(sum || (from && isTable(from))), at: x, wide: /^(?:script|global)$/i.test(l.scope) });
         }
       } else if (x.type === 'parameter' && x.name) drop(x.name.name);
       else if (x.type === 'foreach' && x.name) drop(x.name.name);
@@ -261,9 +285,9 @@
       const groups = new Map();
       return (low) => { const root = rootOf(low); if (!groups.has(root)) groups.set(root, group(low, members.get(root), links.get(root))); return groups.get(root); };
     }
-    const groupOf = grouping(same.filter(([, , copy]) => !copy));
+    const groupOf = grouping(same.filter(([, , how]) => how !== 'copy'));
     // 写しも、同じ組に入れたもの。写しの中身を調べるときに使う
-    const familyOf = same.some(([, , copy]) => copy) ? grouping(same) : groupOf;
+    const familyOf = same.some(([, , how]) => how === 'copy') ? grouping(same) : groupOf;
     function group(low, linked, links) {
       const names = linked || new Set([low]);
       const all = [...names];
@@ -275,12 +299,13 @@
         list,
         // 関数に渡していれば、関数の中で変えることもある
         lent: handed ? edits.filter((e) => names.has(e.name) || rooms(e.at).length) : null,
-        single: names.size > 1 && all.every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide) && links.every(([x, y, copy]) => !copy && sure(writes.get(y)[0].at, writes.get(x)[0].at)), // どの名前にも 1 度しか入れていなくて、$q = $p は、$p に入れたあとにある
+        single: names.size > 1 && all.every((n) => !often.has(n) && (writes.get(n) || []).length === 1 && !writes.get(n)[0].wide) && links.every(([x, y, how]) => !how && sure(writes.get(y)[0].at, writes.get(x)[0].at)), // どの名前にも 1 度しか入れていなくて、$q = $p は、$p に入れたあとにある
         writes: own,
         loose: all.filter((n) => touched.has(n) || often.has(n)),
         flatWrites: own.every((w) => !gates(w.at).length),
         flat: list.every((e) => !doors(e.at).length && !openGates(e.at).length) && !(handed && edits.some((e) => !names.has(e.name) && rooms(e.at).length)),
         tracks: new Map(),
+        clashes: new Map(),
         // 上から順に、必ず通る所だけで変えているか
         steady: own.every((w) => !gates(w.at).length && !w.wide) && !all.some((n) => often.has(n) || touched.has(n)),
       };
@@ -312,6 +337,27 @@
     }
     // 変数がどの @{ } を指しているかを、上から順にたどる。使う所は上から順に調べるので、前の続きから進める
     const copy = (box) => ({ ...box, now: new Map(box.now), maybe: new Map([...box.maybe].map(([k, l]) => [k, [...l]])) });
+    // エラーになって、何も変わらない所
+    const clash = (g, e, p) => { if (!g.walk.lost) g.clashes.set(e.at, { at: e.at, name: p && p.name, ordered: !p }); };
+    // x が、今指しているもの。@{ } と写しは、新しいもの。[ordered] のものは、写せずにエラーになる
+    function boxOf(vars, x) {
+      const twin = copied(x);
+      if (twin) { const from = vars.get(twin.name.toLowerCase()); return from && !from.ordered ? copy(from) : null; }
+      if (x.type === 'var') return x.scope ? null : vars.get(x.name.toLowerCase()) || null;
+      const pairs = pairsOf(x);
+      return pairs && pairs.every((p) => p.name !== null && p.value) ? { now: new Map(pairs.map((p) => [key(p), p])), maybe: new Map(), ordered: x.type === 'cast' && /^ordered$/i.test(x.to.name || '') } : null;
+    }
+    function clashes() {
+      const out = new Map();
+      if (wild.length) return [];
+      for (const low of writes.keys()) {
+        const f = familyOf(low);
+        if (often.has(low) || out.has(f)) continue;
+        if (f.flat && f.steady) trace(f, { start: Infinity, end: Infinity, name: low });
+        out.set(f, [...f.clashes.values()]);
+      }
+      return [...out.values()].flat();
+    }
     function trace(g, v) {
       if (!g.events) g.events = [...g.writes.filter((w) => !w.plus), ...g.list].sort((x, y) => x.at.start - y.at.start);
       const { count, end } = before(g.events, v);
@@ -324,7 +370,8 @@
           let box = vars.get(e.name);
           if (!box) continue;
           // 同じ名前がもうあると、エラーになって、何も変わらない。あるかどうか決まらないときは、ここから先はたどれない
-          if (e.fresh && e.pairs.some((p) => box.now.has(key(p)))) continue;
+          const again = e.fresh && e.pairs.find((p) => box.now.has(key(p)));
+          if (again) { clash(g, e, again); continue; }
           if (e.fresh && e.pairs.some((p) => box.maybe.has(key(p)))) g.walk.lost = true;
           // $p += @{ } は、新しいものを作って入れ直す。$q = $p の $q は、もとのまま
           if (e.at.type === 'assign' && e.fresh) { box = copy(box); vars.set(e.name, box); }
@@ -332,10 +379,25 @@
           continue;
         }
         const h = e.node && bare(e.node);
-        const pairs = h && pairsOf(h);
-        // 写しは、別のもの。[ordered] のものは、写せずにエラーになる
-        const from = h && copied(h) && vars.get(copied(h).name.toLowerCase());
-        const box = from && !from.ordered ? copy(from) : h && h.type === 'var' && !h.scope ? vars.get(h.name.toLowerCase()) : pairs && pairs.every((p) => p.name !== null && p.value) ? { now: new Map(pairs.map((p) => [key(p), p])), maybe: new Map(), ordered: h.type === 'cast' && /^ordered$/i.test(h.to.name || '') } : null;
+        if (e.sum) {
+          const boxes = e.sum.map((t) => boxOf(vars, t));
+          // 名前と値の組と決まらないものがあると、$r が、つないだものの 1 つと同じものになることもある
+          if (boxes.some((b) => !b)) { if (!pairsOf(e.sum[0]) && !copied(e.sum[0])) g.walk.lost = true; vars.set(e.name, null); continue; }
+          const out = copy(boxes[0]);
+          let fails = null;
+          for (const b of boxes.slice(1)) {
+            fails = fails || [...b.now.values()].find((p) => out.now.has(key(p)));
+            if ([...b.now.keys(), ...b.maybe.keys()].some((k) => out.maybe.has(k)) || [...b.maybe.keys()].some((k) => out.now.has(k))) g.walk.lost = true;
+            for (const [k, p] of b.now) out.now.set(k, p);
+            for (const [k, l] of b.maybe) out.maybe.set(k, [...l]);
+          }
+          // 同じ名前があると、エラーになって、何も入らない
+          if (fails) clash(g, e, fails); else vars.set(e.name, out);
+          continue;
+        }
+        const twin = h && copied(h) && vars.get(copied(h).name.toLowerCase());
+        if (twin && twin.ordered) { clash(g, e, null); continue; }
+        const box = h && boxOf(vars, h);
         vars.set(e.name, box || null);
       }
       return g.walk.lost ? undefined : vars.get(v.name.toLowerCase());
@@ -398,7 +460,7 @@
     }
     // 同じ所を何度も調べるので、結果を覚えておく
     const once = (f) => { const done = new Map(); return (v) => { if (!done.has(v)) done.set(v, f(v)); return done.get(v); }; };
-    return { find: once(find), hashOf: once(hashOf), stores, stored, left };
+    return { find: once(find), hashOf: once(hashOf), clashes, sums, stores, stored, left };
   }
 
   function analyze(src) {
@@ -693,7 +755,7 @@
     // コマンドの中で直に使っている { } の中か
     // True か False だけが入る変数（[switch] と [bool] を付けたものと、$true、$false、Test-Path などの結果を入れたもの）
     const flags = new Set([...src.matchAll(/\[(?:switch|bool|boolean)\]\s*\$(\w+)|\$(\w+)\s*=\s*(?:\$(?:true|false)\b|Test-Path\b|[^\n;]*(?:-Quiet|\.(?:TcpTestSucceeded|Success|Exists|HasExited))\s*(?=[;\n}]|$))/gi)].map((m) => (m[1] || m[2]).toLowerCase()));
-    return { src, tree, flags, text, guess, truth, valueOf, stores: known.stores, stored: known.stored, left: known.left, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
+    return { src, tree, flags, text, guess, truth, valueOf, clashes: known.clashes, sums: known.sums, stores: known.stores, stored: known.stored, left: known.left, ast: tree.ast, commands, byNode, kinds, funcs, vars, assigned, textOf };
   }
 
   root.CmdletAnalyze = { analyze, literal, only, bare, isPath };

@@ -326,7 +326,12 @@
           }
           case 'as': return `${l} を ${r} にする（できなければ空になる）`;
           // 左が数なら、右が文字列でも足し算になる
-          case '+': if (y.right.missing) return `${l} と、${r}を計算する`; return stringy(y.left) || (stringy(y.right) && bare(y.left).type !== 'number') ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
+          case '+': if (a.sums && a.sums.has(y)) {
+            const [h, ...rest] = a.sums.get(y);
+            const empty = /^(?:\[ordered\])?@\{\s*\}$/i.exec(a.textOf(h));
+            return empty && rest.length === 1 ? `${noun(rest[0])} の写しを${/^\[/.test(empty[0]) ? '、順番を保つ形で' : ''}作る` : `${(empty ? rest : [h, ...rest]).map(noun).join('と、')}を、1 つに合わせる`;
+          }
+            if (y.right.missing) return `${l} と、${r}を計算する`; return stringy(y.left) || (stringy(y.right) && bare(y.left).type !== 'number') ? `${chain(y).map(noun).join(' と ')} をつなぐ` : `${code(y)} を計算する`;
           case '-': case '*': case '/': case '%':
             if (y.right.missing) return `${l} と、${r}を計算する`;
             return `${code(y)} を計算する${op === '%' ? '（% は割った余り）' : ''}`;

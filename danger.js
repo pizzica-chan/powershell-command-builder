@@ -432,6 +432,14 @@
       }
     });
 
+    // 名前がもうあるのに足す所と、写せないものを写す所。エラーになって、何も変わらない
+    for (const { at, name, ordered } of a.clashes()) {
+      const v = at.type === 'assign' ? at.left : at.target;
+      if (ordered) add('pitfall', at, `${q('[ordered]')} のものには ${q('Clone()')} がなく、エラーになって、${q(a.textOf(v))} は変わりません。写すなら ${q(`[ordered]@{} + ${a.textOf(at.right).replace(/\.Clone\(\)$/i, '')}`)} と書きます`);
+      else if (at.type === 'assign' && at.op === '=') add('pitfall', at, `つなぐものの両方に ${q(name)} があるので、エラーになって、${q(a.textOf(v))} は変わりません。先に片方から取り除くか、写しを作ってから 1 つずつ入れます`);
+      else add('pitfall', at, `${q(a.textOf(v))} には ${q(name)} がもう入っているので、エラーになって、何も変わりません。値を変えるなら ${q(`${a.textOf(v)}['${name}'] = …`)} と書きます`);
+    }
+
     const mistaken = new Set(); // 「より大きい」のつもりで書いた >
     let coding = false;
     walk(a.ast, (x) => {

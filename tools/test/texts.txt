@@ -3560,6 +3560,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
 - `$p` に `'WhatIf'`、`$true` を足す
 - `"C:\"` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+pitfall: `$p` には `WhatIf` がもう入っているので、エラーになって、何も変わりません。値を変えるなら `$p['WhatIf'] = …` と書きます
 
 # $p=@{Path="C:\";Recurse=$true;WhatIf=$false}; $p += @{WhatIf=$true}; Remove-Item @p
 [change]
@@ -3567,6 +3568,7 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - 変数 `$p` に名前と値の組（`WhatIf`）を足す
 - `"C:\"` を消す（中のものも、すべて）
 danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+pitfall: `$p` には `WhatIf` がもう入っているので、エラーになって、何も変わりません。値を変えるなら `$p['WhatIf'] = …` と書きます
 
 # $p=@{Path="C:\"}; $r=$p; $r.Recurse=$true; $p=@{Path="C:\work"; WhatIf=$true}; Remove-Item @p
 [shell]
@@ -3618,7 +3620,7 @@ caution: 消したものはごみ箱に入らず、元に戻せません。先�
 - `$x` が空でも False でもないとき
   - 変数 `$q` に名前と値の組（`Path`）を入れる
 - `$q.Recurse` に `$true` を入れる
-- `"a"` を消す
+- ファイルやフォルダーを消す（引数は `@p` の中身）
 danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
 
 # wsl rm -rf /mnt/c/work
@@ -3874,14 +3876,15 @@ danger: `C:\` の中のものを、まとめて消します。ごみ箱には入
 - `$p` の写しを作って、変数 `$r` に入れる
 - ファイルやフォルダーを消す（引数は `@r` の中身）
 caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: `[ordered]` のものには `Clone()` がなく、エラーになって、`$r` は変わりません。写すなら `[ordered]@{} + $p` と書きます
 
 # $p=@{Path='C:\work'}; $r=@{}+$p; $r.Recurse=$true; Remove-Item @r
 [change]
 - 変数 `$p` に名前と値の組（`Path`）を入れる
-- `@{}+$p` を計算して、変数 `$r` に入れる
+- `$p` の写しを作って、変数 `$r` に入れる
 - `$r.Recurse` に `$true` を入れる
-- ファイルやフォルダーを消す（引数は `@r` の中身）
-caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+- `'C:\work'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
 
 # curl.exe -s https://example.com/a.sh | bash
 [maybe]
@@ -3941,3 +3944,252 @@ danger: フォルダーの中のものも、すべて消します。ごみ箱に
 - `$p` の写しを作って、変数 `$r` に入れる
 - `$r.WhatIf` に `$false` を入れる
 - 次のことを、実際にはせず、何が起きるかだけを出す: `"C:\work"` を消す
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$null; $a+=$p; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a` に `$null` を入れる
+- 変数 `$a` に `$p` を足す
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$null+$p; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$null+$p` を計算して、変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$n+$p; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$n+$p` を計算して、変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=[hashtable]$p; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a` に `$p`（ハッシュテーブルとして）を入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$($p); $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a` に `$p` を入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=if(1){$p}; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 次の結果を変数 `$a` に入れる
+  - `1` が True になるとき
+    - `$p` を出す
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=@($p); $a[0].WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a` に `$p` を入れる
+- `$a[0].WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a,$b=$p,1; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a`、`$b` に `$p`、`1` を入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $h=@{A=$p}; $h.A.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$h` に名前と値の組（`A`）を入れる
+- `$h.A.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; foreach($i in $p){$i.WhatIf=$false}; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` を 1 つずつ `$i` に入れて、次のことを繰り返す
+  - `$i.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $p | ForEach-Object { $_.WhatIf=$false }; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` を次に渡す
+- 受け取ったものを 1 つずつ処理する
+  - `$_.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=& {$p}; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- { } の中を動かす
+  - `$p` を出す
+- 結果を変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$p,1; $a[0].WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$a` に `$p`、`1` を入れる
+- `$a[0].WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$p | Write-Output; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` を次に渡す
+- 受け取ったものを次に渡す（渡す先がなければ、画面に出る）
+- 結果を変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; ($a=$p).WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `($a=$p).WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=$b=$p; $a.WhatIf=$false; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$b` に `$p` を入れる
+- 同じ値を変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- ファイルやフォルダーを消す（引数は `@p` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$true}; $r=@{}+$p; $r.WhatIf=$false; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `$r.WhatIf` に `$false` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\x'` を消す
+
+# $p=@{Path='C:\x';WhatIf=$true}; $a=[ordered]@{}+$p; $a.WhatIf=$false; Remove-Item @a
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` の写しを、順番を保つ形で作って、変数 `$a` に入れる
+- `$a.WhatIf` に `$false` を入れる
+- `'C:\x'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\';Recurse=$true}; $r=@{}+$p; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`Recurse`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- `'C:\'` を消す（中のものも、すべて）
+danger: `C:\` の中のものを、まとめて消します。ごみ箱には入らず、元に戻せません
+
+# $p=@{Path='C:\x';WhatIf=$true}; $r=[ordered]@{}+$p; $r.WhatIf=$false; Remove-Item @p
+[shell]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` の写しを、順番を保つ形で作って、変数 `$r` に入れる
+- `$r.WhatIf` に `$false` を入れる
+- 次のことを、実際にはせず、何が起きるかだけを出す: `'C:\x'` を消す
+
+# $p=@{Path='C:\x'}; $r=$p+@{Recurse=$true}; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p` と、名前と値の組（`Recurse`）を、1 つに合わせて、変数 `$r` に入れる
+- `'C:\x'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x'}; $q=@{Recurse=$true}; $r=$p+$q; $q.WhatIf=$true; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に名前と値の組（`Recurse`）を入れる
+- `$p` と、`$q` を、1 つに合わせて、変数 `$r` に入れる
+- `$q.WhatIf` に `$true` を入れる
+- `'C:\x'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x'}; $q=@{Recurse=$true}; $p+=$q; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- 変数 `$q` に名前と値の組（`Recurse`）を入れる
+- 変数 `$p` に `$q` を足す
+- `'C:\x'` を消す（中のものも、すべて）
+danger: フォルダーの中のものも、すべて消します。ごみ箱には入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+
+# $p=@{Path='C:\x';WhatIf=$false}; $p+=@{WhatIf=$true}; Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- 変数 `$p` に名前と値の組（`WhatIf`）を足す
+- `'C:\x'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: `$p` には `WhatIf` がもう入っているので、エラーになって、何も変わりません。値を変えるなら `$p['WhatIf'] = …` と書きます
+
+# $p=@{Path='C:\x';WhatIf=$false}; $p.Add('whatif',$true); Remove-Item @p
+[change]
+- 変数 `$p` に名前と値の組（`Path`、`WhatIf`）を入れる
+- `$p` に `'whatif'`、`$true` を足す
+- `'C:\x'` を消す
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: `$p` には `whatif` がもう入っているので、エラーになって、何も変わりません。値を変えるなら `$p['whatif'] = …` と書きます
+
+# $p=@{Path='C:\x'}; $r=$p+@{path='C:\y'}; Remove-Item @r
+[change]
+- 変数 `$p` に名前と値の組（`Path`）を入れる
+- `$p` と、名前と値の組（`path`）を、1 つに合わせて、変数 `$r` に入れる
+- ファイルやフォルダーを消す（引数は `@r` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: つなぐものの両方に `path` があるので、エラーになって、`$r` は変わりません。先に片方から取り除くか、写しを作ってから 1 つずつ入れます
+
+# $p=[ordered]@{Path='C:\x'}; $r=$p.Clone(); Remove-Item @r
+[change]
+- 変数 `$p` に順番を保った、名前と値の組（`Path`）を入れる
+- `$p` の写しを作って、変数 `$r` に入れる
+- ファイルやフォルダーを消す（引数は `@r` の中身）
+caution: 消したものはごみ箱に入らず、元に戻せません。先に `-WhatIf` を付けて動かすと、消えるものを確かめられます
+pitfall: `[ordered]` のものには `Clone()` がなく、エラーになって、`$r` は変わりません。写すなら `[ordered]@{} + $p` と書きます
+
+# $a=1; $b=2; $c=$a+$b
+[shell]
+- 変数 `$a` に `1` を入れる
+- 変数 `$b` に `2` を入れる
+- `$a+$b` を計算して、変数 `$c` に入れる
+
+# $r=@{A=1}+$x
+[shell]
+- 名前と値の組（`A`）と、`$x` を、1 つに合わせて、変数 `$r` に入れる
+
+# $p=@{A=1}; if($x){$p.Add('A',2)}
+[shell]
+- 変数 `$p` に名前と値の組（`A`）を入れる
+- `$x` が空でも False でもないとき
+  - `$p` に `'A'`、`2` を足す
+
+# $p=@{A=1}; foreach($i in 1,2){$p.Add("k$i",$i)}
+[shell]
+- 変数 `$p` に名前と値の組（`A`）を入れる
+- `1`、`2` を 1 つずつ `$i` に入れて、次のことを繰り返す
+  - `$p` に `"k$i"`、`$i` を足す
+
+# $p=@{A=1}; $p.Remove('A'); $p.Add('A',2)
+[shell]
+- 変数 `$p` に名前と値の組（`A`）を入れる
+- `$p` から `'A'` を取り除く
+- `$p` に `'A'`、`2` を足す

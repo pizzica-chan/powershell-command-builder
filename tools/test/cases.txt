@@ -567,3 +567,35 @@ bash -c "cd /x; for f in *; do rm $f; done"
 bash -c "npm run build"
 $p=@{Path="C:\";Recurse=$true}; $r=$p.Clone(); if($x){$r.Force=$true}; Remove-Item @r
 $p=@{Path="C:\work";WhatIf=$true}; if($x){$p.Force=$true}; $r=$p.Clone(); $r.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$null; $a+=$p; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$null+$p; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$n+$p; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=[hashtable]$p; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$($p); $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=if(1){$p}; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=@($p); $a[0].WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a,$b=$p,1; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $h=@{A=$p}; $h.A.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; foreach($i in $p){$i.WhatIf=$false}; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $p | ForEach-Object { $_.WhatIf=$false }; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=& {$p}; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$p,1; $a[0].WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$p | Write-Output; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; ($a=$p).WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=$b=$p; $a.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $r=@{}+$p; $r.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$true}; $a=[ordered]@{}+$p; $a.WhatIf=$false; Remove-Item @a
+$p=@{Path='C:\';Recurse=$true}; $r=@{}+$p; Remove-Item @r
+$p=@{Path='C:\x';WhatIf=$true}; $r=[ordered]@{}+$p; $r.WhatIf=$false; Remove-Item @p
+$p=@{Path='C:\x'}; $r=$p+@{Recurse=$true}; Remove-Item @r
+$p=@{Path='C:\x'}; $q=@{Recurse=$true}; $r=$p+$q; $q.WhatIf=$true; Remove-Item @r
+$p=@{Path='C:\x'}; $q=@{Recurse=$true}; $p+=$q; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$false}; $p+=@{WhatIf=$true}; Remove-Item @p
+$p=@{Path='C:\x';WhatIf=$false}; $p.Add('whatif',$true); Remove-Item @p
+$p=@{Path='C:\x'}; $r=$p+@{path='C:\y'}; Remove-Item @r
+$p=[ordered]@{Path='C:\x'}; $r=$p.Clone(); Remove-Item @r
+$a=1; $b=2; $c=$a+$b
+$r=@{A=1}+$x
+$p=@{A=1}; if($x){$p.Add('A',2)}
+$p=@{A=1}; foreach($i in 1,2){$p.Add("k$i",$i)}
+$p=@{A=1}; $p.Remove('A'); $p.Add('A',2)
