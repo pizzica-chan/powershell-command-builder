@@ -458,12 +458,13 @@
       return (t) => (t.length > 10000 ? null : run(t));
     }
     if (/^[gmn]?awk$/.test(name)) {
-      const m = /^(?:-F ?([^\s\\|.*+?^$()[\]{}]) )?(?:(?:NR ?(==|!=|<=|>=|<|>) ?(\d+) ?)?\{ ?print(?: ?\$(\d+|NF))? ?;? ?\}|NR ?(==|!=|<=|>=|<|>) ?(\d+)|1)$/.exec(plain);
+      const m = /^(?:-F ?([^\s\\|.*+?^$()[\]{}]) )?(?:(?:(END) ?|NR ?(==|!=|<=|>=|<|>) ?(\d+) ?)?\{ ?print(?: ?\$(\d+|NF))? ?;? ?\}|NR ?(==|!=|<=|>=|<|>) ?(\d+)|1)$/.exec(plain);
       const cells = (x) => (m && m[1] ? x.split(m[1]) : x.split(/\s+/).filter(Boolean));
       if (!m) return null;
-      const n = Number(m[3] || m[6]);
-      const fits = (k) => ({ '==': k === n, '!=': k !== n, '<=': k <= n, '>=': k >= n, '<': k < n, '>': k > n })[m[2] || m[5] || ''] !== false;
-      return lines((l) => l.filter((_, i) => fits(i + 1)).map((x) => (!m[4] || m[4] === '0' ? x : m[4] === 'NF' ? cells(x).pop() || '' : cells(x)[Number(m[4]) - 1] || '')));
+      const n = Number(m[4] || m[7]);
+      const fits = (k) => ({ '==': k === n, '!=': k !== n, '<=': k <= n, '>=': k >= n, '<': k < n, '>': k > n })[m[3] || m[6] || ''] !== false;
+      // END のときの $0 は、最後の行のまま
+      return lines((l) => (m[2] ? l.slice(-1) : l.filter((_, i) => fits(i + 1))).map((x) => (!m[5] || m[5] === '0' ? x : m[5] === 'NF' ? cells(x).pop() || '' : cells(x)[Number(m[5]) - 1] || '')));
     }
     const n = /^(?:(?:-n ?|--lines=|-)(\d+))?$/.exec(plain);
     if (n && name === 'head') return lines((l) => l.slice(0, Number(n[1] || 10)));
@@ -734,24 +735,28 @@
     let chain = null; // a && c=1 の、a の前での変数
     const turned = {}; // exec 3< f のように、開いたままの番号と、その入力（split の inputs の 1 つ）
     const opened = new Map(); // exec {fd}< f や coproc で番号を入れたときの、その変数の値
+    const copied = new Map(); // fd=${COPROC[0]} や g=$fd のように、番号を写した変数と、その番号
     // <&3- は、3 番を移すもの。読む所は <&3 と同じ
     const movedTo = (t) => t.replace(/(.)-$/, '$1');
     // read -u $fd の $fd が指す番号。exec {fd}< f で開いたものは {fd}
-    const fdOf = (t, near) => {
+    const fdOf = (t, near, plus = false) => {
       const m = /^"?\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:\[0\])?\})"?$/.exec(t);
-      if (!m) return /^\+?\d+$/.test(t) ? String(Number(t)) : '';
+      const number = (v) => (/^\d+$/.test(v) || plus && /^\+\d+$/.test(v) ? String(Number(v)) : '');
+      if (!m) return number(t);
       const name = m[1] || m[2];
       const own = `{${name}}`;
       if (near.some((x) => x.inputs.some((e) => e.fd === own))) return own;
       const v = vars.get(name);
       // exec {fd}< f のあとに fd=9 と入れ直したら、9 番になる
       if (own in turned && (v === opened.get(own) || !v || v.lost)) return own;
-      return v && !v.lost && v.list.length === 1 && /^\d+$/.test(v.list[0].text || '') ? String(Number(v.list[0].text)) : '';
+      const copy = copied.get(name);
+      if (copy && (copy.v === v || !v || v.lost)) return copy.door;
+      return v && !v.lost && v.list.length === 1 ? number(v.list[0].text || '') : '';
     };
     // i 番目のコマンドが、番号 fd で受け取る入力。near は、その入力を書いた所を、内側から順に並べたもの。リダイレクトは左から順に効くので、後ろから見る
     const origin = (near, i, fd) => {
       const from = near.filter(Boolean);
-      let at = fdOf(fd, from);
+      let at = fdOf(fd, from, true);
       for (const x of from) for (const e of [...x.inputs].reverse()) {
         if (e.fd !== at) continue;
         if (e.copy === undefined) return e;
@@ -781,18 +786,22 @@
       return o.files && o.files.length ? echoed(o.files[0].text) : null;
     };
     // read のオプションと、受け取る変数の名前。plain は、行をそのまま受け取るか
-    const readArgs = (words) => {
-      const got = { fd: '0', names: [], plain: true };
+    const readArgs = (words, lines = false) => {
+      const got = { fd: '0', names: [], plain: true, array: lines };
+      let into = '';
       for (let k = 0; k < words.length; k++) {
         const m = /^-([a-zA-Z]+)([\s\S]*)$/.exec(words[k].text);
         if (!m) { if (/^[A-Za-z_]\w*$/.test(words[k].text)) got.names.push(words[k].text); continue; }
-        const at = m[1].search(/[apdinNtu]/);
+        const at = m[1].search(lines ? /[dnOsuCc]/ : /[apdinNtu]/);
         if (at < 0) continue;
         const rest = m[1].slice(at + 1) + m[2];
-        if (m[1][at] === 'a') { got.plain = false; continue; }
+        if (!lines && m[1][at] === 'a') { got.array = true; into = rest || (words[++k] || { text: '' }).text; continue; }
         if (m[1][at] === 'u') got.fd = rest || (words[k + 1] || { text: '' }).text; else if (!/[pti]/.test(m[1][at])) got.plain = false;
         if (!rest) k++;
       }
+      if (into) got.names.unshift(into);
+      if (lines && !got.names.length) got.names.push('MAPFILE');
+      if (got.array) got.names.length = Math.min(got.names.length, 1);
       return got;
     };
     const top = () => stack[stack.length - 1] || {};
@@ -839,21 +848,33 @@
       if (lead === '}' && top().kind === 'group') { const s = stack.pop(); if (list[i + 1] && (list[i + 1].op === '&' || list[i + 1].piped)) vars = s.from; }
       // f() の次の行に書いた { は、関数の始まり
       if (lead === '{') { if (top().kind === 'func' && top().waits) top().waits = false; else open('group'); }
+      // bash <&3 は、前に exec 3<<< … などで開いたものを受け取る
+      if (one.inputs.some((e) => e.fd === '0' && e.copy !== undefined)) {
+        const from = origin([one], i, '0');
+        const said = from ? saidIn(from) : null;
+        const file = Boolean(from && !from.co && from.pipe === undefined && from.word && !from.here && !from.files.length);
+        one.here = undefined;
+        one.doc = said === null ? undefined : { text: said, mark: shut(said) };
+        one.reads = file ? from.word : undefined;
+        one.cut = !from; // 開いていない番号
+        one.vague = Boolean(from) && said === null && !file;
+      }
       // while read x; do …; done <<< rm と、echo rm | while read x で受け取る行
       if (/^(?:while|until)$/.test(lead) && w.includes('read')) {
         const own = readArgs(one.words.slice(one.words.findIndex((x) => x.text === 'read') + 1));
         const from = origin([one, list[last(i)]], i, own.fd);
         const said = from ? saidIn(from) : null;
         if (said === null && from && loaded(from)) one.taken = own.names;
-        if (said !== null && own.names.length && own.plain) one.got = { names: own.names, lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
+        if (said !== null && own.names.length && own.plain) one.got = { names: own.names, array: own.array, lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
       }
       // exec 3< f; read -u 3 x と、read x < f。read x <<< rm は、assign で読む
       const first = one.words[head(one.words)];
-      if (first && first.text === 'read' && !one.piped && !/^(?:while|until)$/.test(lead)) {
-        const own = readArgs(one.words.slice(one.words.indexOf(first) + 1));
+      if (first && /^(?:read|mapfile|readarray)$/.test(first.text) && !one.piped && !/^(?:while|until)$/.test(lead)) {
+        const many = first.text !== 'read';
+        const own = readArgs(one.words.slice(one.words.indexOf(first) + 1), many);
         const from = origin([one], i, own.fd);
-        const said = from && !(from.here && from.here === one.here) ? saidIn(from) : null;
-        if (said !== null && own.names.length && own.plain) one.got = { names: own.names, lines: said.split('\n').slice(0, one.inputs.includes(from) ? 1 : MOST), whole: w.includes('IFS=') };
+        const said = from && (many || !(from.here && from.here === one.here)) ? saidIn(from) : null;
+        if (said !== null && own.names.length && own.plain) one.got = many ? { names: own.names, all: said.split('\n') } : { names: own.names, array: own.array, lines: said.split('\n').slice(0, one.inputs.includes(from) ? 1 : MOST), whole: w.includes('IFS=') };
         else if (from && loaded(from)) one.taken = own.names;
       }
       const at = headerOf(one.words);
@@ -876,7 +897,9 @@
       // パイプの中で入れたものは、外に残らない
       // & を付けて動かすものも、別のシェルで動く
       const apart = one.piped || (one.words[0] && one.words[0].text === 'coproc') || Boolean(list[i + 1] && (list[i + 1].piped || list[i + 1].op === '&'));
+      const copies = one.words[0] && (DECLARE.test(one.words[0].text) || one.words.every((w) => PUT.test(w.mark || ''))) ? one.words.map((w) => /^(\w+)=([\s\S]*)$/.exec(w.mark || '')).filter(Boolean).map((m) => [m[1], fdOf(m[2], [])]) : [];
       if (!apart || one.got) { vars = new Map(now); assign(one, vars); }
+      for (const [n, door] of copies) if (door[0] === '{') copied.set(n, { door, v: vars.get(n) }); else copied.delete(n);
       if (one.taken) { vars = new Map(vars); for (const n of one.taken) vars.set(n, { ...(vars.get(n) || { list: [], out: false }), lost: true, from: true }); if (one.piped) top().taken = one.taken; }
       if (one.words.length === 1 && one.words[0].text === 'exec' && !stack.some((s) => s.kind === 'sub')) {
         for (const e of one.inputs) {
@@ -893,7 +916,7 @@
         turned[`{${name}}`] = { co: { ...one, words: one.words.slice(at > 0 && at < 3 ? at + 1 : 1) } };
         opened.set(`{${name}}`, vars.get(name));
       }
-      if (one.got) one.got.names.forEach((n, k, all) => vars.set(n, { lost: false, out: false, list: one.got.lines.map((l) => { const t = one.got.whole ? [l] : l.trim().split(/\s+/); return { text: k < all.length - 1 ? t[k] || '' : t.slice(k).join(' ') }; }) }));
+      if (one.got) one.got.names.forEach((n, k, all) => vars.set(n, { lost: false, out: false, list: one.got.all ? [{ items: one.got.all.map(made) }] : one.got.lines.map((l) => { const t = one.got.whole ? [l] : l.trim().split(/\s+/); return one.got.array ? { items: t.map(made) } : { text: k < all.length - 1 ? t[k] || '' : t.slice(k).join(' ') }; }) }));
       const called = one.words[head(one.words)];
       const puts = called && !(one.sim && !apart) && (!apart || (one.piped && !(list[i + 1] && list[i + 1].piped))) && funcs.get(called.text);
       if (puts && puts.size) vars = merge(vars, new Map([...vars, ...puts]));
@@ -1432,7 +1455,7 @@
     if (args[run.at] && args[run.at].text !== '-' && !run.input) { add('caution', HIDDEN); return; }
     if (one.doc || one.here) feed({ said: [(one.doc || one.here).text] }, (t) => text(t, down(c, vars)), STDIN, add);
     else if (one.reads) add('caution', HIDDEN);
-    else feed(before, (t) => text(t, down(c, vars)), STDIN, add);
+    else feed(one.cut ? null : one.vague ? { said: [], unsaid: true } : before, (t) => text(t, down(c, vars)), STDIN, add);
   }
   // ssh の、つなぐ相手の後ろに書くもの
   function ssh(args, before, c) {
