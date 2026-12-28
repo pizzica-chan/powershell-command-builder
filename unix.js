@@ -747,7 +747,10 @@
   // leave は、動かしたあとの変数（now）を受け取る。if の中などで変わったものは、抜けたあとでは、変わっていないこともある
   const OPENS = /^(?:if|for|while|until|select|case)$/;
   const SHUTS = /^(?:fi|done|esac)$/;
-  function flow(list, first) {
+  // given は、この並びに前から渡ってくるもの。何も渡らなければ null
+  function flow(list, first, given = null) {
+    // 端末や /dev/null のように、ファイルに書いたものを受け取らないと分かっているもの。どこにつないだか分からないものは null で、これとは分ける
+    const CALM = { calm: true };
     let vars = first;
     const stack = []; // { kind, from, ends, whole }。from は始まりでの変数、ends は分かれ道ごとの終わりでの変数、whole は必ずどれかを通るか
     const funcs = new Map(); // 関数の名前から、その中で入れる変数への表
@@ -779,18 +782,19 @@
         if (e.fd !== at) continue;
         const to = linkOf(e);
         if (to === null) return e;
+        if (to === '-') return CALM;
         // /dev/fd/3 の 3 番が見つからなければ、中身の分からないファイルとして扱う
         if (e.word && to !== '0') soft = e;
         at = fdOf(to, from);
       }
-      return at === '0' ? pipeOf(i) : turned[at] || soft;
+      return at === '0' ? pipeOf(i) : at in turned ? turned[at] : soft;
     };
     // 標準入力。パイプの後ろにあるもの、exec < f で開いたもの、cat f | { …; } のように囲みが受け取っているものの順
     const pipeOf = (i) => {
       if (list[i].piped) return { pipe: i };
       if ('0' in turned) return turned[0];
       const s = [...stack].reverse().find((x) => x.pipe !== undefined);
-      return s ? { pipe: s.pipe } : null;
+      return s ? { pipe: s.pipe } : given ? { given } : CALM;
     };
     // i 番目を囲むものの、終わりに書いた入力。{ bash; } < f の < f
     const outside = (i) => {
@@ -804,10 +808,12 @@
       return got;
     };
     // その入力が、ダウンロードしたものか
-    const online = (o) => (o.co ? [o.co] : o.pipe !== undefined ? chainOf(o.pipe) : []).some((x) => x.words[0] && /^(?:.*\/)?(?:curl|wget)$/.test(x.words[0].text)) || Boolean(o.files && o.files.some((x) => fetches(x.text)));
+    const online = (o) => Boolean(o.given && o.given.net) || (o.co ? [o.co] : o.pipe !== undefined ? chainOf(o.pipe) : []).some((x) => x.words[0] && /^(?:.*\/)?(?:curl|wget)$/.test(x.words[0].text)) || Boolean(o.files && o.files.some((x) => fetches(x.text)));
     const chainOf = (i) => { let k = i; while (k > 0 && list[k].piped) k--; return list.slice(k, i); };
     // その入力が、ファイルなどから読んだものか
     const loaded = (o) => {
+      if (o.calm) return false;
+      if (o.given) return Boolean(o.given.net || (o.given.files || []).length);
       if (o.co) return loads(o.co, vars);
       if (o.pipe !== undefined) return loads(chainOf(o.pipe)[0], vars);
       if (o.here) return (o.here.subs || []).some((s) => s !== null && loads(split(s)[0], vars));
@@ -816,6 +822,7 @@
     };
     // その入力の文字。分からなければ null
     const saidIn = (o) => {
+      if (o.calm || o.given) return null;
       if (o.co) return o.co.inner.length ? null : saidBy(o.co);
       if (o.pipe !== undefined) { const parts = chainOf(o.pipe); const pass = passing(parts); const said = pass && !parts[0].inner.length ? saidBy(parts[0]) : null; return said === null ? null : pass(said); }
       const own = o.here || o.doc;
@@ -832,7 +839,12 @@
       let into = '';
       for (let k = 0; k < words.length; k++) {
         const m = /^-([a-zA-Z]+)([\s\S]*)$/.exec(words[k].text);
-        if (!m) { if (/^[A-Za-z_]\w*$/.test(words[k].text)) got.names.push(words[k].text); continue; }
+        if (!m) {
+          // read a[0] は、配列の 1 つに入れる
+          const item = /^([A-Za-z_]\w*)(\[[^\]]+\])?$/.exec(words[k].text);
+          if (item) { got.names.push(item[1]); if (item[2]) got.plain = false; }
+          continue;
+        }
         const at = m[1].search(lines ? /[dnOsuCc]/ : /[apdinNtu]/);
         if (at < 0) continue;
         const rest = m[1].slice(at + 1) + m[2];
@@ -845,6 +857,8 @@
       if (got.array) got.names.length = Math.min(got.names.length, 1);
       return got;
     };
+    // 番号が、どこにつながっているか分からないときも、ファイルから読んだものとして扱う
+    const strange = (o, fd) => !o && /^\+?\d+$|\$/.test(fd);
     const top = () => stack[stack.length - 1] || {};
     const open = (kind, i) => {
       stack.push({ kind, from: vars, ends: [], whole: false, pipe: list[i].piped ? i : undefined, turned, opened });
@@ -902,16 +916,16 @@
       if (lead === '{') { if (top().kind === 'func' && top().waits) top().waits = false; else open('group', i); }
       // bash <&3 は、前に exec 3<<< … などで開いたものを受け取る。cat f | { bash; } や { bash; } < f は、囲みが受け取ったものを受け取る
       const link = one.inputs.some((e) => e.fd === '0' && linkOf(e) !== null);
-      if ((link || (!one.piped && !one.inputs.some((e) => e.fd === '0') && (stack.length || '0' in turned))) && one.words.some((x) => /^(?:.*\/)?(?:cat|bash|sh|zsh|dash|ksh|python[\d.]*|node|perl|ruby|php)$/.test(x.text))) {
+      if ((link || (!one.piped && !one.inputs.some((e) => e.fd === '0') && (stack.length || '0' in turned || (given && i)))) && one.words.some((x) => /^(?:.*\/)?(?:cat|bash|sh|zsh|dash|ksh|python[\d.]*|node|perl|ruby|php)$/.test(x.text))) {
         const from = origin([one, ...outside(i)], i, '0');
-        if (link || from) {
+        if (link || !from || !from.calm || '0' in turned) {
           const said = from ? saidIn(from) : null;
-          const file = Boolean(from && !from.co && from.pipe === undefined && from.word && !from.here && !from.files.length);
+          const file = Boolean(from && from.word && !from.here && !from.files.length);
           one.here = undefined;
           one.doc = said === null ? undefined : { text: said, mark: shut(said) };
           one.reads = file ? from.word : undefined;
-          one.cut = !from; // 開いていない番号
-          one.vague = Boolean(from) && said === null && !file && { said: [], unsaid: true, net: online(from) };
+          one.cut = Boolean(from && from.calm); // 端末など
+          one.vague = said === null && !file && !one.cut && { said: [], unsaid: true, net: Boolean(from) && online(from) };
         }
       }
       // while read x; do …; done <<< rm と、echo rm | while read x で受け取る行
@@ -919,7 +933,7 @@
         const own = readArgs(one.words.slice(one.words.findIndex((x) => x.text === 'read') + 1));
         const from = origin([one, list[last(i)]], i, own.fd);
         const said = from ? saidIn(from) : null;
-        if (said === null && from && loaded(from)) one.taken = own.names;
+        if (said === null && (from ? loaded(from) : strange(from, own.fd))) one.taken = own.names;
         if (said !== null && own.names.length && own.plain) one.got = { names: own.names, array: own.array, lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
       }
       // exec 3< f; read -u 3 x と、read x < f。read x <<< rm は、assign で読む
@@ -930,7 +944,7 @@
         const from = origin([one], i, own.fd);
         const said = from && (many || !(from.here && from.here === one.here)) ? saidIn(from) : null;
         if (said !== null && own.names.length && own.plain) one.got = many ? { names: own.names, all: said.split('\n') } : { names: own.names, array: own.array, lines: said.split('\n').slice(0, one.inputs.includes(from) ? 1 : MOST), whole: w.includes('IFS=') };
-        else if (from && loaded(from)) one.taken = own.names;
+        else if (from ? loaded(from) : strange(from, own.fd)) one.taken = own.names;
       }
       const at = headerOf(one.words);
       const kind = w.find((t, k) => OPENS.test(t) && w.slice(0, k).every((u) => /^(?:then|do|else|!|\{|\()$/.test(u)));
@@ -961,8 +975,8 @@
         for (const e of one.inputs) {
           const to = linkOf(e);
           const from = to === null ? '' : fdOf(to, [one]);
-          turned[e.fd] = to === null ? e.word && !e.here && QUIET.test(e.word.text) ? null : e : (from === '0' ? pipeOf(i) : turned[from]) || (e.word && to !== '0' ? e : null);
-          if (e.copy !== undefined && from && from !== e.fd && to !== e.copy) turned[from] = null;
+          turned[e.fd] = to === null ? e.word && !e.here && QUIET.test(e.word.text) ? CALM : e : to === '-' ? CALM : (from === '0' ? pipeOf(i) : turned[from]) || (e.word && to !== '0' ? e : null);
+          if (e.copy !== undefined && from && from !== e.fd && to !== e.copy) turned[from] = CALM;
           opened.set(e.fd, vars.get(e.fd.slice(1, -1)));
         }
       }
@@ -1066,7 +1080,7 @@
   }
   // 並んだコマンドを、前から順に調べる
   function play(list, c, from) {
-    const at = flow(list, c.vars);
+    const at = flow(list, c.vars, from || null);
     // それぞれの名前を、何番目で動かしているか。$( ) の中に書いたものも数える
     const used = new Map();
     const use = (t, i) => used.set(t, [...used.get(t) || [], i]);
@@ -1211,7 +1225,8 @@
       one.said = [];
       one.unsaid = true;
       one.files = before ? before.files || [] : [];
-      call(fn, list, k, before, c);
+      // f < x や f <<< x は、中のコマンドが受け取る
+      call(fn, list, k, one.doc || one.here ? { said: [(one.doc || one.here).text] } : one.reads ? QUIET.test(one.reads.text) ? null : { said: [], unsaid: true, files: [one.reads.text] } : before, c);
       return;
     }
     if (name === 'export' && flag('f')) for (const t of plain) if (c.funcs.has(t)) c.funcs.get(t).out = true;
@@ -1285,7 +1300,7 @@
     const script = hole ? args[leading(args).at] : null;
     if (bare) { /* 上で調べた */ } else if (script && before && script.text.includes(hole[1])) feed(script.text.trim() === hole[1] ? before : { ...before, unsaid: false }, (t) => { for (const l of t.split('\n').slice(0, 20)) if (l.trim()) text(script.text.split(hole[1]).join(l.trim().replace(/["']/g, '')), down(c)); }, STDIN, add);
     else if (isShell) shell(args, run, one, before, { ...c, funcs: new Map([...c.funcs].filter(([, f]) => f.out)) }, given(list.slice(0, k), c.vars));
-    if (name === 'eval') { const said = args.length === 1 ? wholly(one, args[0]) : null; if (args.length === 1 && one.inner.length === 1 && /^\s*(?:ssh-agent(?:\s+-[sk])?|dircolors(?:\s+-b)?)\s*$/.test(one.inner[0].text)) { /* 環境変数を入れるだけなので、注意しない */ } else if (said !== null) text(said, down(c, c.vars)); else if (args.some((w) => w.lost)) add('caution', LOST); else if (args.length) text(args.map((w) => w.text).join(' '), { ...down(c, new Map(c.vars)), keep: (v) => { for (const [n, x] of v) c.vars.set(n, x); } }); }
+    if (name === 'eval') { const said = args.length === 1 ? wholly(one, args[0]) : null; if (args.length === 1 && one.inner.length === 1 && /^\s*(?:ssh-agent(?:\s+-[sk])?|dircolors(?:\s+-b)?)\s*$/.test(one.inner[0].text)) { /* 環境変数を入れるだけなので、注意しない */ } else if (said !== null) text(said, down(c, c.vars), before); else if (args.some((w) => w.lost)) add('caution', LOST); else if (args.length) text(args.map((w) => w.text).join(' '), { ...down(c, new Map(c.vars)), keep: (v) => { for (const [n, x] of v) c.vars.set(n, x); } }, before); }
     if (name === 'su') { const at = args.findIndex((w) => /^(?:-c|--command)$/.test(w.text)); if (at >= 0) again([args[at + 1]]); }
     if (name === 'trap' && args[0] && !/^-/.test(args[0].text) && args.length > 1) again([args[0]], new Map(c.vars));
     const shown = one.inner.length === 1 && one.inner[0].file ? echoed(one.inner[0].text) : null;
@@ -1523,11 +1538,12 @@
       const script = args[run.at];
       if (!script) return;
       const said = wholly(one, script);
-      if (said !== null) text(said, down(c, vars));
+      const given = one.doc || one.here ? { said: [(one.doc || one.here).text] } : one.reads ? QUIET.test(one.reads.text) ? null : { said: [], unsaid: true, files: [one.reads.text] } : one.cut ? null : one.vague || before;
+      if (said !== null) text(said, down(c, vars), given);
       // bash -c "$c" の $c は、渡す前に置き換わる。前に付けた c=値 は、まだ入っていない
       else if (script.lost || ONE.test(script.mark || '')) add('caution', LOST);
       // " " で囲んでいなければ、残りをすべて調べる
-      else text(script.quoted ? script.text : args.slice(run.at).map((x) => x.text).join(' '), down(c, vars));
+      else text(script.quoted ? script.text : args.slice(run.at).map((x) => x.text).join(' '), down(c, vars), given);
       return;
     }
     const files = one.inner.filter((x) => x.file);
