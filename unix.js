@@ -1093,7 +1093,8 @@
       return together(seen);
     };
     let before = from;
-    const nets = []; // 囲みごとに、中でダウンロードしているか。{ curl …; } | bash
+    let ended = null; // 1 つ前のコマンドが出したもの
+    const rings = []; // 囲みごとの、中でダウンロードしているか（net）と、中のコマンドが 1 続きのパイプだけか（one）。{ curl …; } | bash
     list.forEach((one, i) => {
       const vars = at.enter(one, i);
       const now = new Map(vars);
@@ -1109,10 +1110,19 @@
         } else c.funcs.delete(name);
       }
       if (skip) skip.items.push([one, i, vars, now]); else before = inspect(one, i, vars, now, before);
+      const inner = ended;
       const lead = one.words[0] && !one.words[0].quoted ? one.words[0].text : '';
-      if (/^(?:if|for|while|until|select|case|\{|\()$/.test(lead)) nets.push(false);
-      if (before && before.net && nets.length) nets.fill(true);
-      if (/^(?:fi|done|esac|\})$/.test(lead) || (nets.length && one.words.length && /^[^(]*\)$/.test(one.words[one.words.length - 1].mark || ''))) { if (nets.pop() && before) before.net = true; }
+      const ends = /^(?:fi|done|esac|\})$/.test(lead) || (one.words.length > 0 && /^[^(]*\)$/.test(one.words[one.words.length - 1].mark || ''));
+      if (/^(?:if|for|while|until|select|case|\{|\()$/.test(lead)) rings.push({ net: false, one: /^[{(]$/.test(lead) });
+      else if (rings.length && !one.piped && lead !== '}') rings[rings.length - 1].one = false;
+      if (before && before.net) for (const r of rings) r.net = true;
+      if (ends && rings.length) {
+        const ring = rings.pop();
+        // { echo …; } | bash は、中のコマンドが出したものを渡す
+        if (lead === '}' && ring.one && before && inner && !one.writes.length) before = { ...inner, net: ring.net };
+        else if (before) { if (ring.net) before.net = true; if (!ring.one) before.unsaid = true; }
+      }
+      ended = before;
       at.leave(one, i, now);
     });
     for (const { fn, items } of later) if (!fn.ran || c.left.over) { let b = null; for (const x of items) b = inspect(...x, b); }
@@ -1179,7 +1189,7 @@
     const has = (re) => args.some((w) => re.test(w.text));
     const plain = args.filter((w) => !/^-/.test(w.text)).map((w) => w.text.replace(/\)+$/, ''));
     const flag = (c, long) => has(new RegExp(`^(?:-[A-Za-z]*${c}[A-Za-z]*${long ? `|--${long}` : ''})$`));
-    one.net = /^(?:curl|wget)$/.test(name) || Boolean(before && before.net);
+    one.net = /^(?:curl|wget)$/.test(name) || Boolean((before && before.net) || (one.vague && one.vague.net));
     if (has(/^--(?:help|version)$/)) return;
     // 次のコマンドに渡る文字。echo 'rm -rf a' | bash の rm -rf a。分からなければ unsaid
     one.said = [];
@@ -1189,6 +1199,11 @@
       if (said !== null) one.said.push(said.replace(/\\n/g, '\n'));
     } else if (name === 'cat' && !plain.length && (one.doc || one.here)) one.said.push((one.doc || one.here).text);
     else if (name === 'tee' && before) one.said.push(...(before.said || []));
+    else if (before && before.said && before.said.length && !one.reads && !one.doc && !one.here && !args.some((w) => w.lost || /[$`]/.test(w.mark || ''))) {
+      // echo … | cat | bash のように、受け取った行を選んだり並べ替えたりして、出すだけのもの
+      const pass = through(name, args.map((w) => w.text));
+      if (pass) one.said.push(...before.said.map(pass).filter((t) => t !== null));
+    }
     one.unsaid = !one.said.length;
     const fn = c.funcs.get(list[k].text);
     if (fn && lead.every((t) => /^(?:then|do|else|if|elif|while|until|!|time|\(+|\{|\w+\+?=[\s\S]*)$/.test(t))) {
