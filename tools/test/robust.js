@@ -3,8 +3,7 @@
 const { load } = require('./load.js');
 load();
 const list = [...globalThis.CommandExamples.map((x) => x.cmd), ...globalThis.ScriptExamples.map((x) => x.text)];
-let seed = Number(process.argv[2]) || 1;
-const rand = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+const rand = require('../shared/random.js')(Number(process.argv[2]) || 1);
 const PARTS = ['|', '||', '&&', '&', ';', '(', ')', '{', '}', '[', ']', '$', '@', '$(', '@(', '@{', '"', "'", '`', ',', '.', '::', '-', '=', '>', '2>&1', '%', '?', '#', '\n', ' ', 'if', 'foreach', 'function', '@"\n', '--%', '..', '!'];
 const until = Date.now() + (Number(process.argv[3]) || 20) * 1000;
 const failed = new Map();

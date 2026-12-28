@@ -116,7 +116,7 @@
           const r = own(c);
           out.push({ level: r.level, text: r.what[0] || '', c });
           // 作る前に呼び出した関数は、動かない
-          if (c.func && !c.early && !inFunc.has(c.func)) { entered.add(c.func); parts(c.func.body, out, new Set([...inFunc, c.func])); }
+          if (c.func && !c.early && c.func.body && !inFunc.has(c.func)) { entered.add(c.func); parts(c.func.body, out, new Set([...inFunc, c.func])); }
         }
       }
       if (x.type === 'redir' && x.op.startsWith('>') && x.op !== '>&') {
