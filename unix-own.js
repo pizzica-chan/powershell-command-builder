@@ -36,7 +36,9 @@
   /** @param {any} x */
   function own({ c, inside, add, has, words, sub, name, values }) {
     const { info, node } = c;
-    const first = words[0];
+    // p=; bash $p は、$p がなくなって、ファイルを動かさない
+    const left = SHELL.test(name) && words[0] && values().gone(words[0], c) ? words.filter((/** @type {any} */ w) => !values().gone(w, c)) : words;
+    const first = left !== words && left[0] && /^-\w*[cs]$/.test(left[0].value) ? null : left[0];
 
     // ---------- 中身が見えないもの ----------
     if (first && (SHELL.test(name) && !has('-c', '-s') && !root.ShellParse.isDry(info) || LANG.test(name) && /\.(?:py|m?js|pl|rb|php)$/i.test(first.value) && !has('-c', '-m', '-e', '-E', '-p', '-r') || /^(?:source|\.)$/.test(name || '')) && !DOOR.test(first.value) && !made(first) && !(first.dynamic && values().ends(null, first))) add('caution', node, HIDDEN);
