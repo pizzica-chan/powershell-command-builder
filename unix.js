@@ -10,6 +10,9 @@
 
   const SHELL = /^(?:bash|sh|zsh|dash|ksh)(?:\.exe)?$/;
   const { HIDDEN } = root.CmdletShellCall;
+  // /dev/null や端末からは、ファイルに書いたコマンドを読まない
+  const QUIET = /^\/dev\/(?:null|tty|pts\/\d+)$/;
+  const SAME = /^\/dev\/(?:stdin|fd\/0)$/; // もとの標準入力のまま。cat f | bash < /dev/stdin は、パイプから受け取る
   const { bare, slice, change } = root.ShellText;
   const { program, awk, sed, codeAt, fromInput, LANG, LOST, STDIN, DIR, FILE, REMOTE } = root.CmdletUnixCode;
   const NET = 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です';
@@ -107,7 +110,7 @@
       if (to === '<' || to === '<<<') {
         const own = one.inner[one.inner.length - 1];
         one.inputs.push({ fd: io3 || '0', here: to === '<<<' ? word : null, word, files: to === '<' && word.text === '$( )' && own && own.file ? [own] : [] });
-        if (!io3) one[to === '<' ? 'reads' : 'here'] = word;
+        if (!io3 && !(to === '<' && SAME.test(word.text))) one[to === '<' ? 'reads' : 'here'] = word;
       }
       else if (to) one.writes.push({ text: word.text, mark: word.mark, quoted: word.quoted, subs: word.subs, more: to === '>>', error });
       else one.words.push(word);
@@ -1210,7 +1213,7 @@
     if (name === 'su') { const at = args.findIndex((w) => /^(?:-c|--command)$/.test(w.text)); if (at >= 0) again([args[at + 1]]); }
     if (name === 'trap' && args[0] && !/^-/.test(args[0].text) && args.length > 1) again([args[0]], new Map(c.vars));
     const shown = one.inner.length === 1 && one.inner[0].file ? echoed(one.inner[0].text) : null;
-    if ((name === 'source' || name === '.') && args.length === 1 && args[0].text === '/dev/stdin' && (input || one.reads)) feed(input || { unsaid: true }, (t) => text(t, down(c, c.vars)), STDIN, add);
+    if ((name === 'source' || name === '.') && args.length === 1 && args[0].text === '/dev/stdin' && (input || one.reads)) feed(input || (QUIET.test(one.reads.text) ? null : { unsaid: true }), (t) => text(t, down(c, c.vars)), STDIN, add);
     else if ((name === 'source' || name === '.') && args.length === 1 && shown !== null) text(shown, { ...down(c, c.vars) });
     // source <(kubectl completion bash) は、補完の決まりを読むだけ
     else if ((name === 'source' || name === '.') && one.inner.length === 1 && one.inner[0].file && /^\s*[\w./-]+\s+(?:[\w-]+\s+)?completions?\b[^;|&]*$/.test(one.inner[0].text)) { /* 注意しない */ }
@@ -1323,7 +1326,7 @@
       if (/^(?:perl|ruby)$/.test(name) && texts.slice(0, code).some((t) => /^-[a-zA-Z0-9]*i[a-zA-Z]*$/.test(t))) for (const t of texts.slice(code + 1)) guard(t, 'caution');
     } else if (LANG.test(name) && shown !== null && (args.length === 0 || (args.length === 1 && !/^-/.test(texts[0])))) program(name, shown, out);
     else if (fromInput(name, texts)) {
-      if (one.reads) add('caution', HIDDEN);
+      if (one.reads) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
       else feed(one.doc || one.here ? { said: [(one.doc || one.here).text] } : before, (t) => program(name, t, out), FEED, add);
     }
     if (/^[gmn]?awk$/.test(name)) { const at = operand(texts, /^-[vF]$/, /^(?:-f|--file)/); if (at >= 0) awk(texts[at], out); }
@@ -1454,7 +1457,7 @@
     if (files.length) { const net = files.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : STDIN); return; }
     if (args[run.at] && args[run.at].text !== '-' && !run.input) { add('caution', HIDDEN); return; }
     if (one.doc || one.here) feed({ said: [(one.doc || one.here).text] }, (t) => text(t, down(c, vars)), STDIN, add);
-    else if (one.reads) add('caution', HIDDEN);
+    else if (one.reads) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
     else feed(one.cut ? null : one.vague ? { said: [], unsaid: true } : before, (t) => text(t, down(c, vars)), STDIN, add);
   }
   // ssh の、つなぐ相手の後ろに書くもの
