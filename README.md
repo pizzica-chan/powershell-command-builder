@@ -45,15 +45,16 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 |---|---|
 | `ps-parse.js` | PowerShell の構文を読んで木にする。読めない所は誤りとして返し、残りを読み続ける |
 | `cmdlets-data.js` | コマンドの引数の名前、型、順番、別名。`tools/cmdlets/gen.js` で作るので、直接は直さない。もとになる一覧にないものは `tools/cmdlets/extra.txt` に書く |
-| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI（`aws-ops.js` は操作の名前の一覧） |
+| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI |
 | `bind.js` | コマンドに書いた値が、どの引数に入るかを PowerShell と同じ決まりで決める |
 | `analyze.js` | 木から、コマンド、関数、パイプで渡るものの種類を調べる |
-| `aws.js` | `aws …` のオプションと値を読んで、文と注意を作る |
+| `aws.js` | `aws …` のオプションと値を読んで、文を作る。注意は `aws-check.js` で調べ、PowerShell からの渡し方の注意だけを足す |
 | `shell-call.js` | `powershell -File …`、`cmd /c …`、タスクで動かすもののように、別に動かす書き方を読む |
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
 | `shell-parse.js`、`fd-flow.js`、`var-values.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
+| `commands/aws.js` | AWS CLI のサービスと操作の名前の一覧。Linux 版と同じファイル |
 | `commands/base.js`、`commands/brief.js` | Linux のコマンドの辞書のうち、注意を調べるのに要る分だけ。Linux 版の `tools/test/brief.js` が作るので、直接は直さない。Linux 版と同じファイル |
 | `command-info.js`、`command-list.js`、`shell-scan.js` | 集めたコマンドのオプションと値を、辞書と照らし合わせて読む。Linux 版と同じファイル |
 | `risk.js`、`inner-run.js`、`temp-dir.js`、`aws-check.js` | `rm`、`git`、`docker` などのコマンドごとの注意。`inner-run.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる。Linux 版と同じファイル |

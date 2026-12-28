@@ -1,5 +1,6 @@
 /*
- * AWS CLI（aws）の書き方を読む。辞書は dict/aws.js。
+ * AWS CLI（aws）の書き方を読んで、文を作る。辞書は dict/aws.js。
+ * 注意は、Linux 版と同じ aws-check.js で調べる。ここで足すのは、エラーになる書き方と、PowerShell だけの注意
  *
  * of(c, a) は、c（analyze.js のコマンド）が aws なら、shell-call.js の of と同じ形のものを返す
  *   text     1 つの文
@@ -12,41 +13,9 @@
 (function (root) {
   'use strict';
 
-  const { ops, global, texts, waits, services, names } = root.CmdletDict.aws;
+  const { ops, global, texts, waits, services } = root.CmdletDict.aws;
   const q = (s) => `\u0001${s}\u0002`;
   const OUTPUTS = /^(?:json|text|table|yaml|yaml-stream|off)$/;
-  // 結果に、人に見せてはいけないものが入る操作。2 つ目は、それを付けたときだけ入るオプション
-  const SECRET = {
-    'secretsmanager get-secret-value': ['保存した値（パスワードなど）'],
-    'secretsmanager batch-get-secret-value': ['保存した値（パスワードなど）'],
-    'secretsmanager get-random-password': ['作ったパスワード'],
-    'iam create-access-key': ['新しく作った秘密のアクセスキー（見られるのは、このときだけ）'],
-    'iam create-service-specific-credential': ['新しく作ったパスワード'],
-    'iam reset-service-specific-credential': ['新しく作ったパスワード'],
-    'configure export-credentials': ['今使っている秘密のアクセスキー'],
-    'sts assume-role': ['しばらく使えるキー'],
-    'sts assume-role-with-saml': ['しばらく使えるキー'],
-    'sts assume-role-with-web-identity': ['しばらく使えるキー'],
-    'sts get-session-token': ['しばらく使えるキー'],
-    'sts get-federation-token': ['しばらく使えるキー'],
-    'sso get-role-credentials': ['しばらく使えるキー'],
-    'cognito-identity get-credentials-for-identity': ['しばらく使えるキー'],
-    'ec2 create-key-pair': ['秘密鍵（受け取れるのは、このときだけ）'],
-    'lightsail create-key-pair': ['秘密鍵（受け取れるのは、このときだけ）'],
-    'lightsail download-default-key-pair': ['秘密鍵'],
-    'acm export-certificate': ['証明書の秘密鍵'],
-    'ec2 get-password-data': ['Windows の管理者のパスワード', 'priv-launch-key'],
-    'kms decrypt': ['暗号を解いた中身（base64 の形）'],
-    'kms generate-data-key': ['暗号化していないキー'],
-    'kms generate-data-key-pair': ['暗号化していないキー'],
-    'ecr get-login-password': ['ログインのパスワード'],
-    'ecr get-authorization-token': ['ログインに使うトークン'],
-    'codeartifact get-authorization-token': ['ログインに使うトークン'],
-    'eks get-token': ['ログインに使うトークン'],
-    'rds generate-db-auth-token': ['データベースにログインするためのトークン'],
-    'redshift get-cluster-credentials': ['データベースのパスワード'],
-    'redshift get-cluster-credentials-with-iam': ['データベースのパスワード'],
-  };
   const isOption = (t) => Boolean(t) && /^--[a-z]/.test(t.s);
 
   // 変数などで決まる所は、\uE000番号\uE000 にして、書いてある文字と分ける
@@ -122,11 +91,11 @@
 
   // ---------- 文にする ----------
 
-  function describe(list, hint) {
+  // hidden は、結果が画面に出ないかを返す関数
+  function describe(list, hint, hidden = () => false) {
     const r = read(list);
     const warnings = [];
-    const add = (level, text, at) => { const w = { level, text, at }; warnings.push(w); return w; };
-    let secret = null; // 結果に秘密の値が入ることの注意
+    const add = (level, text, at) => warnings.push({ level, text, at });
     const get = (name) => r.opts.find((o) => o.name === name) || null;
     const values = (name) => r.opts.filter((o) => o.name === name).flatMap((o) => o.values);
     const joined = (l) => (l.length ? l.map((t) => show(t)).join('、') : '…');
@@ -146,6 +115,7 @@
 
     // ----- エラーになるもの -----
     function failure() {
+      if (r.args.some((t) => t.s === 'help')) return null; // 使い方を出すだけ
       const bare = r.opts.find((o) => o.bare);
       if (bare) return [`${q(bare.written)} の値がない`, bare.at];
       const empty = r.opts.find((o) => o.name === 'output' && o.values[0] && o.values[0].s === '');
@@ -206,56 +176,23 @@
       return { text: `${from} を、${forward[1] ? `${who} を通して、${v('host')}` : who} のポート ${v('portNumber')} につなぐ`, more: 'Ctrl+C で終わる', fail: null };
     }
 
-    // 結果に入る、人に見せてはいけないもの
-    function secrets() {
-      const [made, only] = SECRET[key] || [];
-      const what = made && (!only || get(only)) ? made
-        : key === 'configure get' && r.args.some((t) => /(?:^|\.)aws_secret_access_key$/.test(t.s)) ? '秘密のアクセスキー'
-        : key === 'configure get' && r.args.some((t) => /(?:^|\.)aws_session_token$/.test(t.s)) ? 'つなぐときに使うトークン'
-        : /^ssm get-parameters?(?:-by-path)?$/.test(key) && get('with-decryption') && !/^--no-/.test(get('with-decryption').written) ? '暗号化して保存した値' : '';
-      if (what) secret = add('caution', `結果には、${what}が、そのまま読める形で入っています。画面やログに残さないようにします`);
-      if (key === 's3 presign') add('caution', `URL を知っている人は、${values('expires-in').length ? `${joined(values('expires-in'))} 秒` : '1 時間'}たつまで、誰でも開けます。画面やログに残さず、渡す相手にだけ送ります`);
-    }
-
     // ----- ssm send-command -----
-    // 動かすコマンドの一覧。ファイルに書いてあるときや、読めない形なら null
-    function commandsOf(t) {
-      const s = t && known(t);
-      if (!s || /^(?:file|fileb|https?):\/\//.test(s)) return null;
-      if (/^\s*\{/.test(s)) {
-        // 中の " に \ を付けた書き方も読む
-        for (const x of [s, s.replace(/\\"/g, '"')]) try { const l = JSON.parse(x).commands; if (l) return [l].flat().map(String); } catch { /* 読めない形 */ }
-        return null;
-      }
-      const m = /(?:^|,)\s*commands=([\s\S]*)$/.exec(s);
-      if (!m) return null;
-      const body = m[1].replace(/,\s*(?:workingDirectory|executionTimeout)=[\s\S]*$/, '').trim().replace(/^\[([\s\S]*)\]$/, '$1');
-      const list = (body.match(/(?:"(?:\\.|[^"\\])*"|'[^']*'|[^,"'])+/g) || []).map((x) => x.trim().replace(/^(["'])([\s\S]*)\1$/, '$2')).filter(Boolean);
-      return list.length ? list : null;
-    }
     const DOC = { 'AWS-RunShellScript': 'シェルのコマンド', 'AWS-RunPowerShellScript': 'PowerShell のコマンド' };
     function sent() {
       const [doc] = values('document-name');
       const [given] = values('parameters');
-      const list = commandsOf(given);
+      const list = root.AwsCheck.commandsOf(given && known(given));
       const kind = doc && DOC[doc.s];
       const what = list ? `${list.slice(0, 3).map(q).join('、')}${list.length > 3 ? ` など ${list.length} 個` : ''}` : '';
       return kind ? `${kind}${what ? ` ${what} ` : ''}を動かす` : `ドキュメント ${doc ? show(doc) : '…'} のコマンド${what ? ` ${what} ` : ''}を動かす`;
     }
-    // 向こうで動くコマンドの注意
+    // 向こうで動く PowerShell のコマンドの注意。シェルのものは aws-check.js が調べる
     function remote() {
-      if (key === 'ecs execute-command') { const [t] = values('command'); if (t) inside(known(t) === null ? null : [known(t)], t); }
-      if (key !== 'ssm send-command') return;
       const [doc] = values('document-name');
       const [given] = values('parameters');
-      if (!doc || !given || !DOC[doc.s]) return;
-      const list = commandsOf(given);
-      if (doc.s === 'AWS-RunPowerShellScript' && list) { for (const w of root.CmdletExplain.explain(list.join('\n')).warnings) if (w.level !== 'pitfall') add(w.level, w.text, given); } else inside(list, given);
-    }
-    function inside(list, at) {
-      const seen = new Set();
-      if (!list) add('caution', root.CmdletUnix.LOST, at);
-      else for (const w of root.CmdletUnix.rules(list.join('\n'))) if (!seen.has(w.text) && seen.add(w.text)) add(w.level, w.text, at);
+      const code = key === 'ssm send-command' && doc && doc.s === 'AWS-RunPowerShellScript' && given ? root.AwsCheck.commandsOf(known(given)) : [];
+      if (!code) add('caution', root.CmdletUnix.LOST, given);
+      else if (code.length) for (const w of root.CmdletExplain.explain(code.join('\n')).warnings) if (w.level !== 'pitfall') add(w.level, w.text, given);
     }
 
     // ----- s3 -----
@@ -352,40 +289,11 @@
     }
 
     // ----- 注意 -----
-    if (effect === 'c') {
-      const DRY = `先に ${q('--dryrun')} を付けて動かすと、何が起きるかを確かめられます`;
-      if (key === 's3 rm') add(get('recursive') ? 'danger' : 'caution', get('recursive') ? `その中のものが、すべて消えます。${DRY}` : 'S3 から消したものは、バケットに前の版を残す設定がなければ、元に戻せません');
-      if (key === 's3 sync' && get('delete')) add('caution', `元にないものは、先から消えます。元の場所を間違えると、先のものがすべて消えることもあります。${DRY}`);
-      if (key === 's3 mv' && get('recursive')) add('caution', `元のものは、移したあとで消えます。${DRY}`);
-      if (key === 's3 rb' && get('force')) add('danger', 'バケットの中のファイルも、すべて消えます');
-      if (/^s3 (?:cp|mv|sync)$/.test(key) && values('acl').some((t) => /^public-/.test(t.s))) add('danger', 'インターネットの誰からでも読めるようになります');
-      if (key === 'ec2 stop-instances') add('caution', '止めている間は使えません。起動し直すと、公開の IP アドレスが変わることがあります。一時的なディスク（インスタンスストア）の中身は消えます');
-      if (key === 'ec2 terminate-instances') add('danger', `消したサーバーは、元に戻せません。止めるだけなら ${q('stop-instances')} を使います`);
-      if (key === 'ecs update-service' && values('desired-count').some((t) => t.s === '0')) add('caution', '動かす数が 0 になるので、サービスが止まります');
-      if (key === 'cloudformation delete-stack') add('danger', 'スタックで作ったものが、まとめて消えます');
-      else if (/^(?:batch-)?delete-/.test(op)) add('caution', '消したものは、元に戻せないことがあります。対象が合っているかを、先に確かめます');
-    }
+    // エラーになるときは、何も起きないので、間違えやすい書き方だけを知らせる
+    for (const w of root.CmdletUnix.aws(list.map((t) => ({ ...t, known: known(t) })), hidden())) if (!fail || w.level === 'pitfall') warnings.push(w);
     if (!fail && !dry) remote();
-    if (!fail) secrets();
-    // --payload は、AWS CLI 2 では base64 として読まれる
-    const [payload] = key === 'lambda invoke' && !get('cli-binary-format') && !fail ? values('payload') : [];
-    if (payload && !/^fileb:\/\//.test(payload.s)) {
-      const k = known(payload);
-      if (k === null || /^file:/.test(k) || k.length % 4 || !/^[A-Za-z0-9+/]*={0,2}$/.test(k)) add('pitfall', `AWS CLI 2 では、${q('--payload')} ${/^file:/.test(k || '') ? 'に渡したファイルの中身は base64 として読まれます。中身が JSON のままだと' : 'の値は base64 として読まれます。JSON をそのまま書くと'}、エラーになります。${q('--cli-binary-format raw-in-base64-out')} を付けるか、${/^file:/.test(k || '') ? '' : 'ファイルに書いて '}${q('fileb://ファイル')} の形で渡します`, payload);
-    }
-    if (service && !names.has(service) && !fail) add('pitfall', `${q(service)} という名前のサービスは、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.service);
-    const all = root.CmdletDict.aws.all.get(service);
-    if (all && op && op !== 'help' && !spec && !all.has(op) && !fail) add('pitfall', `${q(service)} に ${q(op)} という操作は、AWS CLI 2.44 にはありません。書き間違いなら、エラーになります`, r.op);
-    if (get('no-verify-ssl')) add('caution', '相手が本物の AWS かを確かめずにつなぎます', get('no-verify-ssl').at);
-    for (const o of r.opts) {
-      if (o.eaten) add('pitfall', `${q(o.written)} の値がないので、次の ${show(o.eaten)} が値になります。${show(o.eaten)} は効きません${o.eaten.s === '--dryrun' ? '。確かめるだけのつもりでも、本当に実行されます' : ''}`, o.at);
-      for (const t of o.values) if (o.spec.kind === 'many' && /(?:ids|names|services|tasks)$/.test(o.name) && /,/.test(t.s) && !/=/.test(t.s)) add('pitfall', `${q(',')} でつなぐと、全体が 1 つの値として渡ります。空白で区切って並べます`, t);
-    }
-    if (/^s3 (?:ls|cp|mv|rm|sync)$/.test(key)) for (const t of r.args) if (/^s3:\/\/.*[*?[]/.test(t.s)) add('pitfall', `S3 の場所に書いた ${q('*')} や ${q('?')} は、名前の一部として読まれ、いろいろな名前に合う印にはなりません。${op === 'ls' ? `${show(t, t.s.replace(/[*?[][\s\S]*$/, ''))} とだけ書くと、それで始まるものが出ます` : `フォルダーを書いて、${op === 'sync' ? '' : `${q('--recursive')} と `}${q("--exclude '*' --include '形'")} を付けます`}`, t);
 
-    if (/^s3 (?:cp|mv|sync)$/.test(key)) for (const t of r.args) if (isS3(t) === false && /[*?]/.test(t.s)) add('pitfall', `手元の場所に書いた ${q('*')} や ${q('?')} は、AWS CLI では、いろいろな名前に合う印になりません（Windows では、そういう名前のファイルを探して、エラーになります）。フォルダーを書いて、${op === 'sync' ? '' : `${q('--recursive')} と `}${q("--exclude '*' --include '形'")} を付けます`, t);
-
-    return { r, text, effect, warnings, secret, key, values, conditions, joined };
+    return { r, text, effect, warnings, key, values, conditions, joined };
   }
 
   // ---------- 引数ごとの説明 ----------
@@ -455,8 +363,8 @@
     if (!c.native || c.native.name !== 'aws') return null;
     if (!cache.has(c)) {
       const list = c.node.args.map((x) => token(x, a));
-      const d = describe(list, hintOf(a));
-      cache.set(c, { text: d.text, effect: d.effect, what: d.effect === 'r' ? '' : d.text, rows: rowsOf(d), warnings: [...d.warnings.filter((w) => w !== d.secret || !hidden(c, a)), ...passing(list, d.key)], inner: null, at: null, block: null, lost: null });
+      const d = describe(list, hintOf(a), () => hidden(c, a));
+      cache.set(c, { text: d.text, effect: d.effect, what: d.effect === 'r' ? '' : d.text, rows: rowsOf(d), warnings: [...d.warnings, ...passing(list, d.key)], inner: null, at: null, block: null, lost: null });
     }
     return cache.get(c);
   }
