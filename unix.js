@@ -12,6 +12,8 @@
   const { HIDDEN } = root.CmdletShellCall;
   // /dev/null や端末からは、ファイルに書いたコマンドを読まない
   const QUIET = /^\/dev\/(?:null|tty|pts\/\d+)$/;
+  // 標準入力を、ファイルの名前で書いたもの。bash /dev/stdin は、bash だけのときと同じものを読む
+  const ZERO = /^(?:\/dev\/(?:stdin|fd\/0)|\/proc\/self\/fd\/0)$/;
   const SAME = /^\/dev\/(?:stdin|fd\/0)$/; // もとの標準入力のまま。cat f | bash < /dev/stdin は、パイプから受け取る
   const { bare, slice, change } = root.ShellText;
   const { program, awk, sed, codeAt, fromInput, LANG, LOST, STDIN, DIR, FILE, REMOTE } = root.CmdletUnixCode;
@@ -1316,7 +1318,7 @@
     if (name === 'su') { const at = args.findIndex((w) => /^(?:-c|--command)$/.test(w.text)); if (at >= 0) again([args[at + 1]]); }
     if (name === 'trap' && args[0] && !/^-/.test(args[0].text) && args.length > 1) again([args[0]], new Map(c.vars));
     const shown = one.inner.length === 1 && one.inner[0].file ? echoed(one.inner[0].text) : null;
-    if ((name === 'source' || name === '.') && args.length === 1 && args[0].text === '/dev/stdin' && (before || one.reads || one.cut)) feed(before, (t) => text(t, down(c, c.vars)), STDIN, add);
+    if ((name === 'source' || name === '.') && args[0] && ZERO.test(args[0].text)) feed(before, (t) => text(t, down(c, c.vars)), STDIN, add);
     else if ((name === 'source' || name === '.') && args.length === 1 && shown !== null) text(shown, { ...down(c, c.vars) });
     // source <(kubectl completion bash) は、補完の決まりを読むだけ
     else if ((name === 'source' || name === '.') && one.inner.length === 1 && one.inner[0].file && /^\s*[\w./-]+\s+(?:[\w-]+\s+)?completions?\b[^;|&]*$/.test(one.inner[0].text)) { /* 注意しない */ }
@@ -1428,14 +1430,14 @@
       // perl -pi -e … a のように、ファイルをその場で書き換えるもの。-i.bak なら、もとのファイルが残る
       if (/^(?:perl|ruby)$/.test(name) && texts.slice(0, code).some((t) => /^-[a-zA-Z0-9]*i[a-zA-Z]*$/.test(t))) for (const t of texts.slice(code + 1)) guard(t, 'caution');
     } else if (LANG.test(name) && shown !== null && (args.length === 0 || (args.length === 1 && !/^-/.test(texts[0])))) program(name, shown, out);
-    else if (fromInput(name, texts)) {
+    else if (fromInput(name, texts) || (LANG.test(name) && ZERO.test(texts.find((t) => !/^-/.test(t)) || ''))) {
       if (one.reads && !(before && before.net)) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
       else feed(before, (t) => program(name, t, out), FEED, add);
     }
     if (/^[gmn]?awk$/.test(name)) { const at = operand(texts, /^-[vF]$/, /^(?:-f|--file)/); if (at >= 0) awk(texts[at], out); }
     if (/^g?sed$/.test(name) && !has(/^--sandbox$/)) edit(texts, out, guard, all);
     if (/^(?:git|docker|podman|kubectl|terraform|tofu|mysql|mariadb|psql|sqlite3|redis-cli|valkey-cli|gpg)$/.test(name) || (code < 0 && /^(?:python3?|node|perl|ruby)$/.test(name))) for (const w of root.CmdletDanger.nativeRules(name, args.map((w) => (w.quoted ? `"${w.text}"` : w.text)).join(' '))) add(w.level, w.text);
-    if (name === 'ssh') ssh(args, before, c, Boolean(one.reads && !one.doc && !one.here));
+    if (name === 'ssh') ssh(args, before, c, many || Boolean(one.reads && !one.doc && !one.here));
   }
 
   // printf で出る文字。%s と %d のほかがあれば null。値が残っていれば、書式をくり返す
@@ -1560,19 +1562,23 @@
     const files = one.inner.filter((x) => x.file);
     if (files.length === 1) { const said = echoed(files[0].text); if (said !== null) { feed({ said: [said] }, (t) => text(t, down(c, vars)), STDIN, add); return; } }
     if (files.length) { const net = files.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : STDIN); return; }
-    if (args[run.at] && args[run.at].text !== '-' && !run.input) { add('caution', HIDDEN); return; }
+    if (args[run.at] && args[run.at].text !== '-' && !ZERO.test(args[run.at].text) && !run.input) { add('caution', HIDDEN); return; }
     if (one.reads && !one.doc && !one.here) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
     else feed(before, (t) => text(t, down(c, vars)), STDIN, add);
   }
   // ssh の、つなぐ相手の後ろに書くもの
-  // file は、ssh h < f のように、ファイルを渡しているか
+  // file は、ssh h < f のようにファイルを渡しているか、xargs の中で、何も受け取らないか
   function ssh(args, before, c, file) {
-    let k = 0;
-    while (args[k] && /^-/.test(args[k].text)) k += /^-[bcDEeFIiJLlmOopQRSWw]$/.test(args[k].text) ? 2 : 1;
-    const rest = args.slice(k + 1);
+    const after = (k) => { while (args[k] && /^-/.test(args[k].text)) k += /^-[a-zA-Z]*[BbcDEeFIiJLlmOopQRSWw]$/.test(args[k].text) ? 2 : 1; return k; };
+    const k = after(0);
+    // ssh h -T のように、オプションは、相手の後ろにも書ける
+    const from = after(k + 1);
+    const rest = args.slice(from);
+    // -n や -N、-W などは、受け取った文字を動かさない
+    const deaf = args.slice(0, from).some((w, i) => /^-[a-zA-Z]*[NnfWVOGQs]/.test(w.text) && !(i && i !== k + 1 && /^-[a-zA-Z]*[BbcDEeFIiJLlmOopQRSWw]$/.test(args[i - 1].text)) && !/^-[BbcDEeFIiJLlmopRSw]./.test(w.text));
     if (rest.some((w) => w.lost)) c.add('caution', LOST);
     // 相手で動かすものを書かなければ、相手のシェルが、受け取った文字を動かす
-    else if (!rest.length && args[k] && !file && !args.some((w) => /^-[a-zA-Z]*N/.test(w.text))) feed(before, (t) => text(t, down(c)), STDIN, c.add);
+    else if (!rest.length && args[k] && !file && !deaf) feed(before, (t) => text(t, down(c)), STDIN, c.add);
     else if (rest.length) text(rest.map((w) => w.text).join(' '), down(c), before);
   }
 
