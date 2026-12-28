@@ -504,6 +504,8 @@
     });
     for (const s of a.tree.seven) add('pitfall', s, `${s.text}${/\u0002$/.test(s.text) ? ' ' : ''}は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では${s.plain ? '、エラーにならずに、バッククォートの後ろの文字がそのまま出ます' : 'エラーになります'}`);
     for (const t of a.tree.traps) add('pitfall', t, t.message || t.text);
+    const hidden = root.ShellScan.hiddenIn(src, 'PowerShell ');
+    if (hidden) out.push(hidden);
 
     // 呼び出していない関数や、変数に入れただけの { } の中の操作は、この入力だけでは動かない
     const idle = [...[...a.funcs.values()].filter((f) => f.body).map((f) => [f, f.body, `関数 ${q(f.name)} を動かしたときの注意です`]), ...[...a.stored].map((b) => [b, b, '{ } の中を動かしたときの注意です'])].filter(([x]) => !a.effect.entered.has(x));

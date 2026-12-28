@@ -5810,6 +5810,7 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 [maybe]
 - Linux のシェル（bash）で `echo x | sudo tee /etc/resolv.conf` を動かす
 caution: 同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません
+caution: `/etc/resolv.conf` の今の中身は、すべて消えます。行を足すだけなら `tee -a` を使ってください。書き換えるなら、先に控えを取ってください
 
 # bash -c 'cp a.conf /etc/nginx/conf.d/'
 [change]

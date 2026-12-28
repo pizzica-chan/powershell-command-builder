@@ -53,11 +53,11 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
-| `shell-parse.js`、`fd-flow.js`、`var-values.js`、`guards.js`、`alias-scope.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
+| `shell-parse.js`、`fd-flow.js`、`var-values.js`、`guards.js`、`alias-scope.js`、`fed-run.js`、`near-files.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
 | `commands/aws.js` | AWS CLI のサービスと操作の名前の一覧。Linux 版と同じファイル |
 | `commands/base.js`、`commands/brief.js` | Linux のコマンドの辞書のうち、注意を調べるのに要る分だけ。Linux 版の `tools/test/brief.js` が作るので、直接は直さない。Linux 版と同じファイル |
-| `command-info.js`、`command-list.js`、`shell-scan.js` | 集めたコマンドのオプションと値を、辞書と照らし合わせて読む。Linux 版と同じファイル |
-| `risk.js`、`inner-run.js`、`temp-dir.js`、`aws-check.js`、`commands/aws-options.js` | `rm`、`git`、`docker` などのコマンドごとの注意。`inner-run.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる。Linux 版と同じファイル |
+| `command-info.js`、`command-list.js`、`shell-scan.js` | 集めたコマンドのオプションと値を、辞書と照らし合わせて読む。見えない文字も `shell-scan.js` で見つける。Linux 版と同じファイル |
+| `risk.js`、`risk-rules.js`、`inner-run.js`、`temp-dir.js`、`aws-check.js`、`commands/aws-options.js` | `rm`、`git`、`docker` などのコマンドごとの注意。`inner-run.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる。Linux 版と同じファイル |
 | `unix-own.js` | 上の注意に、こちらだけで足すもの（上書き、中身の見えないスクリプトなど） |
 | `unix.js` | PowerShell に書いた `bash -c …`、`wsl …`、`git …` などを、上のファイルにつなぐ。言葉も「フォルダー」などに言い換える |
 | `danger.js` | 注意を出す |

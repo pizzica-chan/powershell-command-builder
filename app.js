@@ -195,6 +195,10 @@
       type: 'button',
       text: '$( ) で囲む',
       onclick: () => { const src = inputEl.value; commit({ text: `${src.slice(0, w.start)}$(${src.slice(w.start, w.end)})${src.slice(w.end)}`, at: w.end + 3 }); },
+    })) : w.fix === 'hidden' ? h('div', {}, h('button', {
+      type: 'button',
+      text: '見えない文字を消す',
+      onclick: () => { commit({ text: window.ShellScan.dropHidden(inputEl.value) }); toast('見えない文字を取り除きました'); },
     })) : null);
     box.replaceChildren(...alertEls(now.warnings, linked, fix));
     if (means.length) box.append(h('p', { class: 'hint', text: `${means.join('。')}。` }));
