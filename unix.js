@@ -105,7 +105,7 @@
       if (!word) return;
       if (to === '<') one.reads = word;
       else if (to === '<<<') one.here = word;
-      else if (to) one.writes.push({ text: word.text, mark: word.mark, more: to === '>>', error });
+      else if (to) one.writes.push({ text: word.text, mark: word.mark, quoted: word.quoted, subs: word.subs, more: to === '>>', error });
       else one.words.push(word);
       to = null;
       word = null;
@@ -357,11 +357,31 @@
         const found = [`$(${s})`, `\`${s}\``, '$( )'].map((t) => [x.rest.indexOf(t), t.length]).filter(([at]) => at >= 0).sort((p, q) => p[0] - q[0])[0];
         if (!found) return [x];
         const [at, size] = found;
-        return (said || [null]).map((t) => ({ mark: x.mark + x.rest.slice(0, at) + (t === null ? hole : shut(t.replace(/\n+$/, ''))), rest: x.rest.slice(at + size), lost: x.lost || t === null }));
+        // $x$(echo m) の $x と、後ろの文字がつながって、別の名前にならないようにする
+        const lead = (x.mark + x.rest.slice(0, at)).replace(/(?<!\$)\$([A-Za-z_]\w*)$/, '${$1}');
+        return (said || [null]).map((t) => ({ mark: lead + (t === null ? hole : shut(t.replace(/\n+$/, ''))), rest: x.rest.slice(at + size), lost: x.lost || t === null }));
       }).slice(0, MOST);
     }
     return all.map((x) => ({ mark: x.mark + x.rest, lost: x.lost }));
   }
+  // 並んだ語の $( ) のうち、出力が分かるものを、その文字に置き換えたものの候補。r$(echo m) は rm になる
+  function plugOne(one, vars) {
+    let ones = [one];
+    const change = (key, i, w) => {
+      const list = w && w.subs ? plug(w, vars).filter((x) => !x.lost) : [];
+      if (!list.length) return;
+      // 囲まずに書いたものは、出力の空白で分かれる
+      const words = (mark) => (key !== 'words' || w.quoted || /["']/.test(w.text) ? [mark] : mark.split(/\s+/).filter(Boolean)).map((m) => ({ ...w, mark: m, text: show(m), subs: undefined }));
+      ones = ones.flatMap((o) => list.map(({ mark }) => ({ ...o, [key]: Array.isArray(o[key]) ? o[key].flatMap((y) => (y === w ? words(mark) : [y])) : words(mark)[0] }))).slice(0, MOST);
+    };
+    one.words.forEach((w, i) => change('words', i, w));
+    one.writes.forEach((w, i) => change('writes', i, w));
+    if (one.reads) change('reads', 0, one.reads);
+    return ones;
+  }
+  // ファイルなどから読んだ文字を、そのまま出すものか。cat f など
+  const READ = /^(?:.*\/)?(?:cat|tac|head|tail|sed|[gmn]?awk|[ef]?grep|cut|tr|jq|yq|sort|uniq|base64|base32|xxd|rev|tee|zcat|gunzip|gzip|openssl|envsubst|echo|printf|ssh|nc|ncat|python[\d.]*|node|perl|ruby|php)$/;
+  const passes = (line) => { const parts = split(line).filter((x) => x.words.length || x.reads); const end = parts[parts.length - 1]; return Boolean(end) && (end.words.length ? READ.test(end.words[0].text) : true); };
   // $(echo "$x") の出る文字の候補。分からなければ null
   function echoes(line, vars, deep) {
     const parts = split(line).filter((x) => x.words.length);
@@ -371,6 +391,12 @@
     if (!ones.length) return null;
     const out = ones.flatMap((one) => choices([...one.words, one.here, one.doc].map((x) => (x ? x.mark : '')), vars).map((values) => saidBy(values ? fillOne(one, values) : one)));
     return out.includes(null) ? null : [...new Set(out)].slice(0, MOST);
+  }
+  // while read x; do "$x"; done < f のように、ファイルから読んだ言葉か
+  function handed(w, vars) {
+    const m = ONE.exec(w.mark || '');
+    const v = m && !m[2] && !m[5] ? lookUp(idOf(m), vars) : null;
+    return Boolean(v && v.from);
   }
   // $c の値の、はじめの言葉は分かっているか。c="ls $x" など
   const known = (v) => /^\s*(?:[^\s$`]+(?:\s|$)|\$\(\u0005*(?:which|command|type|readlink|realpath)\u0005)/.test(flat(v));
@@ -423,7 +449,7 @@
   function both(x, y) {
     const list = [...x.list];
     for (const v of y.list) if (!list.some((u) => flat(u) === flat(v))) list.push(v);
-    return { list: list.slice(0, MOST), lost: x.lost || y.lost || list.length > MOST, out: x.out || y.out, ...(x.map || y.map ? { map: [...new Set([...(x.map || []), ...(y.map || [])])] } : {}) };
+    return { list: list.slice(0, MOST), lost: x.lost || y.lost || list.length > MOST, out: x.out || y.out, from: x.from || y.from, ...(x.map || y.map ? { map: [...new Set([...(x.map || []), ...(y.map || [])])] } : {}) };
   }
   // 関数を作る所の、f() { の後ろの位置。関数でなければ 0
   function headerOf(words) {
@@ -547,7 +573,7 @@
       const got = { list: [], lost: false, out: false };
       const from = words.slice(k + 3).flatMap(widen);
       for (const values of choices(from.map((w) => w.mark), vars)) for (const w of values ? from.flatMap((x) => fillWord(x, values)) : from) {
-        if (/[$`]/.test(w.mark)) got.lost = true; else if (got.list.length < MOST) got.list.push({ text: w.text });
+        if (/[$`]/.test(w.mark)) { got.lost = true; if (w.subs && w.subs.some((s) => s !== null && passes(s))) got.from = true; } else if (got.list.length < MOST) got.list.push({ text: w.text });
       }
       if (!from.length) got.lost = true;
       vars.set(words[k + 1].text, got);
@@ -608,6 +634,7 @@
         const end = list[last(i)];
         const said = end && end.here ? (/[$`]/.test(end.here.mark || '') ? null : end.here.text) : end && end.reads ? (end.inner.length === 1 && end.inner[0].file ? echoed(end.inner[0].text) : null) : one.piped && list[i - 1] && !list[i - 1].piped && !list[i - 1].inner.length ? saidBy(list[i - 1]) : null;
         const names = one.words.slice(one.words.findIndex((x) => x.text === 'read') + 1).map((x) => x.text);
+        if (said === null && end && end.reads && !end.inner.some((x) => x.file)) one.taken = names.filter((t) => /^\w+$/.test(t));
         if (said !== null && names.length && names.every((t) => /^(?:-r|\w+)$/.test(t))) one.got = { names: names.filter((t) => t !== '-r'), lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
       }
       const at = headerOf(one.words);
@@ -631,6 +658,7 @@
       // & を付けて動かすものも、別のシェルで動く
       const apart = one.piped || (one.words[0] && one.words[0].text === 'coproc') || Boolean(list[i + 1] && (list[i + 1].piped || list[i + 1].op === '&'));
       if (!apart || one.got) { vars = new Map(now); assign(one, vars); }
+      for (const n of one.taken || []) if (vars.has(n)) vars.set(n, { ...vars.get(n), from: true });
       if (one.got) one.got.names.forEach((n, k, all) => vars.set(n, { lost: false, out: false, list: one.got.lines.map((l) => { const t = one.got.whole ? [l] : l.trim().split(/\s+/); return { text: k < all.length - 1 ? t[k] || '' : t.slice(k).join(' ') }; }) }));
       const called = one.words[head(one.words)];
       const puts = called && (!apart || (one.piped && !(list[i + 1] && list[i + 1].piped))) && funcs.get(called.text);
@@ -704,8 +732,8 @@
       const vars = at.enter(one, i);
       const now = new Map(vars);
       const seen = [];
-      for (const values of choices([...one.words, ...one.writes, one.reads, one.here, one.doc].map((x) => (x ? x.mark : '')), vars)) {
-        const x = values ? fillOne(one, values) : { ...one };
+      for (const each of plugOne(one, vars)) for (const values of choices([...each.words, ...each.writes, each.reads, each.here, each.doc].map((x) => (x ? x.mark : '')), vars)) {
+        const x = values ? fillOne(each, values) : { ...each };
         // ${c@P} は、値の中の $( ) を動かす
         for (const w of values ? one.words : []) for (const m of (w.mark || '').matchAll(NAME)) if (m[5] === '@P') {
           const v = part(Object.assign([...m], { 5: '' }), values);
@@ -783,7 +811,9 @@
     // $(echo rm) -rf a は、rm -rf a と同じ
     const told = list[k].text === '$( )' && one.inner.length === 1 ? echoes(one.inner[0].text, c.vars, 0) : null;
     if (told) { for (const t of told) text([t, ...args.map((w) => w.text)].join(' '), down(c, c.vars)); return; }
-    if (list[k].text === '$( )') { const net = one.inner.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : LOST); } else if (/^\$/.test(name) && !list[k].quoted && !partly(list[k], c.vars)) add('caution', LOST);
+    if (list[k].text === '$( )') { const net = one.inner.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : LOST); } else if (/^\$/.test(name) && (list[k].quoted ? handed(list[k], c.vars) : !partly(list[k], c.vars))) add('caution', LOST);
+    // r$(cat f) のように、つないだもの。$(brew --prefix)/bin/x のように、場所を書いたものは、伝えない
+    else if ((list[k].subs || []).some((s) => s !== null && passes(s)) && !/\//.test(list[k].subs.reduce((t, s) => t.replace(`$(${s})`, '').replace(`\`${s}\``, ''), list[k].text))) add('caution', LOST);
     const many = list.slice(0, k).some((w) => w.text === 'xargs'); // find … | xargs rm
     // ${x:+/} が空になり、消すものがない rm -rf だけになったものは、何も起きない
     if (/^(?:rm|unlink)$/.test(name) && (args.length || many) && !(list[k].filled && !plain.length && !many)) { if (many && !flag('[rR]', 'recursive')) add('danger', FOUND); else if (flag('[rR]', 'recursive')) add('danger', DIR); else if (plain.some(isVital)) add('danger', SYSTEM); else add('caution', FILE); }
