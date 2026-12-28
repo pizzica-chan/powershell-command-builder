@@ -279,7 +279,7 @@
     if (values('profile').length) more.push(`設定は ${joined(values('profile'))}`);
     if (values('query').length) more.push(`${joined(values('query'))} の部分だけ`);
     const dry = /^dry/.test(stance.kind);
-    if (dry && effect !== 'r') { text = stance.kind === 'dryrun' ? `次のことを、実際にはせず、何が起きるかだけを出す: ${text}` : `次のことを、実際にはせず、できる権限があるかだけを確かめる: ${text}`; effect = 'r'; }
+    if (dry) { text = stance.kind === 'dryrun' ? `次のことを、実際にはせず、何が起きるかだけを出す: ${text}` : `次のことを、実際にはせず、できる権限があるかだけを確かめる: ${text}`; effect = 'r'; }
     if (stance.kind === 'skeleton') { text = '引数のひな形を出す'; effect = 'r'; more.length = 0; }
     if (more.length) text += `（${more.join('。')}）`;
 
