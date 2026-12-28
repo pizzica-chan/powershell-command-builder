@@ -18,7 +18,7 @@
   const made = (/** @type {any} */ w) => /^[<>=]\(/.test(w.text) || /^"?\$\(/.test(w.text);
 
   /** @param {any[]} redirs @param {(level: string, node: any, text: string) => void} add */
-  const overwrites = (redirs, add) => { for (const r of redirs) if (r.target && !r.broken && (/^(?:>|>\||&>)$/.test(r.op) || r.op === '>&' && !r.target.dynamic && !/^(?:\d+-?|-)$/.test(r.target.value)) && !APART.test(r.target.value)) add('caution', r, OVER); };
+  const overwrites = (redirs, add) => { for (const r of redirs) if (r.target && !r.broken && (/^(?:>|>\||&>)$/.test(r.op) || root.ShellParse.toBoth(r) && !/[<>]\(/.test(r.target.text)) && !APART.test(r.target.value)) add('caution', r, OVER); };
 
   // { …; } > f や、done > f のように、まとまりに付けたもの
   /** @param {{ asts: any[], commands: any[], add: any }} x */
@@ -39,7 +39,7 @@
     const first = words[0];
 
     // ---------- 中身が見えないもの ----------
-    if (first && (SHELL.test(name) && !has('-c', '-s') && !root.ShellParse.isDry(info) || LANG.test(name) && /\.(?:py|m?js|pl|rb|php)$/i.test(first.value) && !has('-c', '-m', '-e', '-E', '-p', '-r') || /^(?:source|\.)$/.test(name || '')) && !DOOR.test(first.value) && !made(first)) add('caution', node, HIDDEN);
+    if (first && (SHELL.test(name) && !has('-c', '-s') && !root.ShellParse.isDry(info) || LANG.test(name) && /\.(?:py|m?js|pl|rb|php)$/i.test(first.value) && !has('-c', '-m', '-e', '-E', '-p', '-r') || /^(?:source|\.)$/.test(name || '')) && !DOOR.test(first.value) && !made(first) && !(first.dynamic && values().ends(null, first))) add('caution', node, HIDDEN);
     // ファイルから読むもの。シェルの bash < f は、fed-run.js が知らせる
     if (LANG.test(name) && !words.length) for (const r of node.redirs) if (r.op === '<' && !r.fd && r.target && !DOOR.test(r.target.value)) add('caution', node, HIDDEN);
     // $cmd や eval "$x" のように、動かすものが、分からない値で決まるもの

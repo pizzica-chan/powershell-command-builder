@@ -113,9 +113,12 @@
     const { spec } = r;
     const key = spec ? spec.key : `${service} ${op}`;
 
+    // 使い方やひな形を出すだけか、試すだけか。Linux 版と同じ決まりで決める
+    const stance = root.AwsCheck.stanceOf({ service, op, words: list.map((t) => t.s), args: r.args.map((t) => t.s) });
     // ----- エラーになるもの -----
     function failure() {
-      if (r.args.some((t) => t.s === 'help')) return null; // 使い方を出すだけ
+      if (stance.kind === 'help') return null;
+      if (stance.kind === 'refused') return [stance.why, list.find((t) => t.s === stance.word)];
       const bare = r.opts.find((o) => o.bare);
       if (bare) return [`${q(bare.written)} の値がない`, bare.at];
       const empty = r.opts.find((o) => o.name === 'output' && o.values[0] && o.values[0].s === '');
@@ -131,7 +134,7 @@
       const extra = r.args.slice(spec.count).find(fixed);
       if (extra && !r.open) return [`余分な値 ${show(extra)} がある`, extra];
       // 変数の中に、引数がまとめて入っているかもしれないとき
-      if (r.open || r.args.some((t) => t.node && t.node.type !== 'string') || get('cli-input-json') || get('generate-cli-skeleton')) return null;
+      if (r.open || r.args.some((t) => t.node && t.node.type !== 'string') || get('cli-input-json') || stance.kind === 'skeleton') return null;
       const need = [...spec.options.values()].find((o) => o.need && !get(o.name));
       if (need) return [`${q(`--${need.name}`)} がない`, r.wait || r.op];
       if (spec.need && r.args.length < spec.count) return [/^s3 /.test(key) ? `${spec.count > 1 && r.args.length ? '先の' : ''}場所がない` : '値が足りない', r.op];
@@ -275,9 +278,9 @@
     if (values('region').length) more.push(`地域は ${joined(values('region'))}`);
     if (values('profile').length) more.push(`設定は ${joined(values('profile'))}`);
     if (values('query').length) more.push(`${joined(values('query'))} の部分だけ`);
-    const dry = get('dryrun') || get('dry-run');
-    if (dry && effect !== 'r') { text = dry.name === 'dryrun' ? `次のことを、実際にはせず、何が起きるかだけを出す: ${text}` : `次のことを、実際にはせず、できる権限があるかだけを確かめる: ${text}`; effect = 'r'; }
-    if (get('generate-cli-skeleton')) { text = '引数のひな形を出す'; effect = 'r'; more.length = 0; }
+    const dry = /^dry/.test(stance.kind);
+    if (dry && effect !== 'r') { text = stance.kind === 'dryrun' ? `次のことを、実際にはせず、何が起きるかだけを出す: ${text}` : `次のことを、実際にはせず、できる権限があるかだけを確かめる: ${text}`; effect = 'r'; }
+    if (stance.kind === 'skeleton') { text = '引数のひな形を出す'; effect = 'r'; more.length = 0; }
     if (more.length) text += `（${more.join('。')}）`;
 
     const fail = failure();
@@ -291,7 +294,7 @@
     // ----- 注意 -----
     // エラーになるときは、何も起きないので、間違えやすい書き方だけを知らせる
     for (const w of root.CmdletUnix.aws(list.map((t) => ({ ...t, known: known(t) })), hidden())) if (!fail || w.level === 'pitfall') warnings.push(w);
-    if (!fail && !dry) remote();
+    if (!fail && !stance.kind) remote();
 
     return { r, text, effect, warnings, key, values, conditions, joined };
   }
