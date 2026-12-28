@@ -3,7 +3,7 @@
  *
  * program(name, code, x)  python、perl、ruby、node、php のプログラム
  * awk(code, x)            awk のプログラム
- * sed(code)               sed の命令。動かすものと書き込み先を { runs, files, clears } で返す。clears は、どの行にも何も残らないか
+ * sed(code)               sed の命令。動かすものと書き込み先を { runs, files, clears } で返す。clears は、どの行にも何も残らないか。most は、1 行ほどしか残らないか
  *
  * x は、見つけたものを渡す先。run(行) はシェルで動かすもの、say(重さ, 文) は注意、file(場所, 書き足すだけか) は書き込み先
  */
@@ -179,6 +179,8 @@
     let blank = false; // すべての行を空にする z のあとか
     let prints = false;
     let maybe = false; // b や t で、先に進むことがあるか
+    let most = false; // N;d や 1!d のように、行の終わりか、選んだ 1 行だけが残るものか
+    let pulled = true; // 飛ばすことがあるものは、N だけか
     const blocks = []; // { } ごとに、いつも動くか
     const runs = []; // null は、読み込んだ行をそのまま動かすもの
     const files = [];
@@ -206,21 +208,28 @@
       address();
       if (eat(/^[ \t]*,[ \t]*/)) address();
       eat(/^[ \t!]*/);
-      const always = !maybe && blocks.every(Boolean) && /^(?:1[ \t]*,[ \t]*\$)?[ \t]*$/.test(src.slice(from, i));
+      const where = src.slice(from, i).replace(/[ \t]+/g, '');
+      const all = blocks.every(Boolean) && /^(?:1,\$)?$/.test(where);
+      const always = all && !maybe;
       const c = src[i++];
       if (c === undefined) break;
       if (c === '{') { blocks.push(always); continue; }
       if (/[dD]/.test(c) && always && !prints) gone = true;
+      if (c === 'd' && !prints && pulled && (all || !maybe && blocks.every(Boolean) && /^(?:(?:\d+|\$)!|2,\$)$/.test(where))) most = true;
       if (c === 'z' && always) blank = true;
       if (/[sGgxyN]/.test(c)) blank = false;
-      if (/[btTnNqQ]/.test(c)) maybe = true;
+      if (/[btTnqQ]/.test(c)) pulled = false;
+      // $!N は、最後の行では動かないので、そこで終わることはない
+      if (/[btTnNqQ]/.test(c) && !(c === 'N' && where === '$!')) maybe = true;
       if (/[pPl=aicFrRe]/.test(c)) prints = true;
       if (c === 's' || c === 'y') {
         const d = src[i++];
-        until(d, c === 's');
+        const what = until(d, c === 's');
         const to = until(d, false);
         const flags = eat(/^[ \t]*[gpiIMm\d]*(?:e[gpiIMm\d]*)?/);
         if (c === 's' && /[pe]/.test(flags)) prints = true;
+        // s/.*// は、行の中身をすべて消す
+        if (c === 's' && always && !to && /^\^?\.\*\$?$/.test(what) && !/[\dpe]/.test(flags)) blank = true;
         if (c === 's' && /e/.test(flags)) runs.push(null, /\\\d|(?:^|[^\\])&/.test(to) ? '' : to.replace(/\\([\s\S])/g, '$1'));
         if (c === 's' && src[i] === 'w') { i++; files.push(eat(/^[^\n]*/).trim()); }
       } else if (c === 'w' || c === 'W') files.push(eat(/^[^\n]*/).trim());
@@ -230,7 +239,7 @@
       else if (/[:btTv]/.test(c)) eat(/^[^\n;}]*/);
       else if (/[qQlL]/.test(c)) eat(/^[ \t]*\d*/);
     }
-    return { runs, files: files.filter(Boolean), clears: gone || ((quiet || blank) && !prints) };
+    return { runs, files: files.filter(Boolean), clears: gone || ((quiet || blank) && !prints), most };
   }
 
   root.CmdletUnixCode = { program, awk, sed, codeAt, fromInput, LANG, LOST, STDIN, DIR, FILE, REMOTE };
