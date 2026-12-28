@@ -13,8 +13,7 @@
   // /dev/null や端末からは、ファイルに書いたコマンドを読まない
   const QUIET = /^\/dev\/(?:null|tty|pts\/\d+)$/;
   // 標準入力を、ファイルの名前で書いたもの。bash /dev/stdin は、bash だけのときと同じものを読む
-  const ZERO = /^(?:\/dev\/(?:stdin|fd\/0)|\/proc\/self\/fd\/0)$/;
-  const SAME = /^\/dev\/(?:stdin|fd\/0)$/; // もとの標準入力のまま。cat f | bash < /dev/stdin は、パイプから受け取る
+  const DOOR = /^(?:\/dev\/(?:stdin|fd\/\d+)|\/proc\/self\/fd\/\d+)$/;
   const { bare, slice, change } = root.ShellText;
   const { program, awk, sed, codeAt, fromInput, LANG, LOST, STDIN, DIR, FILE, REMOTE } = root.CmdletUnixCode;
   const NET = 'インターネットから受け取ったものを、中身を見ずにそのまま動かします。先にファイルに保存して、中身を読んでから動かすと安全です';
@@ -35,6 +34,7 @@
   const NOTMINE = '持ち主が、そのホームのユーザーでも root でもなくなります。SSH のサーバーは、鍵でのログインを断るようになります';
   const DEEP = 5; // 中で動かすものを、たどる深さ
   const MOST = 5; // 変数の値の候補を、いくつまで調べるか
+  const LONGEST = 20000; // 受け取ったものが動くかを調べる、長さの上限
   const MANY = 3000; // 中で動かすものを、いくつまで調べるか
 
   // /etc//passwd や /etc/./passwd や /etc/../etc/passwd を、/etc/passwd にそろえる
@@ -93,15 +93,8 @@
   // 出力の分からない $(cat f) の中の空白は \u0005 にして、値の区切りと間違えないようにする
   const show = (s) => s.replace(/\u0003/g, () => '$').replace(/\u0004/g, '`').replace(/\u0005/g, ' ');
 
-  // ほかの番号と同じ所につなぐものなら、その番号。<&3 と < /dev/fd/3 は 3、< /dev/stdin は 0。ほかは null
-  const linkOf = (e) => {
-    if (e.copy !== undefined) return e.copy.replace(/(.)-$/, '$1');
-    const m = e.word && !e.here && /^(?:\/dev\/(?:(stdin)|fd\/(\d+))|\/proc\/self\/fd\/(\d+))$/.exec(e.word.text);
-    return m ? m[1] ? '0' : String(Number(m[2] || m[3])) : null;
-  };
-
   // 1 行を、; や && や | で分ける。[{ words, writes, reads, here, doc, inner, piped, op }]
-  // inputs は受け取る入力を、書いた順に並べたもの。words は 1 語ずつの { text, mark, quoted, open, items, subs }。open は、囲まずに書いた変数があるか。items は a=(b c) の中身。subs は、その語に書いた $( ) の中身
+  // words は 1 語ずつの { text, mark, quoted, open, items, subs }。open は、囲まずに書いた変数があるか。items は a=(b c) の中身。subs は、その語に書いた $( ) の中身
   // writes は > で書くファイル、reads は < のファイル、here は <<< の文字、doc は << の中身、inner は $( ) などの中身、op は前の区切り
   function split(line) {
     const list = [];
@@ -109,7 +102,7 @@
     let word = null;
     let within = 0; // ( の深さ
     const docs = []; // << の、終わりの印を待っているもの
-    const start = (piped, op) => { one = { words: [], writes: [], inputs: [], inner: [], piped, op }; list.push(one); };
+    const start = (piped, op) => { one = { words: [], writes: [], inner: [], piped, op }; list.push(one); };
     const put = (s, mark = s) => { word = word || { text: '', mark: '', quoted: false, open: false }; word.text += s; word.mark += mark; };
     const note = (s) => { word.subs = [...(word.subs || []), s]; };
     let error = false; // 2> のように、エラーだけを書くか
@@ -119,15 +112,15 @@
       if (!word) return;
       // (exec 3< f) や (ls; bash) の ) は、ファイルやコマンドの名前ではない。case の a) は、そのまま残す
       const label = !to && ((one.op === ';;' && !one.words.length) || (one.words.some((w) => w.text === 'case') && !one.words.some((w) => /\)$/.test(w.text))));
-      const shuts = /[^()]\)$/.test(word.mark) && !/\(/.test(word.mark) && !label && within > 0;
+      // "$(cat f)") の、最後の ) も同じ
+      const outer = (word.subs || []).reduce((t, x) => (x === null ? t : t.replace(`$(${x})`, () => '_')), word.mark);
+      const shuts = /[^()]\)$/.test(outer) && !/\(/.test(outer) && !label && within > 0;
       if (!word.quoted && word.text === '(') within++;
       if (!word.quoted && word.text === ')' && within > 0 && (!/^(?:;;|\|)$/.test(one.op) || (one.op === '|' && one.words.some((w) => w.text === '('))) && !one.words.some((w) => w.text === 'case')) word.shut = true;
       if (shuts || word.shut) within--;
       if (shuts) { word.text = word.text.slice(0, -1); word.mark = word.mark.slice(0, -1); }
       if (to === '<' || to === '<<<') {
-        const own = one.inner[one.inner.length - 1];
-        one.inputs.push({ fd: io3 || '0', here: to === '<<<' ? word : null, word, files: to === '<' && word.text === '$( )' && own && own.file ? [own] : [] });
-        if (!io3 && !(to === '<' && SAME.test(word.text))) one[to === '<' ? 'reads' : 'here'] = word;
+        if (!io3) one[to === '<' ? 'reads' : 'here'] = word;
       }
       else if (to) one.writes.push({ text: word.text, mark: word.mark, quoted: word.quoted, subs: word.subs, more: to === '>>', error });
       else one.words.push(word);
@@ -149,8 +142,7 @@
           lines.push(l);
         }
         const text = lines.join('\n');
-        d.input.doc = { text: d.raw ? text : text.replace(/\\([$`\\])/g, '$1'), mark: d.raw ? shut(text) : text.replace(/\\([$`\\])/g, (m, ch) => shut(ch)) };
-        if (d.input.fd === '0') d.one.doc = d.input.doc;
+        if (d.main) d.one.doc = { text: d.raw ? text : text.replace(/\\([$`\\])/g, '$1'), mark: d.raw ? shut(text) : text.replace(/\\([$`\\])/g, (m, ch) => shut(ch)) };
         if (!d.raw) for (let i = 0; i < text.length; i++) { if (text[i] === '\\') i++; else if (text.startsWith('$(', i) && text[i + 2] !== '(') { const e = close(text, i + 2); d.one.inner.push({ text: text.slice(i + 2, e) }); i = e; } }
       }
       return k;
@@ -224,11 +216,11 @@
         if (same) { k += same[0].length - 1; continue; }
         // read x <&3 は、番号 3 から受け取る
         const copy = /^<&[ \t]*(\d+-?|-|"?\$(?:\w+|\{\w+(?:\[0\])?\})"?-?)/.exec(line.slice(k, k + 80));
-        if (copy) { one.inputs.push({ fd: fd || '0', copy: copy[1] }); k += copy[0].length - 1; continue; }
+        if (copy) { k += copy[0].length - 1; continue; }
         io3 = fd === '0' ? '' : fd;
         if (line.startsWith('<<<', k)) { to = '<<<'; k += 2; continue; }
         const doc = /^<<(-?)[ \t]*(\\?)(?:'([^'\n]*)'|"([^"\n]*)"|([^\s;&|<>()'"]+))/.exec(line.slice(k));
-        if (doc) { const input = { fd: io3 || '0', doc: null }; one.inputs.push(input); docs.push({ one, input, tabs: Boolean(doc[1]), raw: Boolean(doc[2]) || doc[5] === undefined, until: doc[3] ?? doc[4] ?? doc[5] }); k += doc[0].length - 1; continue; }
+        if (doc) { docs.push({ one, main: !io3, tabs: Boolean(doc[1]), raw: Boolean(doc[2]) || doc[5] === undefined, until: doc[3] ?? doc[4] ?? doc[5] }); k += doc[0].length - 1; continue; }
         if (/^<<+/.test(line.slice(k))) { k += /^<<+-?/.exec(line.slice(k))[0].length - 1; continue; }
         // <> f は、読み書きの両方ができるように開くだけで、中身は消えない
         to = io[0] === '<' || (io[0] === '<>' && !io3) ? '<' : io[0] === '<>' ? '>>' : /..>$|^>>$/.test(io[0]) ? '>>' : '>';
@@ -427,8 +419,6 @@
     return ones;
   }
   // ファイルなどから読んだ文字を、そのまま出すものか。cat f など
-  const READ = /^(?:.*\/)?(?:cat|tac|head|tail|sed|[gmn]?awk|[ef]?grep|cut|tr|jq|yq|sort|uniq|base64|base32|xxd|rev|tee|zcat|gunzip|gzip|openssl|envsubst|echo|printf|ssh|nc|ncat|python[\d.]*|node|perl|ruby|php)$/;
-  const passes = (line) => { const parts = split(line).filter((x) => x.words.length || x.reads); const end = parts[parts.length - 1]; return Boolean(end) && (end.words.length ? READ.test(end.words[0].text) : true); };
   // head や tac のように、受け取った行を、選んだり並べ替えたりして出すだけのもの。受け取った文字から、出す文字を作る関数を返す。ほかは null
   function through(name, args) {
     const plain = args.join(' ');
@@ -499,15 +489,6 @@
     const steps = rest.map((x) => (x.piped && !x.writes.length && !x.reads && !x.here && !x.doc && !x.inner.length && !x.words.some((w) => /[$`]/.test(w.mark || '')) ? through(x.words[0].text, x.words.slice(1).map((w) => w.text)) : null));
     return steps.includes(null) ? null : (t) => steps.reduce((a, f) => (a === null ? null : f(a)), t);
   }
-  // パイプのいちばん前が、ファイルなどから読んだ文字を出すものか。find や ls のように、名前を並べただけのものは除く。vars は、echo $x の x を引くためのもの
-  function loads(one, vars) {
-    if (!one) return false;
-    if (!one.words.length) return Boolean(one.reads);
-    const name = one.words[0].text.replace(/^.*\//, '');
-    if (!/^(?:echo|printf)$/.test(name)) return READ.test(name) || /^(?:curl|wget)$/.test(name);
-    const marks = one.words.map((x) => x.mark);
-    return choices(marks, vars).some((v) => (v ? fillOne(one, v).words.map((x) => x.mark) : marks).some((t) => /[$`]/.test(t || '')));
-  }
   // $(echo "$x") の出る文字の候補。分からなければ null
   function echoes(line, vars, deep) {
     const parts = split(line).filter((x) => x.words.length);
@@ -519,26 +500,12 @@
     const out = ones.flatMap((one) => choices([...one.words, one.here, one.doc].map((x) => (x ? x.mark : '')), vars).map((values) => saidBy(values ? fillOne(one, values) : one)));
     return out.includes(null) ? null : [...new Set(out.map(pass))].filter((x, i, all) => !all.includes(null)).slice(0, MOST);
   }
-  // while read x; do "$x"; done < f のように、ファイルから読んだ言葉か
-  function handed(w, vars) {
-    const m = ONE.exec(w.mark || '');
-    const v = m && !m[2] && !m[5] ? lookUp(idOf(m), vars) : null;
-    return Boolean(v && v.from);
-  }
-  // $c の値の、はじめの言葉は分かっているか。c="ls $x" など
-  const known = (v) => /^\s*(?:[^\s$`]+(?:\s|$)|\$\(\u0005*(?:which|command|type|readlink|realpath)\u0005)/.test(flat(v));
-  function partly(w, vars) {
-    const m = ONE.exec(w.mark || '');
-    const v = m && !m[2] && !m[5] ? lookUp(idOf(m), vars) : null;
-    return Boolean(v && v.part && v.list.length);
-  }
   // name=値 の値。決まらなければ、lost だけになる。分からない変数は、$x のまま残す
   function valueOf(w, vars) {
     const got = { list: [], lost: false, out: false };
     if (!w.items && w.subs) {
       for (const x of plug(w, vars)) { const v = valueOf({ mark: x.mark }, vars); got.list.push(...v.list); got.lost = got.lost || v.lost || x.lost; }
       got.list.length = Math.min(got.list.length, MOST);
-      got.part = got.lost && got.list.every(known);
       return got;
     }
     if (w.items && w.items.some((x) => x.subs)) {
@@ -558,10 +525,9 @@
     for (const values of choices(marks, vars)) {
       const done = marks.map((m) => (values ? fillText(m, values) : m));
       const left = done.map((m) => m.replace(/\$(?:\w+|\{\w+\})/g, (t) => { if (!/^\$\{?HOME\}?$/.test(t)) got.lost = true; return shut(t); }));
-      if (left.some((m) => /[$`]/.test(m) || m.length > 10000)) { got.lost = true; got.none = true; continue; }
+      if (left.some((m) => /[$`]/.test(m) || m.length > 10000)) { got.lost = true; continue; }
       got.list.push(w.items ? { items: values ? w.items.flatMap((x) => fillWord(x, values)) : w.items } : { text: left[0].replace(/\u0003/g, () => '$').replace(/\u0004/g, '`') });
     }
-    got.part = got.lost && !got.none && got.list.length > 0 && got.list.every(known);
     return got;
   }
   // どちらになるか分からない 2 つの表を合わせる
@@ -576,7 +542,7 @@
   function both(x, y) {
     const list = [...x.list];
     for (const v of y.list) if (!list.some((u) => flat(u) === flat(v))) list.push(v);
-    return { list: list.slice(0, MOST), lost: x.lost || y.lost || list.length > MOST, out: x.out || y.out, from: x.from || y.from, ...(x.ref !== undefined && x.ref === y.ref ? { ref: x.ref } : {}), ...(x.map || y.map ? { map: [...new Set([...(x.map || []), ...(y.map || [])])] } : {}) };
+    return { list: list.slice(0, MOST), lost: x.lost || y.lost || list.length > MOST, out: x.out || y.out, ...(x.ref !== undefined && x.ref === y.ref ? { ref: x.ref } : {}), ...(x.map || y.map ? { map: [...new Set([...(x.map || []), ...(y.map || [])])] } : {}) };
   }
   // 関数を作る所の、f() { の後ろの位置。関数でなければ 0
   function headerOf(words) {
@@ -724,7 +690,7 @@
       }
       return;
     }
-    if (/^(?:read|mapfile|readarray|getopts)$/.test(name)) { for (const w of words.slice(k + 1)) if (/^[A-Za-z_]\w*$/.test(w.text)) { lose(w.text); if (name === 'read' && words.slice(k + 1).some((x) => /^-[a-z]*a$/.test(x.text))) vars.set(w.text, { ...vars.get(w.text), from: true }); } return; }
+    if (/^(?:read|mapfile|readarray|getopts)$/.test(name)) { for (const w of words.slice(k + 1)) if (/^[A-Za-z_]\w*$/.test(w.text)) { lose(w.text); } return; }
     if (name === 'printf' && words[k + 1] && words[k + 1].text === '-v' && words[k + 2]) {
       const rest = words.slice(k + 3);
       const said = rest.length && !rest.some((w) => /[$`]/.test(w.mark)) ? printed(rest.map((w) => w.text)) : null;
@@ -737,7 +703,7 @@
       // for x; do は、for x in "$@"; do と同じ
       const from = words[k + 2] && words[k + 2].text === 'in' ? words.slice(k + 3).flatMap(widen) : [{ text: '$@', mark: '$@', quoted: true }];
       for (const values of choices(from.map((w) => w.mark), vars)) for (const w of values ? from.flatMap((x) => fillWord(x, values)) : from) {
-        if (/[$`]/.test(w.mark)) { got.lost = true; if (w.subs && w.subs.some((s) => s !== null && passes(s))) got.from = true; } else if (got.list.length < MOST) got.list.push({ text: w.text });
+        if (/[$`]/.test(w.mark)) { got.lost = true; } else if (got.list.length < MOST) got.list.push({ text: w.text });
       }
       if (!from.length) got.lost = true;
       vars.set(aim(words[k + 1].text, vars), got);
@@ -750,131 +716,14 @@
   // leave は、動かしたあとの変数（now）を受け取る。if の中などで変わったものは、抜けたあとでは、変わっていないこともある
   const OPENS = /^(?:if|for|while|until|select|case)$/;
   const SHUTS = /^(?:fi|done|esac)$/;
-  // given は、この並びに前から渡ってくるもの。何も渡らなければ null
-  function flow(list, first, given = null) {
-    // 端末や /dev/null のように、ファイルに書いたものを受け取らないと分かっているもの。どこにつないだか分からないものは null で、これとは分ける
-    const CALM = { calm: true };
+  function flow(list, first) {
     let vars = first;
     const stack = []; // { kind, from, ends, whole }。from は始まりでの変数、ends は分かれ道ごとの終わりでの変数、whole は必ずどれかを通るか
     const funcs = new Map(); // 関数の名前から、その中で入れる変数への表
     let chain = null; // a && c=1 の、a の前での変数
-    let turned = {}; // exec 3< f のように、開いたままの番号と、その入力（split の inputs の 1 つ）
-    let opened = new Map(); // exec {fd}< f や coproc で番号を入れたときの、その変数の値
-    const copied = new Map(); // fd=${COPROC[0]} や g=$fd のように、番号を写した変数と、その番号
-    // read -u $fd の $fd が指す番号。exec {fd}< f で開いたものは {fd}
-    const fdOf = (t, near, plus = false) => {
-      const m = /^"?\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)(?:\[0\])?\})"?$/.exec(t);
-      const number = (v) => (/^\d+$/.test(v) || plus && /^\+\d+$/.test(v) ? String(Number(v)) : '');
-      if (!m) return number(t);
-      const name = m[1] || m[2];
-      const own = `{${name}}`;
-      if (near.some((x) => x.inputs.some((e) => e.fd === own))) return own;
-      const v = vars.get(name);
-      // exec {fd}< f のあとに fd=9 と入れ直したら、9 番になる
-      if (own in turned && (v === opened.get(own) || !v || v.lost)) return own;
-      const copy = copied.get(name);
-      if (copy && (copy.v === v || !v || v.lost)) return copy.door;
-      return v && !v.lost && v.list.length === 1 ? number(v.list[0].text || '') : '';
-    };
-    // i 番目のコマンドが、番号 fd で受け取る入力。near は、その入力を書いた所を、内側から順に並べたもの。リダイレクトは左から順に効くので、後ろから見る
-    const origin = (near, i, fd) => {
-      const from = near.filter(Boolean);
-      let at = fdOf(fd, from, true);
-      let soft = null;
-      for (const x of from) for (const e of [...x.inputs].reverse()) {
-        if (e.fd !== at) continue;
-        const to = linkOf(e);
-        if (to === null) return e;
-        if (to === '-') return CALM;
-        // /dev/fd/3 の 3 番が見つからなければ、中身の分からないファイルとして扱う
-        if (e.word && to !== '0') soft = e;
-        at = fdOf(to, from);
-      }
-      return at === '0' ? pipeOf(i) : at in turned ? turned[at] : soft;
-    };
-    // 標準入力。パイプの後ろにあるもの、exec < f で開いたもの、cat f | { …; } のように囲みが受け取っているものの順
-    const pipeOf = (i) => {
-      if (list[i].piped) return { pipe: i };
-      if ('0' in turned) return turned[0];
-      const s = [...stack].reverse().find((x) => x.pipe !== undefined);
-      return s ? { pipe: s.pipe } : given ? { given } : CALM;
-    };
-    // i 番目を囲むものの、終わりに書いた入力。{ bash; } < f の < f
-    const outside = (i) => {
-      const got = [];
-      let deep = 0;
-      for (let e = i + 1; e < list.length && e < i + NEAR && got.length < stack.length; e++) {
-        const w = list[e].words.filter((x) => !x.quoted).map((x) => x.text);
-        if (w.some((t) => OPENS.test(t)) || /^[{(]$/.test(w[0] || '')) deep++;
-        if ((SHUTS.test(w[0] || '') || w[0] === '}' || /^[^(]*\)$/.test(w[w.length - 1] || '')) && --deep < 0) { got.push(list[e]); deep = 0; }
-      }
-      return got;
-    };
-    // その入力が、ダウンロードしたものか
-    const online = (o) => Boolean(o.given && o.given.net) || (o.co ? [o.co] : o.pipe !== undefined ? chainOf(o.pipe) : []).some((x) => x.words[0] && /^(?:.*\/)?(?:curl|wget)$/.test(x.words[0].text)) || Boolean(o.files && o.files.some((x) => fetches(x.text)));
-    const chainOf = (i) => { let k = i; while (k > 0 && list[k].piped) k--; return list.slice(k, i); };
-    // その入力が、ファイルなどから読んだものか
-    const loaded = (o) => {
-      if (o.calm) return false;
-      if (o.given) return Boolean(o.given.net || (o.given.files || []).length);
-      if (o.co) return loads(o.co, vars);
-      if (o.pipe !== undefined) return loads(chainOf(o.pipe)[0], vars);
-      if (o.here) return (o.here.subs || []).some((s) => s !== null && loads(split(s)[0], vars));
-      if (!o.word) return false;
-      return o.files.length ? o.files.some((x) => loads(split(x.text)[0], vars)) : true;
-    };
-    // その入力の文字。分からなければ null
-    const saidIn = (o) => {
-      if (o.calm || o.given) return null;
-      if (o.co) return o.co.inner.length ? null : saidBy(o.co);
-      if (o.pipe !== undefined) { const parts = chainOf(o.pipe); const pass = passing(parts); const said = pass && !parts[0].inner.length ? saidBy(parts[0]) : null; return said === null ? null : pass(said); }
-      const own = o.here || o.doc;
-      if (own) {
-        // 3<<< "$(echo rm)" も、中身が分かれば読む
-        const [one, more] = own.subs ? plug(own, vars) : [{ mark: own.mark || '', lost: false }];
-        return !one || more || one.lost || /[$`]/.test(one.mark) ? null : show(one.mark).replace(/\n$/, '');
-      }
-      return o.files && o.files.length ? echoed(o.files[0].text) : null;
-    };
-    // read のオプションと、受け取る変数の名前。plain は、行をそのまま受け取るか
-    const readArgs = (words, lines = false) => {
-      const got = { fd: '0', names: [], plain: true, array: lines };
-      let into = '';
-      for (let k = 0; k < words.length; k++) {
-        const m = /^-([a-zA-Z]+)([\s\S]*)$/.exec(words[k].text);
-        if (!m) {
-          // read a[0] は、配列の 1 つに入れる
-          const item = /^([A-Za-z_]\w*)(\[[^\]]+\])?$/.exec(words[k].text);
-          if (item) { got.names.push(item[1]); if (item[2]) got.plain = false; }
-          continue;
-        }
-        const at = m[1].search(lines ? /[dnOsuCc]/ : /[apdinNtu]/);
-        if (at < 0) continue;
-        const rest = m[1].slice(at + 1) + m[2];
-        if (!lines && m[1][at] === 'a') { got.array = true; into = rest || (words[++k] || { text: '' }).text; continue; }
-        if (m[1][at] === 'u') got.fd = rest || (words[k + 1] || { text: '' }).text; else if (!/[pti]/.test(m[1][at])) got.plain = false;
-        if (!rest) k++;
-      }
-      if (into) got.names.unshift(into);
-      if (lines && !got.names.length) got.names.push('MAPFILE');
-      if (got.array) got.names.length = Math.min(got.names.length, 1);
-      return got;
-    };
-    // 番号が、どこにつながっているか分からないときも、ファイルから読んだものとして扱う
-    const strange = (o, fd) => !o && /^\+?\d+$|\$/.test(fd);
     const top = () => stack[stack.length - 1] || {};
-    const open = (kind, i) => {
-      stack.push({ kind, from: vars, ends: [], whole: false, pipe: list[i].piped ? i : undefined, turned, opened });
-      turned = { ...turned };
-      opened = new Map(opened);
-      if (list[i].piped) delete turned[0];
-    };
-    // 別のシェルで開いた番号は、外に残らない
-    const close = (i) => {
-      const s = stack.pop();
-      if (s.kind === 'sub' || s.pipe !== undefined || (list[i + 1] && (list[i + 1].op === '&' || list[i + 1].piped))) ({ turned, opened } = s);
-      return s;
-    };
+    const open = (kind) => { stack.push({ kind, from: vars, ends: [], whole: false }); };
+    const close = () => stack.pop();
     // 並んだものの中で入れる値を、すべて候補に足したもの。繰り返しと関数の中には、後ろで入れた値も届く
     const all = (ones) => {
       const got = new Map(vars);
@@ -902,99 +751,40 @@
       if (chain && one.op !== '&&') { vars = merge(chain, vars); chain = null; }
       if (/^(?:&&|\|\|)$/.test(one.op) && !chain) chain = vars;
       if (SHUTS.test(lead) && stack.length) {
-        const s = close(i);
+        const s = close();
         vars = [...s.ends, ...(s.whole ? [] : [s.from])].reduce(merge, vars);
-        // cat f | while read x の x は、外に残らない
-        if (s.taken) { vars = new Map(vars); for (const n of s.taken) if (s.from.has(n)) vars.set(n, s.from.get(n)); else vars.delete(n); }
       }
       if ((/^(?:else|elif)$/.test(lead) || one.op === ';;') && stack.length) { top().ends.push(vars); vars = top().from; if (lead === 'else') top().whole = true; }
       if (lead === '}' && top().kind === 'func') {
-        const s = close(i);
+        const s = close();
         funcs.set(s.name, new Map([...vars].filter(([n, v]) => v !== s.start.get(n) && !v.local && !isArg(n))));
         vars = s.from;
       }
       // { …; } & の中も、別のシェルで動く
-      if (lead === '}' && top().kind === 'group') { const s = close(i); if (list[i + 1] && (list[i + 1].op === '&' || list[i + 1].piped)) vars = s.from; }
+      if (lead === '}' && top().kind === 'group') { const s = close(); if (list[i + 1] && (list[i + 1].op === '&' || list[i + 1].piped)) vars = s.from; }
       // f() の次の行に書いた { は、関数の始まり
-      if (lead === '{') { if (top().kind === 'func' && top().waits) top().waits = false; else open('group', i); }
-      // bash <&3 は、前に exec 3<<< … などで開いたものを受け取る。cat f | { bash; } や { bash; } < f は、囲みが受け取ったものを受け取る
-      const link = one.inputs.some((e) => e.fd === '0' && linkOf(e) !== null);
-      // curl … | { bash; } < f の bash は、囲みがつなぎ直した f を受け取る
-      const heads = one.piped && /^[{(]$/.test(lead) && one.words.length > 1 && !one.inputs.some((e) => e.fd === '0');
-      const outer = heads ? origin([one, ...outside(i)], i, '0') : null;
-      const moved = heads && !(outer && outer.pipe !== undefined);
-      if ((link || moved || (!one.piped && !one.inputs.some((e) => e.fd === '0') && (stack.length || '0' in turned || (given && i)))) && one.words.some((x) => (link || moved) && /^(?:xargs|tee|tac|head|tail|sed|[gmn]?awk|[ef]?grep|cut|tr|sort|uniq|source|\.|ssh)$/.test(x.text) || /^(?:.*\/)?(?:cat|bash|sh|zsh|dash|ksh|python[\d.]*|node|perl|ruby|php)$/.test(x.text))) {
-        const from = origin([one, ...outside(i)], i, '0');
-        if (link || moved || !from || !from.calm || '0' in turned) {
-          const said = from ? saidIn(from) : null;
-          const file = Boolean(from && from.word && !from.here && !from.files.length);
-          one.here = undefined;
-          one.doc = said === null ? undefined : { text: said, mark: shut(said) };
-          one.reads = file ? from.word : undefined;
-          one.cut = Boolean(from && from.calm); // 端末など
-          one.vague = said === null && !file && !one.cut && { said: [], unsaid: true, net: Boolean(from) && online(from) };
-        }
-      }
-      // while read x; do …; done <<< rm と、echo rm | while read x で受け取る行
-      if (/^(?:while|until)$/.test(lead) && w.includes('read')) {
-        const own = readArgs(one.words.slice(one.words.findIndex((x) => x.text === 'read') + 1));
-        const from = origin([one, list[last(i)]], i, own.fd);
-        const said = from ? saidIn(from) : null;
-        if (said === null && (from ? loaded(from) : strange(from, own.fd))) one.taken = own.names;
-        if (said !== null && own.names.length && own.plain) one.got = { names: own.names, array: own.array, lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
-      }
-      // exec 3< f; read -u 3 x と、read x < f。read x <<< rm は、assign で読む
-      const first = one.words[head(one.words)];
-      if (first && /^(?:read|mapfile|readarray)$/.test(first.text) && !one.piped && !/^(?:while|until)$/.test(lead)) {
-        const many = first.text !== 'read';
-        const own = readArgs(one.words.slice(one.words.indexOf(first) + 1), many);
-        const from = origin([one], i, own.fd);
-        const said = from && (many || !(from.here && from.here === one.here)) ? saidIn(from) : null;
-        if (said !== null && own.names.length && own.plain) one.got = many ? { names: own.names, all: said.split('\n') } : { names: own.names, array: own.array, lines: said.split('\n').slice(0, one.inputs.includes(from) ? 1 : MOST), whole: w.includes('IFS=') };
-        else if (from ? loaded(from) : strange(from, own.fd)) one.taken = own.names;
-      }
+      if (lead === '{') { if (top().kind === 'func' && top().waits) top().waits = false; else open('group'); }
       const at = headerOf(one.words);
       const kind = w.find((t, k) => OPENS.test(t) && w.slice(0, k).every((u) => /^(?:then|do|else|!|\{|\()$/.test(u)));
       if (at) {
-        open('func', i);
+        open('func');
         ever = ever || all(list);
         vars = new Map([...vars, ...ever].filter(([n]) => !isArg(n)));
         Object.assign(top(), { waits: !/\{$/.test(one.words[at - 1].text), start: vars, name: (lead === 'function' ? w[1] || '' : lead).replace(/\(.*$/, '') });
       } else if (kind) {
-        open(kind, i);
+        open(kind);
         if (kind === 'for') { const at = one.words.findIndex((x) => x.text === 'in'); top().whole = at >= 0 && one.words.slice(at + 1).some((x) => !/[$`]/.test(x.mark || '')); }
         if (!/^(?:if|case)$/.test(kind)) vars = all(list.slice(i + 1, last(i)));
       }
       // case の (a) は、別のシェルではない
-      if (lead === '(' && !(top().kind === 'case' && one.words.slice(1, 3).some((x) => /\)$/.test(x.text)))) open('sub', i);
+      if (lead === '(' && !(top().kind === 'case' && one.words.slice(1, 3).some((x) => /\)$/.test(x.text)))) open('sub');
       return vars;
     };
     const leave = (one, i, now) => {
       // パイプの中で入れたものは、外に残らない
       // & を付けて動かすものも、別のシェルで動く
       const apart = one.piped || (one.words[0] && one.words[0].text === 'coproc') || Boolean(list[i + 1] && (list[i + 1].piped || list[i + 1].op === '&'));
-      const copies = one.words[0] && (DECLARE.test(one.words[0].text) || one.words.every((w) => PUT.test(w.mark || ''))) ? one.words.map((w) => /^(\w+)=([\s\S]*)$/.exec(w.mark || '')).filter(Boolean).map((m) => [m[1], fdOf(m[2], [])]) : [];
-      if (!apart || one.got) { vars = new Map(now); assign(one, vars); }
-      for (const [n, door] of copies) if (door[0] === '{') copied.set(n, { door, v: vars.get(n) }); else copied.delete(n);
-      if (one.taken) { vars = new Map(vars); for (const n of one.taken) vars.set(n, { ...(vars.get(n) || { list: [], out: false }), lost: true, from: true }); if (one.piped) top().taken = one.taken; }
-      const bare = one.words.filter((w) => w.quoted || !/^(?:\(+|\{|then|do|else|\))$/.test(w.text));
-      if (bare.length === 1 && /^exec\)?$/.test(bare[0].text) && (!apart || (/^[({]/.test(one.words[0].text) && !(list[i + 1] && list[i + 1].piped)))) {
-        for (const e of one.inputs) {
-          const to = linkOf(e);
-          const from = to === null ? '' : fdOf(to, [one]);
-          turned[e.fd] = to === null ? e.word && !e.here && QUIET.test(e.word.text) ? CALM : e : to === '-' ? CALM : (from === '0' ? pipeOf(i) : turned[from]) || (e.word && to !== '0' ? e : null);
-          if (e.copy !== undefined && from && from !== e.fd && to !== e.copy) turned[from] = CALM;
-          opened.set(e.fd, vars.get(e.fd.slice(1, -1)));
-        }
-      }
-      // coproc cat f と coproc name { cat f; } の出すものは、${COPROC[0]} や ${name[0]} の番号から読める
-      if (one.words[0] && one.words[0].text === 'coproc' && one.words[1]) {
-        const at = one.words.findIndex((w) => !w.quoted && /^[{(]$/.test(w.text));
-        const name = at === 2 ? one.words[1].text : 'COPROC';
-        turned[`{${name}}`] = { co: { ...one, words: one.words.slice(at > 0 && at < 3 ? at + 1 : 1) } };
-        opened.set(`{${name}}`, vars.get(name));
-      }
-      if (one.got) one.got.names.forEach((n, k, all) => vars.set(n, { lost: false, out: false, list: one.got.all ? [{ items: one.got.all.map(made) }] : one.got.lines.map((l) => { const t = one.got.whole ? [l] : l.trim().split(/\s+/); return one.got.array ? { items: t.map(made) } : { text: k < all.length - 1 ? t[k] || '' : t.slice(k).join(' ') }; }) }));
+      if (!apart) { vars = new Map(now); assign(one, vars); }
       const called = one.words[head(one.words)];
       const puts = called && !(one.sim && !apart) && (!apart || (one.piped && !(list[i + 1] && list[i + 1].piped))) && funcs.get(called.text);
       if (puts && puts.size) vars = merge(vars, new Map([...vars, ...puts]));
@@ -1002,7 +792,7 @@
       if (one.any && !apart) for (const x of funcs.values()) if (x.size) vars = merge(vars, new Map([...vars, ...x]));
       if (called && called.text === 'break') { const loop = [...stack].reverse().find((s) => /^(?:for|while|until|select)$/.test(s.kind)); if (loop) loop.ends.push(vars); }
       const tail = one.words[one.words.length - 1];
-      if (tail && !tail.quoted && /\)$/.test(tail.text) && top().kind === 'sub') vars = close(i).from;
+      if (tail && !tail.quoted && /\)$/.test(tail.text) && top().kind === 'sub') vars = close().from;
     };
     return { enter, leave, vars: () => vars };
   }
@@ -1045,7 +835,7 @@
   const fresh = () => {
     const out = [];
     const add = (level, t) => { if (!out.some((w) => w.text === t)) out.push({ level, text: t }); };
-    return { out, c: { add, vars: new Map(), depth: 0, left: { n: MANY, steps: STEPS, near: NEAR, over: false }, funcs: new Map(), calls: [] } };
+    return { out, c: { add, vars: new Map(), depth: 0, left: { n: MANY, steps: STEPS, near: NEAR, over: false }, funcs: new Map(), calls: [], src: null, seen: new Set() } };
   };
   // from は、パイプで前から渡ってくるもの（said は決まっている文字の一覧、unsaid は分からないか、net はインターネットから取ってきたものか）
   function rules(line, from = null) {
@@ -1064,6 +854,16 @@
   function text(line, c, from = null) {
     const { add } = c;
     if (c.depth > DEEP) { add('caution', LOST); return; }
+    // 受け取ったものが動くかは、文字のまま、はじめから終わりまでを読んで調べる。中に書いてあるもの（bash -c '…' など）は、外側と一緒に調べ終えている
+    if (c.src === null || !c.src.includes(line)) {
+      const key = JSON.stringify([line, from && [from.said, from.unsaid, from.net, from.far]]);
+      if (!c.seen.has(key) && line.length <= LONGEST) {
+        c.seen.add(key);
+        const inside = { ...down(c), src: null };
+        root.CmdletUnixFed.check(line, from, { add, LOST, STDIN, FEED, NET, inner: c.depth > 0, run: (t) => text(t, inside), program: (name, t, run, say) => program(name, t, { run, say, file: () => {} }) });
+      }
+      c = { ...c, src: line };
+    }
     if (/(\w+|:)\s*\(\)\s*\{\s*\1\s*\|\s*\1\s*&/.test(line)) add('danger', '自分を呼び続けて増えていき、パソコンが動かなくなります。電源を切るまで、止められないことがあります');
     play(split(line), c, from);
   }
@@ -1087,7 +887,7 @@
   }
   // 並んだコマンドを、前から順に調べる
   function play(list, c, from) {
-    const at = flow(list, c.vars, from || null);
+    const at = flow(list, c.vars);
     // それぞれの名前を、何番目で動かしているか。$( ) の中に書いたものも数える
     const used = new Map();
     const use = (t, i) => used.set(t, [...used.get(t) || [], i]);
@@ -1114,8 +914,6 @@
       return together(seen);
     };
     let before = from;
-    let ended = null; // 1 つ前のコマンドが出したもの
-    const rings = []; // 囲みごとの、中でダウンロードしているか（net）と、中のコマンドが 1 続きのパイプだけか（one）。{ curl …; } | bash
     list.forEach((one, i) => {
       const vars = at.enter(one, i);
       const now = new Map(vars);
@@ -1131,19 +929,6 @@
         } else c.funcs.delete(name);
       }
       if (skip) skip.items.push([one, i, vars, now]); else before = inspect(one, i, vars, now, before);
-      const inner = ended;
-      const lead = one.words[0] && !one.words[0].quoted ? one.words[0].text : '';
-      const ends = /^(?:fi|done|esac|\})$/.test(lead) || (one.words.length > 0 && /^[^(]*\)$/.test(one.words[one.words.length - 1].mark || ''));
-      if (/^(?:if|for|while|until|select|case|\{|\()$/.test(lead)) rings.push({ net: false, one: /^[{(]$/.test(lead) });
-      else if (rings.length && !one.piped && lead !== '}') rings[rings.length - 1].one = false;
-      if (before && before.net) for (const r of rings) r.net = true;
-      if (ends && rings.length) {
-        const ring = rings.pop();
-        // { echo …; } | bash は、中のコマンドが出したものを渡す
-        if (lead === '}' && ring.one && before && inner && !one.writes.length) before = { ...inner, net: ring.net };
-        else if (before) { if (ring.net) before.net = true; if (!ring.one) before.unsaid = true; }
-      }
-      ended = before;
       at.leave(one, i, now);
     });
     for (const { fn, items } of later) if (!fn.ran || c.left.over) { let b = null; for (const x of items) b = inspect(...x, b); }
@@ -1154,7 +939,7 @@
   function together(seen) {
     if (seen.length === 1) return seen[0];
     const any = (k) => seen.some((x) => x[k]);
-    return { net: any('net'), far: any('far'), shell: any('shell'), ran: any('ran'), unsaid: any('unsaid'), said: seen.flatMap((x) => x.said || []), files: seen.flatMap((x) => x.files || []) };
+    return { far: any('far'), shell: any('shell'), ran: any('ran'), files: seen.flatMap((x) => x.files || []) };
   }
 
   // 関数を、渡した引数と、呼んだときの変数で調べる。中で変えた変数は、外にも残る
@@ -1180,21 +965,21 @@
       if (ends) return;
       for (const [n, v] of after) if (v !== start.get(n) && !v.local && !isArg(n) && !own.has(n)) c.vars.set(n, c.many && c.vars.has(n) ? both(c.vars.get(n), v) : v);
     };
-    play(fn.body.map((x) => ({ ...x, taken: undefined, got: undefined, sim: undefined, any: undefined })), { ...c, calls: [...c.calls, fn.name], vars, keep }, before);
+    play(fn.body.map((x) => ({ ...x, sim: undefined, any: undefined })), { ...c, calls: [...c.calls, fn.name], vars, keep }, before);
   }
 
   // そのコマンドが受け取るもの。bash < f や bash <&3 のように、つなぎ直していれば、パイプの前から来るものは届かない
   function received(one, before) {
     const own = one.doc || one.here;
-    if (own) return { said: [own.text] };
-    if (one.reads) return QUIET.test(one.reads.text) ? null : { said: [], unsaid: true, files: [one.reads.text], net: one.reads.text === '$( )' && one.inner.some((x) => x.file && fetches(x.text)) };
-    return one.cut ? null : one.vague || before;
+    if (own) return { said: [own.text], typed: true };
+    if (one.reads) return QUIET.test(one.reads.text) ? null : { files: [one.reads.text] };
+    return before;
   }
   function command(one, from, c) {
     const before = received(one, from);
     const { add } = c;
-    const tail = one.words[one.words.length - 1];
-    if (tail && one.words.length > 1 && tail.shut && one.words[one.words.length - 2].text !== '(') one.words = one.words.slice(0, -1);
+    const last = (k) => one.words[one.words.length - k];
+    while (one.words.length > 1 && last(1).shut && last(2).text !== '(') one.words = one.words.slice(0, -1);
     if (c.calls.length && (c.left.steps-- <= 0 || c.left.near-- <= 0)) { c.left.over = true; return; }
     if (c.depth > DEEP || (c.depth && !c.calls.length && c.left.n-- <= 0)) { add('caution', LOST); return; }
     const list = one.words;
@@ -1218,34 +1003,19 @@
     const has = (re) => args.some((w) => re.test(w.text));
     const plain = args.filter((w) => !/^-/.test(w.text)).map((w) => w.text.replace(/\)+$/, ''));
     const flag = (c, long) => has(new RegExp(`^(?:-[A-Za-z]*${c}[A-Za-z]*${long ? `|--${long}` : ''})$`));
-    one.net = /^(?:curl|wget)$/.test(name) || Boolean(before && before.net);
     if (has(/^--(?:help|version)$/)) return;
-    // 次のコマンドに渡る文字。echo 'rm -rf a' | bash の rm -rf a。分からなければ unsaid
-    one.said = [];
-    if (/^(?:echo|printf|print)$/.test(name) && args.length && !args.some((w) => w.lost || /\$\(|`/.test(w.mark || ''))) {
-      const rest = args.map((w) => w.text).filter((t, i) => i || !/^-[neE]+$/.test(t));
-      const said = name === 'printf' ? printed(rest) : rest.join(' ');
-      if (said !== null) one.said.push(said.replace(/\\n/g, '\n'));
-    } else if (name === 'cat' && !plain.length && (one.doc || one.here)) one.said.push((one.doc || one.here).text);
-    else if (name === 'tee' && before) one.said.push(...(before.said || []));
-    else if (before && before.said && before.said.length && !one.reads && !one.doc && !one.here && !args.some((w) => w.lost || /[$`]/.test(w.mark || ''))) {
-      // echo … | cat | bash のように、受け取った行を選んだり並べ替えたりして、出すだけのもの
-      const pass = through(name, args.map((w) => w.text));
-      if (pass) one.said.push(...before.said.map(pass).filter((t) => t !== null));
-    }
-    one.unsaid = !one.said.length;
     const fn = c.funcs.get(list[k].text);
     if (fn && lead.every((t) => /^(?:then|do|else|if|elif|while|until|!|time|\(+|\{|\w+\+?=[\s\S]*)$/.test(t))) {
       one.sim = true;
-      one.said = [];
-      one.unsaid = true;
       one.files = before ? before.files || [] : [];
       // f < x や f <<< x は、中のコマンドが受け取る
       call(fn, list, k, before, c);
       return;
     }
     if (name === 'export' && flag('f')) for (const t of plain) if (c.funcs.has(t)) c.funcs.get(t).out = true;
-    const again = (list2, vars) => { const w = list2.filter(Boolean); if (w.some((x) => x.lost)) add('caution', LOST); else if (w.length) text(w.map((x) => x.text).join(' '), down(c, vars)); };
+    // 外側と一緒に読んでいないもの（nc -e や、awk の system の中など）は、fresh にして、受け取ったものが動くかを、はじめから調べる
+    const fresh = { ...c, src: c.src === null ? null : '' };
+    const again = (list2, vars, from = c) => { const w = list2.filter(Boolean); if (w.some((x) => x.lost)) add('caution', LOST); else if (w.length) text(w.map((x) => x.text).join(' '), down(from, vars)); };
     // 大事なファイルか、ディスクに書くもの。ふつうのファイルへの上書きは、ここでは伝えない
     if (name === 'tee' && !flag('a', 'append') && plain.some(isShared)) add('caution', EMPTIED);
     const guard = (t, level = 'danger') => { if (isDisk(t)) add('danger', DISK); else if (isVital(t)) add(level, SYSTEM); };
@@ -1266,9 +1036,6 @@
     // $(echo rm) -rf a は、rm -rf a と同じ
     const told = list[k].text === '$( )' && one.inner.length === 1 ? echoes(one.inner[0].text, c.vars, 0) : null;
     if (told) { for (const t of told) text([t, ...args.map((w) => w.text)].join(' '), down(c, c.vars)); return; }
-    if (list[k].text === '$( )') { const net = one.inner.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : LOST); } else if (/^\$/.test(name) && (list[k].quoted ? handed(list[k], c.vars) : !partly(list[k], c.vars))) add('caution', LOST);
-    // r$(cat f) のように、つないだもの。$(brew --prefix)/bin/x のように、場所を書いたものは、伝えない
-    else if ((list[k].subs || []).some((s) => s !== null && passes(s)) && !/\//.test(list[k].subs.reduce((t, s) => t.replace(`$(${s})`, '').replace(`\`${s}\``, ''), list[k].text))) add('caution', LOST);
     const many = list.slice(0, k).some((w) => w.text === 'xargs'); // find … | xargs rm
     // ${x:+/} が空になり、消すものがない rm -rf だけになったものは、何も起きない
     if (/^(?:rm|unlink)$/.test(name) && (args.length || many) && !(list[k].filled && !plain.length && !many)) { if (many && !flag('[rR]', 'recursive')) add('danger', FOUND); else if (flag('[rR]', 'recursive')) add('danger', DIR); else if (plain.some(isVital)) add('danger', SYSTEM); else add('caution', FILE); }
@@ -1281,7 +1048,7 @@
     const isShell = Boolean(run) && !run.check;
     if (isShell && far) add('danger', REMOTE);
     // つないだ相手に渡すもの。シェルなら、相手が何でも動かせる
-    const give = (w) => { if (GIVEN.test(w.text)) add('danger', REMOTE); else again([w]); };
+    const give = (w) => { if (GIVEN.test(w.text)) add('danger', REMOTE); else again([w], undefined, fresh); };
     const talks = /^(?:nc|ncat|netcat|telnet)(?:\.\w+)?$/.test(name);
     if (talks && name !== 'telnet') args.forEach((w, i) => {
       const m = /^(?:-[a-zA-Z]*([ec])|--(?:sh-)?exec(?:=(.+))?)$/.exec(w.text);
@@ -1297,8 +1064,8 @@
     one.files = [...(before ? before.files || [] : []), ...(one.reads ? [one.reads.text] : []), ...(name === 'cat' ? plain : [])];
     if (talks && before && (before.shell || (before.ran && one.writes.some((w) => before.files.includes(w.text))))) add('danger', REMOTE);
     one.far = talks;
-    if ((/^(?:at|batch)$/.test(name) && !has(/^-[flrdc]/)) || (name === 'parallel' && !args.length)) feed(one.reads && !one.doc && !one.here ? null : before, (t) => text(t, down(c)), STDIN, add);
-    if (name === 'parallel' && before && args.length === 3 && SHELL.test(args[0].text) && args[1].text === '-c' && args[2].text === '{}') feed(before, (t) => text(t, down(c)), STDIN, add);
+    if ((/^(?:at|batch)$/.test(name) && !has(/^-[flrdc]/)) || (name === 'parallel' && !args.length)) feed(one.reads && !one.doc && !one.here ? null : before, (t) => text(t, down(c)), STDIN, add, c.src);
+    if (name === 'parallel' && before && args.length === 3 && SHELL.test(args[0].text) && args[1].text === '-c' && args[2].text === '{}') feed(before, (t) => text(t, down(c)), STDIN, add, c.src);
     // echo 'rm -rf a' | xargs bash -c は、はじめの 1 語だけがコマンドになる
     const bare = many && isShell && args.length === 1 && /^-[a-zA-Z]*c$/.test(args[0].text);
     if (bare) feed(list.slice(0, k).some((w) => /^(?:-a|--arg-file)/.test(w.text)) ? { unsaid: true } : before, (t) => {
@@ -1308,21 +1075,21 @@
       if (mark) { for (const l of t.split(mark).slice(0, 20)) if (l.trim()) text(l, down(c)); return; }
       const m = /^\s*(?:"([^"]*)"|'([^']*)'|(\S+))/.exec(t);
       if (m) text(m[1] || m[2] || m[3] || '', down(c));
-    }, STDIN, add);
+    }, STDIN, add, c.src);
     // echo 'rm -rf a' | xargs -I{} bash -c {}
     const hole = many && isShell ? list.slice(0, k).map((w) => w.text).join(' ').match(/(?:^|\s)-I\s*(\S+)/) : null;
     const script = hole ? args[leading(args).at] : null;
-    if (bare) { /* 上で調べた */ } else if (script && before && script.text.includes(hole[1])) feed(script.text.trim() === hole[1] ? before : { ...before, unsaid: false }, (t) => { for (const l of t.split('\n').slice(0, 20)) if (l.trim()) text(script.text.split(hole[1]).join(l.trim().replace(/["']/g, '')), down(c)); }, STDIN, add);
+    if (bare) { /* 上で調べた */ } else if (script && before && script.text.includes(hole[1])) feed(script.text.trim() === hole[1] ? before : { ...before, unsaid: false }, (t) => { for (const l of t.split('\n').slice(0, 20)) if (l.trim()) text(script.text.split(hole[1]).join(l.trim().replace(/["']/g, '')), down(c)); }, STDIN, add, c.src);
     else if (isShell) shell(args, run, one, before, { ...c, funcs: new Map([...c.funcs].filter(([, f]) => f.out)) }, given(list.slice(0, k), c.vars));
     if (name === 'eval') { const said = args.length === 1 ? wholly(one, args[0]) : null; if (args.length === 1 && one.inner.length === 1 && /^\s*(?:ssh-agent(?:\s+-[sk])?|dircolors(?:\s+-b)?)\s*$/.test(one.inner[0].text)) { /* 環境変数を入れるだけなので、注意しない */ } else if (said !== null) text(said, down(c, c.vars), before); else if (args.some((w) => w.lost)) add('caution', LOST); else if (args.length) text(args.map((w) => w.text).join(' '), { ...down(c, new Map(c.vars)), keep: (v) => { for (const [n, x] of v) c.vars.set(n, x); } }, before); }
     if (name === 'su') { const at = args.findIndex((w) => /^(?:-c|--command)$/.test(w.text)); if (at >= 0) again([args[at + 1]]); }
     if (name === 'trap' && args[0] && !/^-/.test(args[0].text) && args.length > 1) again([args[0]], new Map(c.vars));
     const shown = one.inner.length === 1 && one.inner[0].file ? echoed(one.inner[0].text) : null;
-    if ((name === 'source' || name === '.') && args[0] && ZERO.test(args[0].text)) feed(before, (t) => text(t, down(c, c.vars)), STDIN, add);
+    if ((name === 'source' || name === '.') && args[0] && DOOR.test(args[0].text)) feed(before, (t) => text(t, down(c, c.vars)), STDIN, add, c.src);
     else if ((name === 'source' || name === '.') && args.length === 1 && shown !== null) text(shown, { ...down(c, c.vars) });
     // source <(kubectl completion bash) は、補完の決まりを読むだけ
     else if ((name === 'source' || name === '.') && one.inner.length === 1 && one.inner[0].file && /^\s*[\w./-]+\s+(?:[\w-]+\s+)?completions?\b[^;|&]*$/.test(one.inner[0].text)) { /* 注意しない */ }
-    else if ((name === 'source' || name === '.') && args.length) { const net = one.inner.some((x) => x.file && fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : HIDDEN); }
+    else if ((name === 'source' || name === '.') && args.length && !one.inner.some((x) => x.file)) add('caution', HIDDEN);
     if (name === 'dd') { const m = args.map((w) => /^of=(.+)$/.exec(w.text)).find(Boolean); if (m) { write({ text: m[1] }, add); if (isShared(m[1])) add('caution', `${m[1]} が${WHOLE}`); } }
     // /etc/hosts のように、ほかの行も入っているものを、丸ごと置き換えるとき
     const all = (t, nearly = false) => { if (t && isShared(t)) add('caution', `${tidy(t)} ${nearly ? `の${NEARLY}` : `が${WHOLE}`}`); };
@@ -1418,7 +1185,7 @@
       if (to && inside.some((t) => isVital(`${to}/${t}`))) add('danger', SYSTEM);
       else if (to && !inside.length && /^\/(?:(?:etc|usr|boot|bin|sbin|lib|lib64|usr\/(?:bin|sbin|lib|lib64)|etc\/(?:pam\.d|ssh|sudoers\.d|default))\/?)?$/.test(tidy(to))) add('caution', TAKE);
     }
-    const out = { run: (t) => { if (t && t.trim()) text(t, down(c)); }, say: add, file: (t, more) => guard(t, more ? 'caution' : 'danger') };
+    const out = { run: (t) => { if (t && t.trim()) text(t, down(fresh)); }, say: add, file: (t, more) => guard(t, more ? 'caution' : 'danger') };
     // 読んでいるファイルに、同じコマンドで書き込むもの。読む前に、中身が空になる
     if (/^(?:sort|uniq|cat|tac|sed|[gmn]?awk|[efz]?grep|cut|tr|head|tail|jq|yq|column|paste|nl|rev|iconv|envsubst)$/.test(name)) for (const w of one.writes) if (!w.more && !w.error && !/^\/dev\//.test(w.text) && (plain.includes(w.text) || (one.reads && one.reads.text === w.text))) add('danger', '読む前に、ファイルの中身が空になります。別の名前に書き出してから、置き換えます');
     // 相手が本物かを確かめないもの
@@ -1430,9 +1197,9 @@
       // perl -pi -e … a のように、ファイルをその場で書き換えるもの。-i.bak なら、もとのファイルが残る
       if (/^(?:perl|ruby)$/.test(name) && texts.slice(0, code).some((t) => /^-[a-zA-Z0-9]*i[a-zA-Z]*$/.test(t))) for (const t of texts.slice(code + 1)) guard(t, 'caution');
     } else if (LANG.test(name) && shown !== null && (args.length === 0 || (args.length === 1 && !/^-/.test(texts[0])))) program(name, shown, out);
-    else if (fromInput(name, texts) || (LANG.test(name) && ZERO.test(texts.find((t) => !/^-/.test(t)) || ''))) {
-      if (one.reads && !(before && before.net)) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
-      else feed(before, (t) => program(name, t, out), FEED, add);
+    else if (fromInput(name, texts) || (LANG.test(name) && DOOR.test(texts.find((t) => !/^-/.test(t)) || ''))) {
+      if (one.reads && !one.doc && !one.here) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
+      else feed(before, (t) => program(name, t, out), FEED, add, c.src);
     }
     if (/^[gmn]?awk$/.test(name)) { const at = operand(texts, /^-[vF]$/, /^(?:-f|--file)/); if (at >= 0) awk(texts[at], out); }
     if (/^g?sed$/.test(name) && !has(/^--sandbox$/)) edit(texts, out, guard, all);
@@ -1498,9 +1265,12 @@
     if (over) for (const t of files) { guard(t, 'caution'); if (codes.length && (clears || most)) all(t, !clears); }
   }
   // 受け取った文字を動かすもの。文字が分かれば、run で中身を調べる
-  function feed(before, run, why, add) {
+  // src があれば（文字のまま読んでいるところ）、text で調べ終えているので、つないだ相手から届くものだけを見る
+  function feed(before, run, why, add, src = null) {
     if (!before) return;
+    if (before.typed) { run(before.said[0]); return; }
     if (before.far) add('danger', REMOTE);
+    else if (src !== null) return;
     else if (before.net) add('danger', NET);
     else {
       for (const t of before.said || []) if (/^\s*\$(?:\w+|\{\w+\})\s*$/.test(t)) add('caution', LOST); else run(t);
@@ -1518,7 +1288,6 @@
       return /^(?:test|\[\[?|true|false|:)$/.test(w[0]) || (/^(?:.*\/)?[efz]?grep$/.test(w[0]) && w.some((y) => /^(?:-[a-zA-Z]*q[a-zA-Z]*|--quiet|--silent)$/.test(y)));
     });
   }
-  const fetches = (line) => split(line).some((x) => { const w = x.words[head(x.words)]; return w && /^(?:.*\/)?(?:curl|wget)$/.test(w.text); });
   function write(w, add) {
     // > ${f:-/etc/passwd} は、f が空のときに後ろのファイルへ書く
     const other = /^\$\{\w+:?[-=]([^{}$]+)\}$/.exec(w.text);
@@ -1554,17 +1323,15 @@
       const said = wholly(one, script);
       if (said !== null) text(said, down(c, vars), before);
       // bash -c "$c" の $c は、渡す前に置き換わる。前に付けた c=値 は、まだ入っていない
-      else if (script.lost || ONE.test(script.mark || '')) add('caution', LOST);
+      else if (script.lost || ONE.test(script.mark || '')) { if (script.lost || c.src === null) add('caution', LOST); }
       // " " で囲んでいなければ、残りをすべて調べる
       else text(script.quoted ? script.text : args.slice(run.at).map((x) => x.text).join(' '), down(c, vars), before);
       return;
     }
-    const files = one.inner.filter((x) => x.file);
-    if (files.length === 1) { const said = echoed(files[0].text); if (said !== null) { feed({ said: [said] }, (t) => text(t, down(c, vars)), STDIN, add); return; } }
-    if (files.length) { const net = files.some((x) => fetches(x.text)); add(net ? 'danger' : 'caution', net ? NET : STDIN); return; }
-    if (args[run.at] && args[run.at].text !== '-' && !ZERO.test(args[run.at].text) && !run.input) { add('caution', HIDDEN); return; }
-    if (one.reads && !one.doc && !one.here) { if (!QUIET.test(one.reads.text)) add('caution', HIDDEN); }
-    else feed(before, (t) => text(t, down(c, vars)), STDIN, add);
+    // bash <(…) が動かすものは、text で調べ終えている
+    if (one.inner.some((x) => x.file)) return;
+    if (args[run.at] && args[run.at].text !== '-' && !DOOR.test(args[run.at].text) && !run.input) { add('caution', HIDDEN); return; }
+    feed(before, (t) => text(t, down(c, vars)), STDIN, add, c.src);
   }
   // ssh の、つなぐ相手の後ろに書くもの
   // file は、ssh h < f のようにファイルを渡しているか、xargs の中で、何も受け取らないか
@@ -1578,7 +1345,7 @@
     const deaf = args.slice(0, from).some((w, i) => /^-[a-zA-Z]*[NnfWVOGQs]/.test(w.text) && !(i && i !== k + 1 && /^-[a-zA-Z]*[BbcDEeFIiJLlmOopQRSWw]$/.test(args[i - 1].text)) && !/^-[BbcDEeFIiJLlmopRSw]./.test(w.text));
     if (rest.some((w) => w.lost)) c.add('caution', LOST);
     // 相手で動かすものを書かなければ、相手のシェルが、受け取った文字を動かす
-    else if (!rest.length && args[k] && !file && !deaf) feed(before, (t) => text(t, down(c)), STDIN, c.add);
+    else if (!rest.length && args[k] && !file && !deaf) feed(before, (t) => text(t, down(c)), STDIN, c.add, c.src);
     else if (rest.length) text(rest.map((w) => w.text).join(' '), down(c), before);
   }
 

@@ -53,6 +53,8 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
+| `shell-parse.js`、`fd-flow.js`、`var-values.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
+| `unix-fed.js` | 上の 4 つに、どの言葉がコマンドかを教えて、`unix.js` につなぐ |
 | `unix.js`、`unix-code.js` | `bash -c …` のような、Linux のシェルで動くものの注意を出す。`unix-code.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる |
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
@@ -77,6 +79,7 @@ node tools/test/ui-script.js
 node tools/test/build.js
 node tools/test/robust.js
 node tools/shared/warnings.js
+node tools/shared/fd-bash.js
 node tools/shared/files.js
 node tools/shared/screen.js
 ```
@@ -88,6 +91,7 @@ node tools/shared/screen.js
 - `build.js` は、辞書のすべてのコマンドと引数で、組み立ての欄の操作を試します。ファイル名を付けると、組み立てたコマンドを JSON で書き出すので、本物の PowerShell の構文解析に渡して確かめられます
 - `robust.js` は、途中まで打ったものや文字の欠けたものを渡して、例外が出ないかを調べます。`+` などで 1 万個つないだ式も試します
 - `warnings.js` は、`tools/shared/warnings.txt` の入力に、書いてある重さと種類の注意が出るかを調べます。Linux 版と同じ表を使います
+- `fd-bash.js` は、Linux のシェルのつなぎ方を自動で組み合わせて本物の bash で動かし、受け取ったものが動くときだけ注意が出るかを比べます。Linux 版と同じテストです
 - `files.js` は、Linux 版と同じ中身にしたファイルが、ずれていないかを調べます。Linux 版が隣のフォルダーになければ、GitHub の main と比べます
 - `screen.js` は、同じ中身にした画面のファイルが、こちらで動くかを調べます。[jsdom](https://github.com/jsdom/jsdom) が要ります
 
@@ -95,6 +99,6 @@ node tools/shared/screen.js
 
 注意を足したり直したりしたときは、`tools/shared/warnings.txt` に試す入力と出るはずの注意を 1 行足し、Linux 版を隣のフォルダーに置いて `node tools/shared/warnings.js --both` を動かします。もう片方で「違う」と出た行が、横展開の漏れです。直すか、違いの列に理由か「未対応」を書いたら、`node tools/shared/files.js --copy` で表を写します。未対応の一覧は `--todo` で見られます。
 
-`tools/shared/files.txt` に並べたファイルは、両方で同じ中身にします。片方だけの違いは `own.js`、`own.css`、`tools/shared/app.js` に書きます。直したら `node tools/shared/files.js --copy` で写し、両方で `screen.js` を動かして、両方を push します。
+`tools/shared/files.txt` に並べたファイルは、両方で同じ中身にします。片方だけの違いは `own.js`、`own.css`、`tools/shared/app.js` に書きます。直したら `node tools/shared/files.js --copy` で写し、両方で `screen.js` と `all.js` を動かして、両方を push します。
 
 どちらかに push すると、GitHub Actions が、そのアプリのテスト（`node tools/shared/all.js`）と、もう片方の main とのずれを調べます（`.github/workflows/test.yml`）。同じ中身のファイルを変えたら、両方を 10 分以内に続けて push してください。順番はどちらが先でもかまいません。間に合わずに落ちたときは、もう片方を push してから、落ちた実行を GitHub の画面でやり直します（Re-run jobs）。`ui-script.js` と `screen.js` は、ここでは動かないので、手元で動かします。
