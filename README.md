@@ -85,6 +85,7 @@ node tools/test/robust.js
 node tools/shared/warnings.js
 node tools/shared/fd-bash.js
 node tools/shared/split-shell.js
+node tools/shared/mixes.js
 node tools/shared/files.js
 node tools/shared/screen.js
 ```
@@ -98,6 +99,7 @@ node tools/shared/screen.js
 - `warnings.js` は、`tools/shared/warnings.txt` の入力に、書いてある重さと種類の注意が出るかを調べます。Linux 版と同じ表を使います
 - `fd-bash.js` は、Linux のシェルのつなぎ方を自動で組み合わせて本物の bash で動かし、受け取ったものが動くときだけ注意が出るかを比べます。Linux 版と同じテストです
 - `split-shell.js` は、変数の値がいくつの言葉に分かれるかを、本物の bash と zsh に比べます。Linux 版と同じテストです
+- `mixes.js` は、変数が 2 つ以上あるとき、値の組み合わせをすべて調べているかを、1 つずつ値を書いた行の注意と比べます。Linux 版と同じテストです
 - `files.js` は、Linux 版と同じ中身にしたファイルが、ずれていないかを調べます。Linux 版が隣のフォルダーになければ、GitHub の main と比べます
 - `screen.js` は、同じ中身にした画面のファイルが、こちらで動くかを調べます。[jsdom](https://github.com/jsdom/jsdom) が要ります
 
