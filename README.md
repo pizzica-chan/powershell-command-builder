@@ -53,7 +53,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `phrase.js`、`explain.js` | 日本語の説明の文を作る |
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
-| `shell-parse.js`、`fd-flow.js`、`var-values.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
+| `shell-parse.js`、`fd-flow.js`、`var-values.js`、`alias-scope.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
 | `commands/aws.js` | AWS CLI のサービスと操作の名前の一覧。Linux 版と同じファイル |
 | `commands/base.js`、`commands/brief.js` | Linux のコマンドの辞書のうち、注意を調べるのに要る分だけ。Linux 版の `tools/test/brief.js` が作るので、直接は直さない。Linux 版と同じファイル |
 | `command-info.js`、`command-list.js`、`shell-scan.js` | 集めたコマンドのオプションと値を、辞書と照らし合わせて読む。Linux 版と同じファイル |
