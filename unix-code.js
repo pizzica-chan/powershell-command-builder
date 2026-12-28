@@ -213,13 +213,17 @@
       // 1~1、/./、/^/ のように、どの行にも（/./ は、空の行のほかに）合うもの
       const every = /^(?:[01]~1|\/(?:\^|\$|\.|\^?\.\*\$?)\/)$/.test(where);
       const [, first, last] = /^(?:(\d+),\$|1,(\d+)!)$/.exec(where) || [];
+      // 2~1 は 2 行目からあと、2~0 は 2 行目だけ、1~5 は 5 行に 1 行を選ぶ。! があれば、選んだ行だけが残る
+      const [, start, step, not] = /^(\d+)~(\d+)(!?)$/.exec(where) || [];
+      const few = start === undefined ? /^(?:\d+|\$)!$/.test(where) || Number(first) > 1 && Number(first) <= FEW + 1 || Number(last) <= FEW
+        : not ? step === '0' || Number(step) >= 5 : step === '1' && Number(start) > 1 && Number(start) <= FEW + 1;
       const all = blocks.every(Boolean) && (every || /^(?:1,\$)?$/.test(where));
       const always = all && !maybe;
       const c = src[i++];
       if (c === undefined) break;
       if (c === '{') { blocks.push(always); continue; }
       if (/[dD]/.test(c) && always && !prints) gone = true;
-      if (c === 'd' && !prints && pulled && (all || !maybe && blocks.every(Boolean) && (/^(?:\d+|\$)!$/.test(where) || Number(first) > 1 && Number(first) <= FEW || Number(last) <= FEW))) most = true;
+      if (c === 'd' && !prints && pulled && (all || !maybe && blocks.every(Boolean) && few)) most = true;
       if (c === 'z' && always) blank = true;
       if (/[sGgxyN]/.test(c)) blank = false;
       if (/[btTnqQ]/.test(c)) pulled = false;

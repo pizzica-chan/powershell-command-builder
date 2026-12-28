@@ -199,6 +199,7 @@
         const doc = /^<<(-?)[ \t]*(\\?)(?:'([^'\n]*)'|"([^"\n]*)"|([^\s;&|<>()'"]+))/.exec(line.slice(k));
         if (doc) { docs.push({ one, tabs: Boolean(doc[1]), raw: Boolean(doc[2]) || doc[5] === undefined, until: doc[3] ?? doc[4] ?? doc[5] }); k += doc[0].length - 1; continue; }
         if (/^<<+/.test(line.slice(k))) { k += /^<<+-?/.exec(line.slice(k))[0].length - 1; continue; }
+        if (io[0] === '<' && fd && fd !== '0') one.side = true; // 3< f は、標準入力ではない
         to = io[0] === '<' ? '<' : /..>$|^>>$/.test(io[0]) ? '>>' : '>';
         k += io[0].length - 1;
         continue;
@@ -382,6 +383,15 @@
   // ファイルなどから読んだ文字を、そのまま出すものか。cat f など
   const READ = /^(?:.*\/)?(?:cat|tac|head|tail|sed|[gmn]?awk|[ef]?grep|cut|tr|jq|yq|sort|uniq|base64|base32|xxd|rev|tee|zcat|gunzip|gzip|openssl|envsubst|echo|printf|ssh|nc|ncat|python[\d.]*|node|perl|ruby|php)$/;
   const passes = (line) => { const parts = split(line).filter((x) => x.words.length || x.reads); const end = parts[parts.length - 1]; return Boolean(end) && (end.words.length ? READ.test(end.words[0].text) : true); };
+  // パイプのいちばん前が、ファイルなどから読んだ文字を出すものか。find や ls のように、名前を並べただけのものは除く。vars は、echo $x の x を引くためのもの
+  function loads(one, vars) {
+    if (!one) return false;
+    if (!one.words.length) return Boolean(one.reads);
+    const name = one.words[0].text.replace(/^.*\//, '');
+    if (!/^(?:echo|printf)$/.test(name)) return READ.test(name) || /^(?:curl|wget)$/.test(name);
+    const marks = one.words.map((x) => x.mark);
+    return choices(marks, vars).some((v) => (v ? fillOne(one, v).words.map((x) => x.mark) : marks).some((t) => /[$`]/.test(t || '')));
+  }
   // $(echo "$x") の出る文字の候補。分からなければ null
   function echoes(line, vars, deep) {
     const parts = split(line).filter((x) => x.words.length);
@@ -591,6 +601,17 @@
     const stack = []; // { kind, from, ends, whole }。from は始まりでの変数、ends は分かれ道ごとの終わりでの変数、whole は必ずどれかを通るか
     const funcs = new Map(); // 関数の名前から、その中で入れる変数への表
     let chain = null; // a && c=1 の、a の前での変数
+    let turned = false; // exec < f で、入力がファイルになったあとか
+    // i 番目のコマンドが受け取る文字が、ファイルなどから読んだものか。from は、< や <<< を書いた所
+    const fed = (from, i) => {
+      if (from && from.here) return (from.here.subs || []).some((s) => s !== null && loads(split(s)[0], vars));
+      if (from && from.reads && !from.side) { const files = from.inner.filter((x) => x.file); return files.length ? files.some((x) => loads(split(x.text)[0], vars)) : true; }
+      if (from && from.doc) return false;
+      if (!list[i].piped) return turned;
+      let k = i;
+      while (k > 0 && list[k].piped) k--;
+      return loads(list[k], vars);
+    };
     const top = () => stack[stack.length - 1] || {};
     const open = (kind) => stack.push({ kind, from: vars, ends: [], whole: false });
     // 並んだものの中で入れる値を、すべて候補に足したもの。繰り返しと関数の中には、後ろで入れた値も届く
@@ -619,7 +640,12 @@
       const lead = w[0] || '';
       if (chain && one.op !== '&&') { vars = merge(chain, vars); chain = null; }
       if (/^(?:&&|\|\|)$/.test(one.op) && !chain) chain = vars;
-      if (SHUTS.test(lead) && stack.length) { const s = stack.pop(); vars = [...s.ends, ...(s.whole ? [] : [s.from])].reduce(merge, vars); }
+      if (SHUTS.test(lead) && stack.length) {
+        const s = stack.pop();
+        vars = [...s.ends, ...(s.whole ? [] : [s.from])].reduce(merge, vars);
+        // cat f | while read x の x は、外に残らない
+        if (s.taken) { vars = new Map(vars); for (const n of s.taken) if (s.from.has(n)) vars.set(n, s.from.get(n)); else vars.delete(n); }
+      }
       if ((/^(?:else|elif)$/.test(lead) || one.op === ';;') && stack.length) { top().ends.push(vars); vars = top().from; if (lead === 'else') top().whole = true; }
       if (lead === '}' && top().kind === 'func') {
         const s = stack.pop();
@@ -634,7 +660,7 @@
         const end = list[last(i)];
         const said = end && end.here ? (/[$`]/.test(end.here.mark || '') ? null : end.here.text) : end && end.reads ? (end.inner.length === 1 && end.inner[0].file ? echoed(end.inner[0].text) : null) : one.piped && list[i - 1] && !list[i - 1].piped && !list[i - 1].inner.length ? saidBy(list[i - 1]) : null;
         const names = one.words.slice(one.words.findIndex((x) => x.text === 'read') + 1).map((x) => x.text);
-        if (said === null && end && end.reads && !end.inner.some((x) => x.file)) one.taken = names.filter((t) => /^\w+$/.test(t));
+        if (said === null && fed(end, i)) one.taken = names.filter((t) => /^\w+$/.test(t));
         if (said !== null && names.length && names.every((t) => /^(?:-r|\w+)$/.test(t))) one.got = { names: names.filter((t) => t !== '-r'), lines: said.split('\n').slice(0, MOST), whole: w.includes('IFS=') };
       }
       const at = headerOf(one.words);
@@ -658,7 +684,8 @@
       // & を付けて動かすものも、別のシェルで動く
       const apart = one.piped || (one.words[0] && one.words[0].text === 'coproc') || Boolean(list[i + 1] && (list[i + 1].piped || list[i + 1].op === '&'));
       if (!apart || one.got) { vars = new Map(now); assign(one, vars); }
-      for (const n of one.taken || []) if (vars.has(n)) vars.set(n, { ...vars.get(n), from: true });
+      if (one.taken) { vars = new Map(vars); for (const n of one.taken) vars.set(n, { ...(vars.get(n) || { list: [], out: false }), lost: true, from: true }); if (one.piped) top().taken = one.taken; }
+      if (one.words.length === 1 && one.words[0].text === 'exec' && one.reads && !one.side && !stack.some((s) => s.kind === 'sub')) turned = !/^(?:\/dev\/|&)/.test(one.reads.text) && fed(one, i);
       if (one.got) one.got.names.forEach((n, k, all) => vars.set(n, { lost: false, out: false, list: one.got.lines.map((l) => { const t = one.got.whole ? [l] : l.trim().split(/\s+/); return { text: k < all.length - 1 ? t[k] || '' : t.slice(k).join(' ') }; }) }));
       const called = one.words[head(one.words)];
       const puts = called && (!apart || (one.piped && !(list[i + 1] && list[i + 1].piped))) && funcs.get(called.text);
