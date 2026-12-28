@@ -54,8 +54,11 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `effect.js` | 参照のみか、変更ありかを決める |
 | `shell-text.js` | シェルの `${c#a}` や `${c:1:2}` のように、変数の値の一部を取り出したり書き換えたりする形を読む。Linux 版と同じファイル |
 | `shell-parse.js`、`fd-flow.js`、`var-values.js`、`fed-run.js` | Linux のシェルの構文を読み、受け取ったものや変数の値が、コマンドとして動くかを調べる。Linux 版と同じファイル |
-| `unix-fed.js` | 上の 4 つに、どの言葉がコマンドかを教えて、`unix.js` につなぐ |
-| `unix.js`、`unix-code.js` | `bash -c …` のような、Linux のシェルで動くものの注意を出す。`unix-code.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる |
+| `commands/base.js`、`commands/brief.js` | Linux のコマンドの辞書のうち、注意を調べるのに要る分だけ。Linux 版の `tools/test/brief.js` が作るので、直接は直さない。Linux 版と同じファイル |
+| `command-info.js`、`command-list.js`、`shell-scan.js` | 集めたコマンドのオプションと値を、辞書と照らし合わせて読む。Linux 版と同じファイル |
+| `risk.js`、`inner-run.js`、`temp-dir.js`、`aws-check.js` | `rm`、`git`、`docker` などのコマンドごとの注意。`inner-run.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる。Linux 版と同じファイル |
+| `unix-own.js` | 上の注意に、こちらだけで足すもの（上書き、中身の見えないスクリプトなど） |
+| `unix.js` | PowerShell に書いた `bash -c …`、`wsl …`、`git …` などを、上のファイルにつなぐ。言葉も「フォルダー」などに言い換える |
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
 | `app.js`、`script-app.js`、`flow-app.js` など | 画面 |

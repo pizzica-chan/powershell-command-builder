@@ -15,49 +15,12 @@
 
   const HEAD = '同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります';
 
-  const { SHELL, LANG, rules, words: unixWords } = root.CmdletUnix;
+  const { SHELL, LANG, BOTH, rules, words: unixWords } = root.CmdletUnix;
   // wsl の、Linux のコマンドより前に書くオプション
   const WSL = /^(?:(?:-e|--exec|--|~|(?:-d|--distribution|-u|--user|--cd|--shell-type)\s+\S+)\s+)*/;
 
   // Windows のプログラムの注意。args は、名前の後ろの文字列。list は、bash などの後ろを 1 語ずつに分けたもの（unix.js）
   // before は、パイプで渡ってくるもの（received）
-  // git の、変更が消えるもの。-f のあとに --no-force があれば、付けていないのと同じ
-  function gitRules(args) {
-    const out = [];
-    const add = (level, text) => out.push({ level, text });
-    const words = args.replace(/^(?:\s*(?:-[Cc]\s+\S+|--?\S+))+\s+/, '').trim().split(/\s+/).map((w) => w.replace(/^(["'])(.*)\1$/, '$2'));
-    const sub = words.shift();
-    const dash = words.indexOf('--');
-    const opts = (dash < 0 ? words : words.slice(0, dash)).filter((w) => /^-./.test(w));
-    const names = (dash < 0 ? words : words.slice(0, dash)).filter((w) => !/^-./.test(w));
-    const on = (short, long) => opts.reduce((was, w) => (w === `--no-${long}` ? false : was || w === `--${long}` || (short !== '' && new RegExp(`^-[a-zA-Z]*${short}`).test(w))), false);
-    const LOSE = 'コミットしていない変更が消えて、元に戻せません';
-    if (sub === 'reset' && on('', 'hard')) add('danger', LOSE);
-    if (sub === 'clean' && (on('f', 'force') || on('i', 'interactive')) && !on('n', 'dry-run')) add('danger', LOSE);
-    if (sub === 'restore' && (!on('S', 'staged') || on('W', 'worktree')) && !on('p', 'patch')) add('danger', LOSE);
-    if (sub === 'checkout' && ((dash >= 0 && words.length > dash + 1) || names.includes('.') || on('f', 'force'))) add('danger', LOSE);
-    if (sub === 'push' && !on('n', 'dry-run')) {
-      if (on('f', 'force') || names.some((w) => /^\+[^:]/.test(w))) add('danger', 'リモートにあるほかの人の変更を、消してしまうことがあります');
-      else if (opts.some((w) => /^--force-with-lease/.test(w))) add('caution', 'リモートの履歴を書き換えます。ほかの人の変更が増えていれば、止まります');
-      if (on('', 'mirror')) add('danger', '手元にないブランチやタグが、リモートから消えます');
-      if (on('d', 'delete') || names.some((w) => /^\+?:./.test(w))) add('caution', 'リモートのブランチが消えます。ほかの人が使っていないかを、先に確かめます');
-    }
-    if (sub === 'branch' && on('D', '-')) add('caution', `まだ取り込んでいないコミットがあっても、ブランチが消えます。${q('-d')} なら、そのときは止まります`);
-    if (sub === 'stash' && /^(?:drop|clear)$/.test(names[0] || '')) add('caution', 'しまっておいた変更が消えて、元に戻しにくくなります');
-    return out;
-  }
-  // SQL の、表やすべての行が消えるもの
-  function sqlRules(n, args) {
-    const m = n === 'sqlite3' ? /^\s*\S+\s+(["'])([\s\S]*)\1/.exec(args) : n === 'sqlcmd' ? /(?:^|\s)-[Qq]\s*(["']?)([\s\S]*)\1/.exec(args) : /(?:^|\s)(?:-e|-c|--execute|--command)[\s=]*(["']?)([\s\S]*)\1/.exec(args);
-    const out = [];
-    // 文字列の中の言葉は、数えない
-    for (const one of m ? m[2].replace(/'(?:[^'\\]|\\.)*'|"(?:[^"\\]|\\.)*"/g, "''").split(';') : []) {
-      if (/\bdrop\s+(?:table|database|schema)\b|\btruncate\b/i.test(one)) out.push('消したデータは、元に戻せません。先に、バックアップがあるかを確かめます');
-      else if (/\b(?:delete\s+from|update\s+\S+\s+set)\b/i.test(one) && !/\bwhere\b/i.test(one)) out.push(`${q('WHERE')} がないので、すべての行が${/\bdelete\b/i.test(one) ? '消えます' : '書き換わります'}。先に同じ条件の ${q('SELECT')} で、対象の行を確かめます`);
-    }
-    return [...new Set(out)];
-  }
-
   function nativeRules(n, args, list, before = null) {
     const out = [];
     const add = (level, text) => out.push({ level, text });
@@ -66,7 +29,7 @@
     if (n === 'regsvr32' && /[/-]i:\s*["']?https?:/i.test(args)) add('caution', 'ネット上のファイルを取ってきて、中身を確かめないまま動かします');
     else if ((n === 'rundll32' || n === 'regsvr32') && args.trim() && !/^\s*["']?(?:\S*\\)?(?:user32|shell32|powrprof|printui|dfshim)(?:\.dll)?["']?\s*,\s*(?:LockWorkStation|Control_RunDLL|SetSuspendState|PrintUIEntry)/i.test(args)) add('caution', HIDDEN);
     if (n === 'rm.exe') out.push(...rules(`rm ${args}`));
-    if (SHELL.test(n) || /^(?:ssh|ncat|nc)$/.test(n) || (list && LANG.test(n))) out.push(...(list ? unixWords([{ text: n }, ...list], before) : rules(`${n} ${args}`)));
+    if (SHELL.test(n) || BOTH.test(n) || (list && LANG.test(n))) out.push(...(list ? unixWords([{ text: n }, ...list], before) : rules(`${n} ${args}`)));
     if (n === 'wsl' && !/^\s*-(?:l|-list|-status|-version|-install|-shutdown|t|-terminate|-unregister|-update|-help|s|-set-\S+|-import|-export|-mount|-unmount)\b/.test(args)) out.push(...rules(args.replace(WSL, ''), before));
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
@@ -77,26 +40,6 @@
     if (n === 'vssadmin' && /^delete\b/i.test(args)) add('danger', 'シャドウコピーが消えて、前の状態に戻せなくなります');
     if (n === 'wsl' && /--unregister\b/i.test(args)) add('danger', 'その Linux の中のファイルが、すべて消えます');
     if (n === 'cipher' && /[/-]w\b/i.test(args)) add('caution', '消したファイルを、元に戻せなくなります');
-    if (n === 'git') out.push(...gitRules(args));
-    if (n === 'docker' || n === 'podman') {
-      const volumes = /^volume\s+(?:rm|prune)\b|^system\s+prune\b.*\s--volumes\b|^compose\b.*\sdown\b.*\s(?:-v|--volumes)\b/.test(args);
-      if (volumes) add('danger', 'ボリュームの中のデータ（データベースの中身など）も消えて、元に戻せません');
-      else if (/prune|(?:^|\s)rm\b.*-\w*f/i.test(args)) add('caution', '消したコンテナやデータは、元に戻せません');
-    }
-    if (n === 'kubectl' && !/\s--dry-run(?:=(?!none)|\s|$)/.test(args)) {
-      if (/^delete\b/i.test(args)) {
-        if (/^delete\s+(?:ns|namespaces?|pvc?|persistentvolume(?:claim)?s?)\b|\s--all\b/i.test(args)) add('danger', 'その中のものや、保存しているデータも、すべて消えることがあり、元に戻せません');
-        else add('caution', '消したものは、元に戻せません。要るときは、作り直すことになります');
-      }
-      if (/^drain\b/i.test(args)) add('caution', 'そのマシンで動いている Pod が、すべて止まります。ほかのマシンに空きがあるかを、先に確かめます');
-    }
-    if (/^(?:terraform|tofu)$/.test(n)) {
-      if (/^destroy\b|^apply\b.*\s-destroy\b/.test(args)) add('danger', '作ったものが、すべて消えます。先に terraform plan -destroy で、何が消えるかを確かめます');
-      else if (/^apply\b.*\s-auto-approve\b/.test(args)) add('caution', '確かめる所がないので、思わぬものが消えても止められません。先に terraform plan の結果を確かめます');
-    }
-    if (/^(?:redis|valkey)-cli$/.test(n) && /(?:^|\s)FLUSH(?:ALL|DB)\b/i.test(args)) add('danger', 'データベースの中のキーが、すべて消えます。元に戻せません');
-    if (/^(?:mysql|mariadb|psql|sqlite3|sqlcmd)$/.test(n)) for (const t of sqlRules(n, args)) add('danger', t);
-    if ((n === 'gpg' && /(?:^|\s)--passphrase[\s=]+[^\s$-]/.test(args)) || (/^(?:mysql|mariadb)$/.test(n) && /(?:^|\s)(?:-p[^\s$]|--password=[^\s$])/.test(args))) add('caution', 'パスワードが、そのまま読める形でスクリプトや履歴に残ります');
     if (n === 'reg' && /^(?:add|import|restore)\b/i.test(args)) add('caution', 'レジストリの値を変えます。値を間違えると Windows やアプリが動かなくなることがあります。先に今の値をメモしておくと安心です');
     if (n === 'wevtutil' && /^(?:cl|clear-log)\b/i.test(args)) add('danger', '消した記録は、元に戻せません');
     if (n === 'schtasks' && /[/-]delete\b/i.test(args)) add('caution', '消したものは、元に戻せません。要るときは、作り直すことになります');
@@ -338,7 +281,12 @@
       const said = c.at === 1 && first.type === 'cmdexpr' ? a.guess(first.expr) : null;
       const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).find(Boolean);
       const known = typeof said === 'string';
-      return { said: known ? [said] : [], unsaid: !known, net: Boolean(from) && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name), files: [] };
+      return { said: known ? [said] : [], unsaid: !known, far: Boolean(from) && /^(?:nc|ncat)(?:\.exe)?$/i.test(from.name), net: Boolean(from) && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name) };
+    }
+    // wsl に渡す 1 語。$c に入れた 'rm -rf a' は、1 語のまま渡る
+    function wslWord(y, k) {
+      const t = y.type === 'string' ? null : a.guess(y);
+      return t === null || t === undefined ? a.textOf(y) : k && y.type === 'var' && /\s/.test(t) ? `'${t.replace(/'/g, "'\\''")}'` : t;
     }
     function native(c) {
       const words = c.node.args.length ? src.slice(c.node.args[0].start, c.node.args[c.node.args.length - 1].end) : '';
@@ -363,7 +311,7 @@
       if (other && other.encoded) add('caution', x, '何をするかが見た目では分からない書き方です。出どころの分からないものは、動かす前に中身を確かめます');
       if (other && other.lost) add('pitfall', x, `${q('" "')} の中の ${q(other.lost[0])} は、渡す前に、今の PowerShell での値（ふつうは空）に置き換わります。${q("' '")} で囲むか、${q('{ }')} で書きます`);
       if (c.alias5) add('pitfall', c.nameNode, `Windows PowerShell 5.1 では、${q(c.name)} は ${q(c.alias5)} の別名なので、この書き方では動きません。${q(`${c.name}.exe`)} と書くと、5.1 でも 7 でも同じように動きます`);
-      for (const w of nativeRules(n, n === 'wsl' ? c.node.args.map((y) => (y.type === 'string' ? a.textOf(y) : a.guess(y) ?? a.textOf(y))).join(' ') : words, list, before)) add(w.level, x, w.text);
+      for (const w of nativeRules(n, n === 'wsl' ? c.node.args.map(wslWord).join(' ') : words, list, before)) add(w.level, x, w.text);
       // schtasks /create /tr "…" の、タスクで動かすもの
       if (n === 'schtasks' && /[/-]create\b/i.test(words)) {
         const k = c.node.args.findIndex((y) => /^[/-]tr$/i.test(a.textOf(y)));

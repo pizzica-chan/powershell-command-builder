@@ -19,6 +19,7 @@ module.exports = {
   sample: { src: 'Remove-Item "$(Get-Location)" -Recurse', shows: ['フォルダー', '変更あり', '危険'], colors: ['tok-cmd', 'tok-opt', 'sub1'] },
   // こちらだけが出すと決めた注意と、その理由。表と比べるときは数えない
   only: [
+    [/^ファイルを直接書き換えます/, 'sed -i は、控えを残す書き方の案内を兼ねている'],
     [/聞かずに上書きします|同じ名前のファイルがもうあると/, 'PowerShell の説明に合わせて、上書きも知らせる'],
     [/Windows PowerShell 5\.1/, '5.1 と 7 の違いは、PowerShell だけの話'],
   ],
