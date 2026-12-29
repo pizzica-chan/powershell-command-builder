@@ -39,7 +39,9 @@
     const first = words[0];
 
     // ---------- 中身が見えないもの ----------
-    if (first && (SHELL.test(name) && !has('-c', '-s') && !root.ShellParse.isDry(info) || LANG.test(name) && /\.(?:py|m?js|pl|rb|php)$/i.test(first.value) && !has('-c', '-m', '-e', '-E', '-p', '-r') || /^(?:source|\.)$/.test(name || '')) && !DOOR.test(first.value) && !made(first) && !(first.dynamic && values().ends(null, first))) add('caution', node, HIDDEN);
+    // echo … > f; bash f のように、手前で書いた中身がすべて分かるものは、fed-run.js がその中身を調べる
+    const told = first && !LANG.test(name) && !inside ? values().stored(first, c) : null;
+    if (first && !(told && !told.lost && told.list.length) && (SHELL.test(name) && !has('-c', '-s') && !root.ShellParse.isDry(info) || LANG.test(name) && /\.(?:py|m?js|pl|rb|php)$/i.test(first.value) && !has('-c', '-m', '-e', '-E', '-p', '-r') || /^(?:source|\.)$/.test(name || '')) && !DOOR.test(first.value) && !made(first) && !(first.dynamic && values().ends(null, first))) add('caution', node, HIDDEN);
     // ファイルから読むもの。シェルの bash < f は、fed-run.js が知らせる
     if (LANG.test(name) && !words.length) for (const r of node.redirs) if (r.op === '<' && !r.fd && r.target && !DOOR.test(r.target.value)) add('caution', node, HIDDEN);
     // $cmd や eval "$x" のように、動かすものが、分からない値で決まるもの
