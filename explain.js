@@ -985,7 +985,7 @@
     shortCode(steps);
     markSubs(steps, out.subs, 0);
     markSubs(rows, out.subs, 0);
-    // 構文の誤りがあって、読めない所があれば、参照のみとは言い切れない
+    // 構文の誤りがあって、読めない所があれば、変更は見つからないとは言えない
     if (out.effect && /^(?:read|shell)$/.test(out.effect.level) && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
     return out;

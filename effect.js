@@ -1,6 +1,6 @@
 /*
  * 実行すると何かが変わるかを判定する。
- *   read 参照のみ / shell PowerShell の中だけ変わる / maybe 場合による / change 変更あり
+ *   read 変更は見つからず / shell PowerShell の中だけ変わる / maybe 場合による / change 変更あり
  */
 (function (root) {
   'use strict';

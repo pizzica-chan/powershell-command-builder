@@ -178,7 +178,7 @@
       box.replaceChildren(effectBadge(r.level), h('span', { text: '実行すると、下の「ひとことで」に書いた変更が起きることがあります。' }));
       return;
     }
-    box.replaceChildren(effectBadge(r.level), h('span', { text }), ...(list.length ? [h('ul', {}, list.map((w) => h('li', { html: rich(w) })))] : []));
+    box.replaceChildren(...[effectBadge(r.level), h('span', { text }), ...(list.length ? [h('ul', {}, list.map((w) => h('li', { html: rich(w) })))] : [])].filter((x) => x !== null));
   }
   // 「ひとことで」の 1 つの項目に付ける印。コマンドが 1 つだけのときは、上の表示と同じなので付けない
   function stepBadge(s) {
