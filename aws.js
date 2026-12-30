@@ -118,7 +118,7 @@
     // ----- エラーになるもの -----
     function failure() {
       if (stance.kind === 'help') return null;
-      if (stance.kind === 'refused') return [stance.why, list.find((t) => t.s === stance.word)];
+      if (stance.kind === 'refused') return [stance.why.replace(/ディレクトリ/g, 'フォルダー'), list.find((t) => t.s === stance.word)];
       const bare = r.opts.find((o) => o.bare);
       if (bare) return [`${q(bare.written)} の値がない`, bare.at];
       const empty = r.opts.find((o) => o.name === 'output' && o.values[0] && o.values[0].s === '');
@@ -247,12 +247,6 @@
       return { text: `${get('cluster') ? `ECS のクラスター ${joined(values('cluster'))} の` : service === 'ecs' ? 'ECS の' : 'EC2 の'}${/^[A-Z]/.test(who) ? ' ' : ''}${who}${w.until}まで待つ`, more: `${min ? `${min} 分` : ''}${min && sec ? ' ' : ''}${sec ? `${sec} 秒` : ''}たっても終わらなければ、失敗になる` };
     }
 
-    // 辞書にない操作は、名前のはじめの言葉で決める
-    function byName() {
-      if (/^(?:describe|list|get|batch-get|head|search|lookup|filter)-/.test(op)) return op === 'get-object' ? 'c' : 'r';
-      return /^(?:create|delete|batch-delete|put|batch-write|update|modify|remove|terminate|start|stop|reboot|attach|detach|associate|disassociate|register|deregister|tag|untag|copy|restore|reset|enable|disable|set|add|authorize|revoke|send|publish|cancel|abort|complete|import|upload|allocate|release|purge|replace|rotate|run)-/.test(op) ? 'c' : 'm';
-    }
-
     const more = [];
     let text;
     let effect;
@@ -262,7 +256,7 @@
     } else if ([r.service, r.op, r.wait, ...r.args].some((t) => t && t.s === 'help')) { text = 'AWS CLI の使い方を出す'; effect = 'r'; }
     else if (op === 'wait' && r.wait) { const w = waiting(); text = w.text; if (w.more) more.push(w.more); effect = 'r'; }
     else if (spec) { text = render(spec.text); effect = spec.effect === 's' ? 'c' : spec.effect; }
-    else if (service && op) { effect = byName(); text = `AWS の ${label} で、${q(op)} を動かす`.replace('） で', '）で'); more.push(...{ r: ['調べるだけ'], c: op === 'get-object' ? ['取ってきたものを、ファイルに書く'] : ['AWS の中のものを変える'], m: [] }[effect]); }
+    else if (service && op) { const v = r.args.length ? 'c' : root.AwsCheck.verb(op); effect = v || 'm'; text = `AWS の ${label} で、${q(op)} を動かす`.replace('） で', '）で'); more.push(...{ r: ['調べるだけ'], c: r.args.length || op === 'get-object' ? [`結果を、${r.args.length ? show(r.args[0]) : 'ファイル'} に書く`.replace('ファイル に', 'ファイルに')] : ['AWS の中のものを変える'], m: ['何かが変わるかは、渡す中身で決まる'], '': [] }[v]); }
     else { text = service ? `AWS の ${label} を操作する`.replace('） を', '）を') : 'AWS を操作する'; effect = 'm'; }
 
     const tail = /（([^（）]*)）$/.exec(text);

@@ -1102,7 +1102,7 @@
     }
     // 式のあとに、続けて書けないものがあるとき
     function unexpected(text, s) {
-      const e = s && s.type === 'pipeline' && s.elems[s.elems.length - 1].type === 'cmdexpr' ? s.elems[s.elems.length - 1].expr : null;
+      const e = s && s.type === 'pipeline' && s.elems.length && s.elems[s.elems.length - 1].type === 'cmdexpr' ? s.elems[s.elems.length - 1].expr : null;
       const t = /^[^\s,;()|{}]+/.exec(text);
       const shown = t ? t[0] : text[0];
       if (e && e.type === 'string' && s.elems.length === 1 && !s.elems[0].redirs.length) error(`引用符で囲んだ名前のコマンドを動かすときは、前に ${code('&')} を付けます`, e.start, i + shown.length);

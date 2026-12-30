@@ -44,7 +44,7 @@ foreach ($name in $names) {
         } catch {
             $text = "$name を始められませんでした: $_"
         }
-        # PowerShell 7 と Windows PowerShell 5.1 のどちらで動かしても、同じ文字コードで書き足す
+        # UTF-8 で書き足す。新しくできるファイルは、Windows PowerShell 5.1 では BOM 付き、PowerShell 7 では BOM なしになる
         # 前からあるログが Shift_JIS だと、文字コードが混ざって読めなくなるので、新しいファイルに書く
         Add-Content -Path .\service.log -Value "$(Get-Date) $text" -Encoding UTF8
     } else {

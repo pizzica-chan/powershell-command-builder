@@ -45,7 +45,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 |---|---|
 | `ps-parse.js` | PowerShell の構文を読んで木にする。読めない所は誤りとして返し、残りを読み続ける |
 | `cmdlets-data.js` | コマンドの引数の名前、型、順番、別名。`tools/cmdlets/gen.js` で作るので、直接は直さない。もとになる一覧にないものは `tools/cmdlets/extra.txt` に書く |
-| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI |
+| `dict/` | 日本語の説明。`cmdlets.js` はコマンド、`params.js` は引数、`dotnet.js` は変数、項目、.NET のメソッド、`native.js` は Windows のプログラム、`aws.js` は AWS CLI。`unix.js` は Linux のコマンドで、Linux 版の辞書から `tools/unix/gen.js` で作るので、直接は直さない |
 | `bind.js` | コマンドに書いた値が、どの引数に入るかを PowerShell と同じ決まりで決める |
 | `analyze.js` | 木から、コマンド、関数、パイプで渡るものの種類を調べる |
 | `aws.js` | `aws …` のオプションと値を読んで、文を作る。注意は `aws-check.js` で調べ、PowerShell からの渡し方の注意だけを足す |
@@ -60,6 +60,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `risk.js`、`risk-rules.js`、`inner-run.js`、`temp-dir.js`、`aws-check.js`、`commands/aws-options.js` | `rm`、`git`、`docker` などのコマンドごとの注意。`inner-run.js` は、`python3 -c` や `awk` に渡したプログラムの中を調べる。Linux 版と同じファイル |
 | `unix-own.js` | 上の注意に、こちらだけで足すもの（上書き、中身の見えないスクリプトなど） |
 | `unix.js` | PowerShell に書いた `bash -c …`、`wsl …`、`git …` などを、上のファイルにつなぐ。言葉も「フォルダー」などに言い換える |
+| `unix-say.js` | `bash -c …` と `wsl …` で動かす Linux のコマンドの説明と、変更が起きるかの判定。`dict/unix.js` を使う |
 | `danger.js` | 注意を出す |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
 | `app.js`、`script-app.js`、`flow-app.js` など | 画面 |
@@ -104,6 +105,8 @@ node tools/shared/screen.js
 - `screen.js` は、同じ中身にした画面のファイルが、こちらで動くかを調べます。[jsdom](https://github.com/jsdom/jsdom) が要ります
 
 ## Linux 版への横展開
+
+Linux 版の辞書が変わったら、Linux 版を隣のフォルダーに置いて `node tools/unix/gen.js` を動かし、`dict/unix.js` を作り直します。`node tools/unix/compare.js` で、判定を Linux 版の見本と比べられます。
 
 注意を足したり直したりしたときは、`tools/shared/warnings.txt` に試す入力と出るはずの注意を 1 行足し、Linux 版を隣のフォルダーに置いて `node tools/shared/warnings.js --both` を動かします。もう片方で「違う」と出た行が、横展開の漏れです。直すか、違いの列に理由か「未対応」を書いたら、`node tools/shared/files.js --copy` で表を写します。未対応の一覧は `--todo` で見られます。
 

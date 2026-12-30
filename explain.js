@@ -168,6 +168,8 @@
             const m = name !== null && Net.METHODS.get(name.toLowerCase());
             t = name === null ? render(c.info.say, c) : (m || /^(?:Get|To|Set|Add|Remove|Close|Dispose|Kill|Delete)[A-Z]/.test(name)) && !P.propText(name, c.getKind) ? (m && /^\{0\} を/.test(m[1]) && !/\{[1-9]/.test(m[1]) ? m[1].replace(/^\{0\} を ?/, '受け取ったものを、1 つずつ') : `受け取ったもの 1 つずつに、${q(name)} をする`) : `受け取ったもの 1 つずつから、${P.propName(name, c.getKind)} を取り出す`;
           } else t = render(c.info.say, c);
+          // 要る引数がまだないときは、短い説明にする
+          if (!t.trim() || /^[をのに]|（）/.test(t)) t = c.info.sum;
           t = t.replace(/から、すべての項目、(.+)だけを取り出す/, 'の、すべての項目と、$1を取り出す').replace(/(?:を|から)、すべての項目(?:だけ)?を?/, 'の、すべての項目を');
           // 日時で並べるときは、大きい小さいではなく、新しい古いと書く
           if (low === 'sort-object') t = t.replace(/の(大きい|小さい)順の(?:大きい|小さい)順/, 'の$1順').replace(/(、[^、]*日時[^、]*の)(大きい|小さい)順/, (_, head, w) => `${head}${w === '大きい' ? '新しい' : '古い'}順`);
@@ -962,7 +964,7 @@
     let rows = [];
     const top = [...(a.ast.params && a.ast.params.length ? [step({ start: a.ast.params[0].start, end: a.ast.params[a.ast.params.length - 1].end }, `引数 ${a.ast.params.map((p) => code(p.name)).join('、')} を受け取る`, { kind: 'note' })] : [])];
     // #Requires は、メモ書きではなく、動かす前に確かめる条件
-    const needs = a.tree.comments.filter((c) => !c.block && /^#requires\s+-/i.test(c.text) && /(?:^|\n)[ \t]*$/.test(src.slice(0, c.start)));
+    const needs = new Set(a.tree.comments.filter((c) => !c.block && /^#requires\s+-/i.test(c.text) && !src.slice(c.start ? src.lastIndexOf('\n', c.start - 1) + 1 : 0, c.start).trim()));
     const need = (c) => {
       const out = [];
       const has = (re) => re.exec(c.text);
@@ -975,16 +977,17 @@
       if (m) out.push(`モジュール ${q(m[1].trim())} が入っている`);
       return out.length ? `${out.map((t, k) => (k < out.length - 1 ? t.replace(/の$/, '') : t)).join('、かつ、')}ときだけ動く。そうでなければ、はじめる前に止まる` : '動かすための条件を書く行';
     };
-    steps = [...needs.map((c) => step(c, need(c), { kind: 'note' })), ...top, ...(a.ast.using || []).flatMap(statement), ...stepsOf(blockBody(a.ast))];
+    steps = [...[...needs].map((c) => step(c, need(c), { kind: 'note' })), ...top, ...(a.ast.using || []).flatMap(statement), ...stepsOf(blockBody(a.ast))];
     rows = [...(a.ast.using || []).flatMap(rowsOf), ...paramRows(a.ast), ...list.flatMap(rowsOf)];
-    rows.push(...a.tree.comments.map((c) => (needs.includes(c) ? row(c, need(c), { kind: 'op' }) : row(c, 'メモ書き（コメント）。動かない', { kind: 'comment' }))));
+    rows.push(...a.tree.comments.map((c) => (needs.has(c) ? row(c, need(c), { kind: 'op' }) : row(c, 'メモ書き（コメント）。動かない', { kind: 'comment' }))));
     rows.sort((x, y) => x.start - y.start);
     errors.sort((x, y) => Number(x.incomplete) - Number(y.incomplete) || x.start - y.start);
 
     const out = { src: input, a, steps, rows, errors, commands: a.commands, keywords: a.tree.keywords, operators: a.tree.operators, comments: a.tree.comments, seven: a.tree.seven, effect: effect.summary(), warnings: [], subs: subsOf(a.ast) };
     shortCode(steps);
-    markSubs(steps, out.subs, 0);
-    markSubs(rows, out.subs, 0);
+    const depthOf = depthIn(out.subs);
+    markSubs(steps, depthOf, 0);
+    markSubs(rows, depthOf, 0);
     // 構文の誤りがあって、読めない所があれば、変更は見つからないとは言えない
     if (out.effect && /^(?:read|shell)$/.test(out.effect.level) && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
@@ -1004,15 +1007,39 @@
   function subsOf(ast) {
     const out = [];
     root.PsParse.walk(ast, (x) => { if (x.type === 'subexpr') out.push({ start: x.start, end: x.end, depth: 1, open: 2, close: 1 }); });
-    for (const s of out) s.depth += out.filter((o) => o.start < s.start && o.end > s.end).length;
+    out.sort((x, y) => x.start - y.start || y.end - x.end);
+    const open = []; // 今の所を囲んでいるもの
+    for (const s of out) {
+      while (open.length && open[open.length - 1].end <= s.start) open.pop();
+      s.depth += open.length;
+      open.push(s);
+    }
     return out;
   }
+  // 範囲を囲む $( ) の数を返す関数。subs は、はじまる順に並べたもの
+  function depthIn(subs) {
+    const up = []; // 1 つ外側の番号
+    const open = [];
+    subs.forEach((s, k) => {
+      while (open.length && subs[open[open.length - 1]].end <= s.start) open.pop();
+      up[k] = open.length ? open[open.length - 1] : -1;
+      open.push(k);
+    });
+    return (x) => {
+      // x より前ではじまる、最後のもの
+      let [low, high] = [0, subs.length];
+      while (low < high) { const mid = (low + high) >> 1; if (subs[mid].start < x.start) low = mid + 1; else high = mid; }
+      let k = low - 1;
+      while (k >= 0 && subs[k].end <= x.end) k = up[k];
+      return k < 0 ? 0 : subs[k].depth;
+    };
+  }
   // $( ) の中のコマンドの説明に、入れ子の深さを付ける。画面では、入力欄の範囲と同じ色にする
-  function markSubs(list, subs, outer) {
+  function markSubs(list, depthOf, outer) {
     for (const x of list) {
-      const depth = subs.filter((s) => s.start < x.start && x.end < s.end).length;
+      const depth = depthOf(x);
       if (depth > outer) x.sub = depth;
-      if (x.kids) markSubs(x.kids, subs, depth);
+      if (x.kids) markSubs(x.kids, depthOf, depth);
     }
   }
 

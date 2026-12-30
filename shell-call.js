@@ -1,7 +1,7 @@
 /*
  * PowerShell や cmd を、別に動かす書き方（powershell -File a.ps1、pwsh -Command "…"、cmd /c …）を読む。
  *
- * aws は aws.js で読む。
+ * bash -c "…" と wsl … の中身は unix-say.js で、aws は aws.js で読む。
  *
  * of(c, a) は、c（analyze.js のコマンド）がこの形なら次のものを返す。違えば null
  *   text    1 つの文
@@ -63,6 +63,9 @@
   };
   Object.assign(CMD, { erase: CMD.del, rmdir: CMD.rd, rename: CMD.ren, mkdir: CMD.md, chdir: CMD.cd });
   const LETTER = { read: 'r', shell: 'r', maybe: 'm', change: 'c' };
+  const LINUX = /^(?:bash|sh|zsh)$/;
+  // wsl そのものの設定や、一覧を出すもの。後ろは Linux のコマンドではない
+  const WSL_OWN = /^--?(?:l|list|status|version|install|shutdown|t|terminate|unregister|update|help|s|set-\S+|import\S*|export|mount|unmount|manage|system|uninstall|debug-shell)$/;
   // 説明の項目を、中のものまで 1 行にする
   const whole = (s) => `${s.text}${s.kids.length ? `（${s.kids.map(whole).join('。')}）` : ''}`;
   // cmd の 1 行を、& と && と || と | で分けて、1 つずつ調べる
@@ -99,7 +102,7 @@
         const native = root.CmdletDict.nativeOf(name);
         // cmd の中から、また PowerShell や cmd を動かす
         const cloud = native && native.name === 'aws' ? root.CmdletAws.ofLine(rest.replace(/\d?>{1,2}.*$/, '')) : null;
-        const again = native && /^(?:cmd|powershell|pwsh)$/.test(native.name) ? root.CmdletExplain.explain(p) : null;
+        const again = native && /^(?:cmd|powershell|pwsh|wsl|bash|sh|zsh)$/.test(native.name) ? root.CmdletExplain.explain(p) : null;
         const e = again && again.effect && again.commands[0] && again.effect;
         const f = !e && native && !/^(?:cmd|powershell|pwsh)$/.test(native.name) ? root.CmdletDict.nativeForm(native, rest) : null;
         out = cloud || (e ? { effect: LETTER[e.level], text: again.steps.map(whole).join('。'), warnings: again.warnings.filter((w) => w.level !== 'pitfall') } : f ? { effect: f.effect, text: f.text, warnings: root.CmdletDanger.nativeRules(native.name, rest) } : { effect: 'm', text: '', warnings: [] });
@@ -155,8 +158,8 @@
   }
   function of(c, a) {
     if (c.native && c.native.name === 'aws') return root.CmdletAws.of(c, a);
-    if (!c.native || !/^(?:powershell|pwsh|cmd)$/.test(c.native.name) || !c.node.args.length) return null;
-    if (!cache.has(c)) cache.set(c, c.native.name === 'cmd' ? cmd(c, a) : shell(c, a));
+    if (!c.native || !(/^(?:powershell|pwsh|cmd|wsl)$/.test(c.native.name) || LINUX.test(c.native.name)) || !c.node.args.length) return null;
+    if (!cache.has(c)) cache.set(c, c.native.name === 'cmd' ? cmd(c, a) : c.native.name === 'wsl' ? wsl(c, a) : LINUX.test(c.native.name) ? linux(c, a) : shell(c, a));
     return cache.get(c);
   }
 
@@ -174,6 +177,52 @@
     const line = `コマンドプロンプト（cmd）で ${text} を動かす${said.length ? `（${said.slice(0, 4).join('。')}）` : ''}${stay ? '（終わっても閉じない）' : ''}`;
     const effect = ['c', 'm', 'r'].find((e) => list.some((x) => x.effect === e)) || 'm';
     return { text: line, effect, what: effect === 'r' ? '' : line, warnings: list.flatMap((x) => x.warnings), inner: null, at: null, lost: null, rows: [...args.slice(0, k).map((x) => ({ start: x.start, end: x.end, text: 'オプション' })), { start: args[k].start, end: args[k].end, text: stay ? '後ろの命令を動かしたあとも、閉じずに残る' : '後ろの命令を動かして、終わる' }, { ...from, text: 'コマンドプロンプトで動かす命令' }] };
+  }
+
+  // bash -c "…"。-c のない bash a.sh や、値の分からないものは null で、辞書（dict/native.js）の説明になる
+  function linux(c, a) {
+    const { args } = c.node;
+    const words = args.map((x) => (x.type === 'param' ? a.textOf(x) : a.guess(x)));
+    let k = 0;
+    let flag = -1;
+    for (; k < args.length && /^[-+]./.test(words[k] || '') && words[k] !== '--'; k++) {
+      if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(words[k])) flag = k;
+      // -o と -O は、後ろに設定の名前を取る
+      if (/^[-+][a-zA-Z]*[oO]$/.test(words[k]) || /^--(?:rcfile|init-file|emulate)$/.test(words[k])) k += 1;
+    }
+    if (words[k] === '--') k += 1;
+    if (flag < 0 || !args[k]) return null;
+    // "rm -rf $dir" のように、値の分からない変数が混ざるものは、変数のまま、bash の書き方として読む
+    if (typeof words[k] !== 'string') { const m = /^"([^`]*)"$/.exec(a.textOf(args[k])); words[k] = m && !/\$[({]|""/.test(m[1]) && !/^\s*\$[\w:]+/.test(m[1]) ? m[1] : null; }
+    if (words[k] === null || !words[k].trim()) return null;
+    const name = c.native.name;
+    const range = (x) => ({ start: x.start, end: x.end });
+    const rows = args.map((x, j) => ({ ...range(x), text: j === flag ? '後ろの文字列を、コマンドとして動かす' : j < k ? 'オプション' : j === k ? '動かすコマンド' : `動かすコマンドの中で ${q(`$${j - k - 1}`)} になる値` }));
+    if (words.slice(0, k).some((w) => /^-[a-zA-Z]*n[a-zA-Z]*$/.test(w))) return { text: `Linux のシェル（${name}）で、書き方が正しいかだけを調べる（コマンドは動かさない）`, effect: 'r', what: '', inner: null, at: null, rows, lost: null };
+    return within(`Linux のシェル（${name}）`, words[k], range(args[k]), rows, name === 'zsh');
+  }
+  // wsl ls -la のように、後ろに Linux のコマンドを書いたもの
+  const WSL_HOW = [
+    [/^(?:-d|--distribution)$/, 2, '動かす Linux の名前'], [/^(?:-u|--user)$/, 2, '動かすユーザー'], [/^--cd$/, 2, 'はじめのフォルダー'], [/^--shell-type$/, 2, 'シェルの始め方'],
+    [/^~$/, 1, 'ホームフォルダーから始める'], [/^(?:-e|--exec)$/, 1, 'シェルを通さずに、後ろのコマンドを動かす'], [/^--$/, 1, 'ここから後ろは、Linux のコマンド'],
+  ];
+  function wsl(c, a) {
+    const { args } = c.node;
+    const words = args.map((x) => a.textOf(x));
+    if (WSL_OWN.test(words[0])) return null;
+    const rows = [];
+    let k = 0;
+    for (let how; k < args.length && (how = WSL_HOW.find((x) => x[0].test(words[k]))); k += how[1]) rows.push({ start: args[k].start, end: (args[k + how[1] - 1] || args[k]).end, text: how[2] });
+    if (k >= args.length) return null;
+    const at = { start: args[k].start, end: args[args.length - 1].end };
+    const line = args.slice(k).map((x) => { const t = x.type === 'string' || x.type === 'param' ? null : a.guess(x); return typeof t === 'string' ? t : a.textOf(x); }).join(' ');
+    return within('Windows の中の Linux（WSL）', line, at, [...rows, { ...at, text: '動かすコマンド' }]);
+  }
+  function within(where, line, at, rows, zsh = false) {
+    const r = root.CmdletUnixSay.explain(line, zsh || null);
+    const text = `${where}で、次のコマンドを動かす`;
+    const warnings = r.error ? [{ level: 'pitfall', text: `${where}に渡すコマンドは、このままではエラーになります（${r.error}）` }] : [];
+    return { text, effect: r.error ? 'm' : LETTER[r.level], what: r.error ? text : `${where}で、${r.what.join('、')}`, inner: r.steps.length ? { steps: r.steps, warnings: [] } : null, at, rows, warnings, lost: null };
   }
 
   function shell(c, a) {

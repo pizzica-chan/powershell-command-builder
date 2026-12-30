@@ -152,7 +152,8 @@
       h('dl', {}, ...(params.length ? [h('dt', { text: '受け取る引数' }), h('dd', { html: params.map((p) => `<code>${esc(a.textOf(p.name))}</code>`).join('、') })] : []),
         ...(a.funcs.size ? [h('dt', { text: '作っている関数' }), h('dd', { html: [...a.funcs.values()].map((f) => `<code>${esc(f.name)}</code>`).join('、') })] : []),
         h('dt', { text: '使っているコマンド' }), h('dd', { text: `${new Set(a.commands.map((c) => c.name).filter(Boolean)).size} 種類` })),
-      ...[facts('危険な操作', 'danger', places('danger')), facts('注意', 'caution', places('caution')), facts('変更する所', 'change', changes), facts('書き方で気を付けること', '', places('pitfall'))].filter(Boolean));
+      ...[facts('危険な操作', 'danger', places('danger')), facts('注意', 'caution', places('caution')), facts('変更する所', 'change', changes), facts('書き方で気を付けること', '', places('pitfall')),
+        now.warnings.some((w) => w.fix === 'hidden') && h('p', {}, h('button', { type: 'button', text: '見えない文字を消す', onclick: () => set(window.ShellScan.dropHidden(input.value), '見えない文字を取り除きました') }))].filter(Boolean));
   }
 
   function render() {

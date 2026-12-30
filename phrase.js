@@ -497,8 +497,8 @@
         }
         if (/^(?:exists)$/.test(n) && x.static) return `${v} が${no ? 'ない' : 'ある'}`;
       }
-      // 変数だけを条件にしたとき。何が入っているか分からないので、True ではなく、空かどうかも書く
-      if (x.type === 'var' && !a.flags.has(x.name.toLowerCase())) return no ? `${noun(x)} が空か False の` : `${noun(x)} が空でも False でもない`;
+      // 変数だけを条件にしたとき。何が入っているか分からないので、False とみなされるもの（空、0）も書く
+      if (x.type === 'var' && !a.flags.has(x.name.toLowerCase())) return no ? `${noun(x)} が空か 0 か False の` : `${noun(x)} が空でも 0 でも False でもない`;
       return `${noun(x)} が ${no ? 'False' : 'True'} になる`;
     }
     // 「かつ」と「または」が混ざるときは、かっこで囲む

@@ -168,7 +168,18 @@
     > [/-](?:add|generic|delete) | c | 保存してあるユーザー名とパスワードを変える
     certutil | m | 証明書を調べるか、ファイルのハッシュ値などを計算する
     > ^-hashfile | r | ファイルのハッシュ値を計算する
-    > ^-(?:encode|decode|urlcache) | c | ファイルを変換するか取ってきて、保存する
+    > ^(?:-\\S+\\s+)*-(?:urlcache|verifyctl)\\s+(?:.*\\s)?delete\\b | c | 取ってきたものの控え（キャッシュ）を消す
+    > ^(?:-\\S+\\s+)*-(?:urlcache|verifyctl)\\s+(?:-\\S+\\s+)*(["']?https?:\\S+)\\s+([^\\s-]\\S*) | c | {1} を取ってきて、{2} に保存する
+    > ^(?:-\\S+\\s+)*-(?:urlcache|verifyctl)\\s+(?:-\\S+\\s+)*(["']?https?:\\S+) | c | {1} を取ってきて、保存する
+    > ^(?:-\\S+\\s+)*-urlcache\\b | r | 取ってきたものの控え（キャッシュ）の一覧を出す
+    > ^(?:-\\S+\\s+)*-encode(?:hex)?\\s+(?:-\\S+\\s+)*(\\S+)\\s+(\\S+) | c | {1} を文字に変えて、{2} に保存する
+    > ^(?:-\\S+\\s+)*-decode(?:hex)?\\s+(?:-\\S+\\s+)*(\\S+)\\s+(\\S+) | c | 文字に変えてある {1} をもとに戻して、{2} に保存する
+    > ^(?:-\\S+\\s+)*-(?:encode|decode)(?:hex)?\\b | c | ファイルを変換して、保存する
+    bitsadmin | m | Windows の裏の通信（BITS）で、ファイルを取ってくるか、送る
+    > ^[/-]transfer\\s+(?:"[^"]*"|\\S+)\\s+(?:.*\\s)?[/-]upload\\s+(?:.*\\s)?(["']?https?:\\S+)\\s+(\\S+) | c | {2} を {1} に送る
+    > ^[/-]transfer\\s+(?:"[^"]*"|\\S+)\\s+(?:.*?\\s)??(["']?https?:\\S+)\\s+(\\S+) | c | {1} を取ってきて、{2} に保存する
+    > ^[/-](?:list|info|monitor|get\\w+)\\b | r | 裏の通信（BITS）の仕事の様子を出す
+    > ^[/-](?:create|addfile|resume|suspend|complete|cancel|reset|set\\w+|transfer)\\b | c | 裏の通信（BITS）の仕事を作るか、変える
     msiexec | c | アプリ（.msi）を入れるか、消す
     > [/-]i\\s+(\\S+).*[/-](?:qn|quiet)\\b | c | アプリ {1} を、画面を出さずに入れる
     > [/-]i\\s+(\\S+) | c | アプリ {1} を入れる
@@ -197,17 +208,14 @@
     > ^uninstall\\s+([^\\s-]\\S*) | c | アプリ {1} を消す（Scoop）
     bash | m | Linux のシェル（bash）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（bash）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（bash）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（bash）で、スクリプト {1} を動かす
     sh | m | Linux のシェル（sh）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（sh）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（sh）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（sh）で、スクリプト {1} を動かす
     zsh | m | Linux のシェル（zsh）を動かす
     > ^--(?:version|help)$ | r | 版や使い方を出す
-    > ^(?:-\\S+\\s+)*-\\w*c\\s+(['"]?(?:sudo\\s+)?(?:(?:rm|mv|cp|mkdir|rmdir|touch|ln|chmod|chown|dd|shred|truncate|mkfs\\S*|kill|killall|pkill|useradd|userdel)\\s.*|(?:reboot|poweroff|halt)\\b.*))$ | c | Linux のシェル（zsh）で {1} を動かす
     > ^(?:-\\S+\\s+)*-\\w*c\\s+(\\S.*)$ | m | Linux のシェル（zsh）で {1} を動かす
     > ^([^\\s-]\\S*) | m | Linux のシェル（zsh）で、スクリプト {1} を動かす
     wsl | m | Windows の中で Linux を動かす

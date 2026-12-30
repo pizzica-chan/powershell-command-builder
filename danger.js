@@ -13,11 +13,33 @@
   const { HIDDEN } = root.CmdletShellCall;
   const OVER = '同じ名前のファイルがもうあると、もとの中身は消えて、元に戻せません';
 
+  const GONE = 'アプリが消えます。アプリの設定やデータも、消えることがあります';
+  const LATER = 'サインインや起動のたびに、自動で動くようになります。動かすものが合っているかを確かめてください';
+  const OPEN = 'ほかのパソコンから、このパソコンにつなげるようになります。つなぐ相手が決まっているなら、相手のアドレスを絞ると安心です';
+  const HALT = '始まり方を「無効」にすると、手で始めることもできなくなります。Windows やアプリが使っているサービスではないかを、先に確かめてください';
+  const RUN_KEY = /\\CurrentVersion\\Run(?:Once)?(?:["'\\]|\s|$)/i;
+  // インターネットから取ってきたファイルを動かすとき。読めるものと、読めないもの
+  const FROM_NET = 'ダウンロードしたファイルを、中身を見ずに動かします。先にエディターなどで中身を見て、何をするものかを確かめてください';
+  const APP_FROM_NET = 'ダウンロードしたアプリを、そのまま動かします。先に、作った相手と、署名やハッシュ値を確かめてください';
   const HEAD = '同じ名前のファイルがもうあると、もとの中身は先頭から上書きされて、元に戻せません。短く書いたときは、もとの中身の残りが後ろに残ります';
 
   const { SHELL, LANG, BOTH, rules, words: unixWords } = root.CmdletUnix;
   // wsl の、Linux のコマンドより前に書くオプション
   const WSL = /^(?:(?:-e|--exec|--|~|(?:-d|--distribution|-u|--user|--cd|--shell-type)\s+\S+)\s+)*/;
+
+  // プログラムで取ってくるときの、保存先のファイル。取ってこなければ null
+  function netCopy(n, args) {
+    const list = (args.match(/"[^"]*"|'[^']*'|\S+/g) || []).map((t) => t.replace(/^(["'])(.*)\1$/, '$2'));
+    const at = list.findIndex((t) => /^(?:https?|ftp):\/\//i.test(t));
+    if (at < 0) return null;
+    const url = list[at].replace(/[?#].*$/, '').replace(/^.*\//, '');
+    const value = (re) => { const k = list.findIndex((t) => re.test(t)); return k < 0 ? null : list[k + 1] || ''; };
+    if (n === 'certutil') return /(?:^|\s)[/-](?:urlcache|verifyctl)\b/i.test(args) && !/\bdelete\b/i.test(list[at + 1] || '') ? list[at + 1] || url : null;
+    if (n === 'bitsadmin') return /(?:^|\s)[/-](?:transfer|addfile)\b/i.test(args) && !/[/-]upload\b/i.test(args) ? list[at + 1] || null : null;
+    if (n === 'curl' || n === 'curl.exe') return value(/^(?:-\w*o|--output)$/) ?? (/(?:^|\s)(?:-[a-zA-Z]*O[a-zA-Z]*|--remote-name)(?=\s|$)/.test(args) ? url : null);
+    if (n === 'wget' || n === 'wget.exe') return value(/^(?:-\w*O|--output-document)$/) ?? url;
+    return null;
+  }
 
   // Windows のプログラムの注意。args は、名前の後ろの文字列。list は、bash などの後ろを 1 語ずつに分けたもの（unix.js）
   // before は、パイプで渡ってくるもの（received）
@@ -34,6 +56,15 @@
     if (n === 'format.com' || n === 'diskpart') add('danger', 'ドライブやディスクの中身がすべて消えることがあり、元に戻せません');
     if (n === 'netsh' && /advfirewall\s+set\s+\S+\s+state\s+off/i.test(args)) add('danger', 'ファイアウォールが切れて、外からの通信を防げなくなります');
     if (n === 'reg' && /^delete\b/i.test(args)) add('danger', 'レジストリのキーや値を消します。元に戻せません。先に reg export でバックアップを取ると安心です');
+    if (/^(?:winget|choco|scoop)$/.test(n) && /^(?:uninstall|remove|rm)\s+\S/i.test(args) && !/--(?:what-if|noop)\b/i.test(args)) add('caution', GONE);
+    if (n === 'msiexec' && /[/-](?:x|uninstall)\b/i.test(args)) add('caution', GONE);
+    if (n === 'schtasks' && /[/-]create\b/i.test(args) && /[/-]sc\s+["']?on(?:logon|start)\b/i.test(args)) add('caution', LATER);
+    if (n === 'reg' && /^add\b/i.test(args) && RUN_KEY.test(args)) add('caution', LATER);
+    if (n === 'sc.exe' && /(?:^|\s)config\s+\S+.*\bstart=\s*["']?disabled\b/i.test(args)) add('caution', HALT);
+    if (n === 'netsh' && /advfirewall\s+firewall\s+add\s+rule\b/i.test(args) && /\bdir=in\b/i.test(args) && /\baction=allow\b/i.test(args) && !/\bremoteip=(?!any\b)/i.test(args)) add('caution', OPEN);
+    const saved = netCopy(n, args);
+    if (saved && !/^(?:-|nul|\/dev\/null)$/i.test(saved)) add('caution', OVER);
+    if (n === 'logoff' || (n === 'shutdown' && /[/-]l\b/i.test(args))) add('caution', '保存していない作業は消えます');
     if (n === 'shutdown' && /[/-][srp]\b/i.test(args)) add('caution', '保存していない作業は消えます');
     if (n === 'taskkill') add('caution', 'そのアプリで保存していない作業は消えます');
     if (n === 'robocopy' && /[/-]mir\b|[/-]purge\b/i.test(args) && !/[/-]l\b/i.test(args)) add('danger', `コピー元にないファイルは、コピー先から消えます。先に ${q('/L')} を付けて動かすと、何が起きるかを確かめられます`);
@@ -166,6 +197,7 @@
       }
       if (n === 'set-netfirewallprofile' && /^(?:\$?false)$/i.test(text(val(c, 'Enabled')) || a.textOf(val(c, 'Enabled')))) add('danger', x, 'ファイアウォールが切れて、外からの通信を防げなくなります');
       if (/^(?:set|new|remove|clear)-itemproperty$/.test(n) && /^(?:HK\w+:|Registry::)/i.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('caution', x, 'レジストリの値を変えます。値を間違えると Windows やアプリが動かなくなることがあります。先に今の値をメモしておくと安心です');
+      if (/^(?:set|new)-itemproperty$/.test(n) && RUN_KEY.test(text(val(c, 'Path', 'LiteralPath')) || '')) add('caution', x, LATER);
       // 登録したタスクが、あとで動かすもの
       if (n === 'new-scheduledtaskaction') later(root.CmdletShellCall.ofTask(c, a), x);
       if (/^(?:invoke-command|start-job|start-threadjob)$/.test(n) && c.bind.get('FilePath')) add('caution', x, HIDDEN);
@@ -251,10 +283,14 @@
         if (HIVE.test(path)) add('caution', x, `同じ名前のキーがあると、中の値を消して作り直します。元に戻せません`);
         else if (!/^(?:directory|junction|symboliclink|hardlink)$/i.test(text(val(c, 'ItemType')) || '') && !c.builtIn) add('caution', x, `同じ名前のファイルがあると、中身が消えます。元に戻せません`);
       }
+      if (n === 'set-service' && /^disabled$/i.test(text(val(c, 'StartupType')) || '')) add('caution', x, HALT);
+      if ((n === 'new-scheduledtasktrigger' || n === 'new-jobtrigger') && (has(c, 'AtLogOn') || has(c, 'AtStartup'))) add('caution', x, LATER);
+      // 書かなければ、外からの通信を通す規則になる
+      if (n === 'new-netfirewallrule' && !/^outbound$/i.test(text(val(c, 'Direction')) || '') && !/^(?:block|notconfigured)$/i.test(text(val(c, 'Action')) || '') && !/^false$/i.test(text(val(c, 'Enabled')) || '') && /^(?:any)?$/i.test(val(c, 'RemoteAddress') ? text(val(c, 'RemoteAddress')) || '…' : '')) add('caution', x, OPEN);
       if (n === 'enable-psremoting') add('caution', x, 'ほかのパソコンから、このパソコンを操作できるようになります。ファイアウォールの設定も変わります');
       if (n === 'add-localgroupmember' && (admin(val(c, 'Group')) || admin(val(c, 'SID')))) add('caution', x, '管理者の権限を渡します。パソコンのすべてを変えられるようになるので、相手が合っているかを確かめてください');
       if (/^disable-windowsoptionalfeature$|^uninstall-windowsfeature$/.test(n)) add('caution', x, 'その機能を使っているアプリが動かなくなることがあります。戻すときは、有効にし直して、再起動が要ることもあります');
-      if (/^(?:uninstall-package|remove-appxpackage)$/.test(n) || (n === 'remove-appxprovisionedpackage' && has(c, 'AllUsers'))) add('caution', x, 'アプリが消えます。アプリの設定やデータも、消えることがあります');
+      if (/^(?:uninstall-package|remove-appxpackage)$/.test(n) || (n === 'remove-appxprovisionedpackage' && has(c, 'AllUsers'))) add('caution', x, GONE);
       if (/^(?:remove-ciminstance|remove-wmiobject|remove-netipaddress|remove-netroute)$/.test(n)) add('caution', x, /^remove-net/.test(n) ? 'ネットワークにつながらなくなることがあります。先に今の設定をメモしておくと安心です' : `消したものは、元に戻せません`);
     }
     function same(c, name, x) {
@@ -281,7 +317,7 @@
       const said = c.at === 1 && first.type === 'cmdexpr' ? a.guess(first.expr) : null;
       const from = c.pipe.elems.slice(0, c.at).map((e) => a.byNode.get(e)).find(Boolean);
       const known = typeof said === 'string';
-      return { said: known ? [said] : [], unsaid: !known, far: Boolean(from) && /^(?:nc|ncat)(?:\.exe)?$/i.test(from.name), net: Boolean(from) && /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name) };
+      return { said: known ? [said] : [], unsaid: !known, far: Boolean(from) && /^(?:nc|ncat)(?:\.exe)?$/i.test(from.name), net: Boolean(from) && (/^wsl(?:\.exe)?$/i.test(from.name) && /\b(?:curl|wget)\s/.test(a.textOf(from.node)) || /^(?:invoke-webrequest|invoke-restmethod|curl(?:\.exe)?|wget(?:\.exe)?)$/i.test(from.name)) };
     }
     // wsl に渡す 1 語。$c に入れた 'rm -rf a' は、1 語のまま渡る
     function wslWord(y, k) {
@@ -476,6 +512,39 @@
         if (p) same({ pipe: p.pipe, at: p.at + 1 }, text(x.target), x);
       }
     });
+    // 手前で取ってきたファイルを、そのまま動かすもの。中身が分からないことの注意の代わりに出す
+    function fromNet() {
+      const keyOf = (t) => (t ? t.replace(/^(["'])([\s\S]*)\1$/, '$2').replace(/\//g, '\\').replace(/^\.\\/, '').toLowerCase() : '');
+      const say = (v) => (v ? a.guess(v) ?? text(v) ?? a.textOf(v) : '');
+      const last = (url) => (/^https?:\/\//i.test(url) ? url.replace(/[?#].*$/, '').replace(/^.*\//, '') : '');
+      const got = []; // { key, at, dir }
+      const keep = (name, at, dir = false) => { if (keyOf(name)) got.push({ key: keyOf(name), at, dir }); };
+      const words = (c) => c.node.args.map(say);
+      for (const c of a.commands) {
+        const n = c.name.toLowerCase();
+        if (/^invoke-(?:webrequest|restmethod)$/.test(n) && c.bind) keep(say(val(c, 'OutFile')), c.node.end);
+        else if (n === 'start-bitstransfer') keep(val(c, 'Destination') ? say(val(c, 'Destination')) : last(say(val(c, 'Source'))), c.node.end);
+        else if (c.kind === 'native') keep(netCopy(c.native.name, words(c).join(' ')), c.node.end);
+        // 取ってきた zip を展開した所
+        else if (n === 'expand-archive' && got.some((g) => g.at <= c.node.start && !g.dir && g.key === keyOf(say(val(c, 'Path', 'LiteralPath'))))) keep(val(c, 'DestinationPath') ? say(val(c, 'DestinationPath')) : say(val(c, 'Path', 'LiteralPath')).replace(/\.zip$/i, ''), c.node.end, true);
+      }
+      walk(a.ast, (x) => { if (Array.isArray(x.args) && x.name && /^downloadfile(?:async|taskasync)?$/i.test(x.name.value || '') && x.args[1]) keep(say(x.args[1]), x.end); });
+      if (!got.length) return;
+      const from = (t, at) => { const k = keyOf(t); return Boolean(k) && got.some((g) => g.at <= at && (g.dir ? k.startsWith(`${g.key}\\`) : g.key === k)); };
+      for (const c of a.commands) {
+        const n = c.name.toLowerCase();
+        const list = [];
+        if (c.nameNode && !/^(?:cmdlet|function|block)$/.test(c.kind)) list.push(say(c.nameNode));
+        if (/^(?:start-process|invoke-command|start-job)$/.test(n)) list.push(say(val(c, 'FilePath')));
+        if (/^(?:invoke-item|add-appxpackage)$/.test(n)) list.push(say(val(c, 'Path', 'LiteralPath')));
+        if (n === 'import-module') list.push(say(val(c, 'Name')));
+        if (c.kind === 'native' && /^(?:cmd|powershell|pwsh|bash|sh|wsl|python3?|py|node|perl|ruby|[wc]script|mshta|msiexec|regsvr32|rundll32)$/.test(c.native.name)) list.push(...words(c));
+        const hit = list.find((t) => t && from(t, c.node.start));
+        if (!hit) continue;
+        for (let k = out.length - 1; k >= 0; k--) if ((out[k].text === HIDDEN || /に何が入っているかで、動くコマンドが変わります/.test(out[k].text)) && out[k].start >= c.node.start && out[k].end <= c.node.end) out.splice(k, 1);
+        add('caution', c.node, /\.(?:exe|msi|msix\w*|appx\w*|dll|scr|com|cpl)$/i.test(hit) ? APP_FROM_NET : FROM_NET);
+      }
+    }
     // 条件の中に書いてあるか
     function cond(e) {
       let hit = false;
@@ -502,6 +571,7 @@
       if (x.type !== 'if') return;
       for (const c of x.clauses) { const p = c.cond.inner; if (p && p.type === 'assign' && p.op === '=' && p.right.type === 'pipeline' && only(p.right) && literal(only(p.right)) !== null) add('pitfall', p, `${q('=')} は、比べるのではなく、値を入れる記号です。比べるなら ${q('-eq')} を使います`); }
     });
+    fromNet();
     for (const s of a.tree.seven) add('pitfall', s, `${s.text}${/\u0002$/.test(s.text) ? ' ' : ''}は、PowerShell 7 だけで使えます。Windows PowerShell 5.1 では${s.plain ? '、エラーにならずに、バッククォートの後ろの文字がそのまま出ます' : 'エラーになります'}`);
     for (const t of a.tree.traps) add('pitfall', t, t.message || t.text);
     const hidden = root.ShellScan.hiddenIn(src, 'PowerShell ');

