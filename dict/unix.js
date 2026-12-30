@@ -81,7 +81,7 @@ diff | r | 2 つのファイルの違いを行ごとに表示する | v:-U -I --
 cmp | r | 2 つのファイルを 1 バイトずつ比べて、最初に違う所を表示する | v:-n --bytes
 comm | r | 並べ替え済みの 2 つのファイルを比べて、片方だけにある行と、両方にある行を 3 列で表示する
 patch | c | diff で作った違い（パッチ）を、ファイルに当てはめる | t:-R --reverse=逆向きに当てはめる（当てたパッチを取り消す） | m:--dry-run | v:-p --strip -i --input -d --directory -o --output
-split | c | 1 つのファイルをいくつかのファイルに分ける | v:-l --lines -b --bytes -n --number -a --suffix-length -C --line-bytes --additional-suffix
+split | c | 1 つのファイルをいくつかのファイルに分ける | n:--filter | v:-l --lines -b --bytes -n --number -a --suffix-length -C --line-bytes --additional-suffix --filter
 factor | r | 数を素因数分解する
 seq | r | 続いた数を、1 行に 1 つずつ表示する | v:-s --separator -f --format
 rev | r | 各行の文字を逆の順にする
@@ -482,7 +482,7 @@ git | rmm | ファイルの変更を記録（コミット）し、前の状態�
  show-ref | r | ブランチやタグが指すコミットの番号を一覧で表示する | t:--verify=名前を省かずに書いたものだけを調べる
  merge-base | r | 2 つのブランチが分かれた所のコミットを調べる
  rev-list | r | コミットの番号を新しい順に一覧で表示する | t:--reverse=古い順に表示する | v:--since --after --until --before -n --max-count --glob --exclude --skip --author --grep --committer --min-parents --max-parents
- ls-remote | r | リモートにあるブランチとタグの一覧を、取ってこずに表示する | v:--sort --upload-pack
+ ls-remote | r | リモートにあるブランチとタグの一覧を、取ってこずに表示する | m:--upload-pack | v:--sort --upload-pack
  check-ignore | r | .gitignore で無視しているファイルかを調べる
  count-objects | r | Git が保存しているものの数と、使っている量を表示する
  reflog | rmm | ブランチの位置が変わった記録を表示する（消したコミットを探すときに使う） | +r:status show list ls info get view inspect search version check validate verify diff logs log describe outdated which snapshots stats sources services dump export | +c:delete | v:-n --max-count --date --expire
@@ -1888,7 +1888,7 @@ aa-complain | c | AppArmor の制限を、記録するだけにする | v:-d --d
 fail2ban-client | cmm | fail2ban（ログインに何度も失敗する相手の通信を止める仕組み）の状態を調べたり、設定を変えたりする | rmm:-t --test | +r:status get version | +c:start stop restart reload add set | v:-c
 gpg-agent | c | GPG の鍵のパスワードを、しばらく覚えておくプログラムを動かす | v:--default-cache-ttl
 fzf | r | 受け取った行の一覧から、文字を打って絞り込みながら選ぶ | t:--reverse=上から並べる | v:-q --query --preview --height -f --filter -d --delimiter -n --nth
-bat=batcat | r | ファイルの中身を、行番号と色を付けて表示する | v:-l --language -r --line-range --paging --style --theme -H --highlight-line
+bat=batcat | r | ファイルの中身を、行番号と色を付けて表示する | m:--pager | v:-l --language -r --line-range --paging --pager --style --theme -H --highlight-line
 entr | mnn | 一覧で受け取ったファイルが変わるたびに、コマンドを実行する
 dc | rmm | 数を先に書く順番（逆ポーランド記法）の式を計算して、結果を表示する | m:-f --file | v:-e --expression -f --file
 units | r | 長さや重さなどを、別の単位に換算する
@@ -2131,7 +2131,7 @@ duf | r | ディスクの使用量と空きを見やすい表で表示する（d
 dust | r | どのフォルダーが大きいかを棒の図で表示する（du の代わり） | t:-r --reverse=逆の順（大きいものや、あとの文字から先）に並べる | v:-d --depth -n --number-of-lines
 btop | r | CPU、メモリ、ネットワーク、プロセスの様子を、図で見る（q で終わる）
 glances | r | CPU、メモリ、ディスク、ネットワークの様子を、1 つの画面で見る（q で終わる） | v:-t --time
-ag | r | フォルダーの中のファイルから、パターンに合う行を、とても速く探す | v:-g -A --after -B --before -C --context
+ag | r | フォルダーの中のファイルから、パターンに合う行を、とても速く探す | m:--pager | v:-g -A --after -B --before -C --context --pager
 flatpak | rmm | どの Linux でも同じように動く形のアプリ（Flatpak）を、入れたり、動かしたり、消したりする
  install | c | アプリを入れる
  uninstall=remove | c | アプリを消す
@@ -2151,7 +2151,7 @@ flatpak | rmm | どの Linux でも同じように動く形のアプリ（Flatpa
  repair | c | 入っているアプリが壊れていないかを調べて、直す | r:--dry-run
  mask | rcc | アプリを新しくしないようにする
 zoxide | rmm | よく行くフォルダーを覚えて、名前の一部だけで移れるようにする | +r:version | +c:remove add import | v:--exclude --cmd --hook
-hyperfine | m | コマンドを何回も動かして、かかる時間を比べる | v:-w --warmup -r --runs -p --prepare --export-markdown
+hyperfine | m | コマンドを何回も動かして、かかる時間を比べる | v:-w --warmup -r --runs -p --prepare -s --setup -c --cleanup --export-markdown
 tldr | r | コマンドの使い方を例だけの短い説明で表示する | c:-u --update=手元の説明を新しくする
 direnv | rmm | フォルダーに入ったときに、そこの .envrc に書いた環境変数を読み込む | +r:status version export | +c:reload allow deny
 yq | r | YAML から、決めた所を取り出す。書き換えることもできる | c:-i --inplace=結果で、元のファイルを書き換える | v:-o --output-format -p --input-format
@@ -2359,7 +2359,7 @@ gem | rmm | Ruby のパッケージ（gem）を、入れたり、調べたり、
 bundle=bundler | cmm | Gemfile に書いた Ruby のパッケージをまとめて入れる。入れたものを使ってコマンドも動かせる | +r:show list info version check outdated | +c:remove add install update init up clean | v:--path -j --jobs
 composer | rmm | PHP のパッケージを入れたり、新しくしたり、消したりする | +r:status show list search version check validate outdated | +c:create remove install update upgrade init
 valgrind | n | プログラムを動かしながら、メモリの使い方の誤りを探す | c:--log-file=結果を {v} に書き込む | v:--leak-check --tool --track-origins --log-file
-ansible | m | いくつものパソコンで、同じ操作をまとめてする | t:-C --check=実際には変えずに、どうなるかだけを調べる | m:--list-hosts -C --check | v:-m --module-name -a --args -i --inventory -u --user -e --extra-vars -l --limit -f --forks --private-key --key-file --vault-password-file
+ansible | m | いくつものパソコンで、同じ操作をまとめてする | t:-C --check=実際には変えずに、どうなるかだけを調べる | r:--list-hosts -C --check | v:-m --module-name -a --args -i --inventory -u --user -e --extra-vars -l --limit -f --forks --private-key --key-file --vault-password-file
 ansible-playbook | c | 手順書（プレイブック）に書いたとおりに、いくつものパソコンを設定する | t:-C --check=実際には変えずに、どうなるかだけを調べる | r:--list-tasks --list-hosts --syntax-check -C --check | v:-t --tags --skip-tags --start-at-task -i --inventory -u --user -e --extra-vars -l --limit -f --forks --private-key --key-file --vault-password-file
 ansible-vault | rmm | Ansible で使う、パスワードなどを書いたファイルを暗号化する | +r:view version | +c:create | v:--vault-password-file
 ansible-galaxy | cmm | Ansible の部品を取ってくる | +r:list info search version | +c:delete remove install init import | v:-r --role-file -p --roles-path
@@ -2428,15 +2428,15 @@ borg | rmm | 同じ中身を 1 つにまとめて、変わった分だけバッ�
  init | c | バックアップの置き場所（リポジトリ）を作る | v:--lock-wait --rsh -e --encryption
  create | c | バックアップを取る | r:-n --dry-run | v:--lock-wait --rsh -e --exclude -C --compression --exclude-from
  extract | c | バックアップの中身を、今いるフォルダーに取り出す | r:-n --dry-run | v:--lock-wait --rsh --strip-components -e --exclude
- list | r | バックアップの一覧を表示する | v:--lock-wait --rsh --format --last
- info | r | バックアップの大きさなどを表示する | v:--lock-wait --rsh
+ list | r | バックアップの一覧を表示する | m:--rsh | v:--lock-wait --rsh --format --last
+ info | r | バックアップの大きさなどを表示する | m:--rsh | v:--lock-wait --rsh
  prune | c | 古いバックアップを、残す数を決めて消す | r:-n --dry-run | v:--lock-wait --rsh -d --keep-daily -w --keep-weekly -m --keep-monthly -y --keep-yearly -H --keep-hourly --keep-last --keep-within -a --glob-archives -P --prefix
  delete | c | バックアップを消す | r:-n --dry-run | v:--lock-wait --rsh
  compact | c | 消したバックアップの分の場所を空ける | v:--lock-wait --rsh
- check | r | バックアップが壊れていないかを確かめる | c:--repair=壊れている所を直す | v:--lock-wait --rsh
+ check | r | バックアップが壊れていないかを確かめる | c:--repair=壊れている所を直す | m:--rsh | v:--lock-wait --rsh
  mount | c | バックアップを、ファイルとして見られるようにマウントする | v:--lock-wait --rsh
  umount | c | マウントしたバックアップを外す
- diff | r | 2 つのバックアップの違いを表示する | v:--lock-wait --rsh
+ diff | r | 2 つのバックアップの違いを表示する | m:--rsh | v:--lock-wait --rsh
  rename | c | バックアップの名前を変える | v:--lock-wait --rsh
  break-lock | c | 前の処理が残した、置き場所のロックを外す（ほかに使っていないときだけ） | v:--lock-wait --rsh
 notify-send | r | デスクトップに、お知らせを出す | v:-u --urgency -t --expire-time -i --icon -a --app-name -c --category
