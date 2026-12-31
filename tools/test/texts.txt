@@ -7135,3 +7135,61 @@ caution: 接続先が合っているか、先に `kubectl config current-context
 - Linux のシェル（bash）で、次のコマンドを動かす
   - `ansible all -m cron -a "name=x job=reboot"` で、いくつものパソコンで、同じ操作をまとめてする
 caution: パソコンが再起動して、使っている人の作業も途中で切れます。先に `who` で、使っている人がいないかを確かめてください
+
+# bash -c 'gh --squash --auto pr merge 1'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `gh --squash --auto pr merge 1` で、プルリクエストを取り込む
+
+# bash -c 'gh pr --squash merge 1'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `gh pr --squash merge 1` は、`--squash` をサブコマンドより前に書くと、すぐ後ろの `merge` が値として読み飛ばされるので、エラーになり、何もしない（`merge` のあとに書く）
+
+# bash -c 'gh repo delete o/r -h'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `gh repo delete o/r -h` で、使い方や版を表示する
+
+# bash -c 'npm publish --dry-run=false'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `npm publish --dry-run=false` で、今いるフォルダーのパッケージを、誰でも使えるように公開する
+caution: 公開すると、誰でも見られるようになり、同じ版の番号は、消しても、もう使えません。先に `--dry-run` を付けて、入るファイルを確かめてください
+
+# bash -c 'npm publ'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `npm publ` で、今いるフォルダーのパッケージを、誰でも使えるように公開する
+caution: 公開すると、誰でも見られるようになり、同じ版の番号は、消しても、もう使えません。先に `--dry-run` を付けて、入るファイルを確かめてください
+
+# bash -c 'npm publish -h'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `npm publish -h` で、使い方や版を表示する
+
+# bash -c 'bun --cwd app install'
+[maybe]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `bun --cwd app install` で、JavaScript や TypeScript を動かす。パッケージを入れることもできる
+
+# bash -c 'docker --connection x rm y'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `docker --connection x rm y` は、`docker` に `--connection` というオプションはないので、エラーになり、何もしない（`podman` のオプション）
+
+# bash -c 'docker compose -v down'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `docker compose -v down` で、コンテナを止めて消す。ネットワークも消す
+
+# bash -c 'rclone sync a b --dry-run=false'
+[maybe]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `rclone sync a b --dry-run=false` で、S3 や Google ドライブなどのクラウドのストレージと、ファイルをやり取りする
+danger: コピー元にないファイルはコピー先から消えます。先に `--dry-run` を付けて、何が消えるか確かめてください
+
+# bash -c 'git clean -fdxh'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `git clean -fdxh` で、使い方や版を表示する

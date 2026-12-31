@@ -546,7 +546,7 @@ git | rmm | ファイルの変更を記録（コミット）し、前の状態�
  lfs | rmm | 大きなファイルを別の場所に置いて管理する（Git LFS） | +r:status version logs | +c:install uninstall update push pull
  archive | r | コミットの時のファイルを 1 つのファイルにまとめる | c:-o --output={v} に書き込む | v:-o --output --format --prefix --remote --add-file --mtime
  shortlog | r | コミットの履歴を作者ごとにまとめて表示する | v:--group --glob --exclude --skip --author --grep --since --after --until --before --committer --min-parents --max-parents
-docker=podman,nerdctl | rmm | コンテナ（アプリを動かすための、分けられた環境）を、作ったり、動かしたり、止めたりする | v:-H --host -c --context --connection --url
+docker=podman,nerdctl | rmm | コンテナ（アプリを動かすための、分けられた環境）を、作ったり、動かしたり、止めたりする | v:-H --host -c --context --connection --url -n --namespace
  run | c | イメージから新しいコンテナを作って、動かす | v:--name -p --publish -v --volume -e --env -w --workdir -u --user --network --restart --env-file --entrypoint -h --hostname -m --memory --cpus --mount -l --label --link --add-host --pull --platform --cap-add --gpus --shm-size -a --attach --blkio-weight --cap-drop --cgroup-parent --cidfile --cpu-shares --cpuset-cpus --cpu-period --cpu-quota --detach-keys --device --device-read-bps --device-write-bps --device-read-iops --device-write-iops --dns --dns-search --dns-option --domainname --expose --group-add --ip --ip6 --ipc --label-file --log-driver --log-opt --mac-address --memory-reservation --memory-swap --memory-swappiness --network-alias --oom-score-adj --pid --pids-limit --security-opt --stop-signal --stop-timeout --storage-opt --sysctl --tmpfs --ulimit --userns --uts --volume-driver --volumes-from
  exec | mmn | 動いているコンテナの中で、コマンドを実行する | v:-u --user -e --env -w --workdir
  ps | r | コンテナの一覧を表示する（指定しないと、動いているものだけ） | v:-f --filter -n --last --format
@@ -2356,7 +2356,7 @@ conda=mamba | rmm | Python などのパッケージを入れる。ほかと分�
 pyenv=rbenv | rmm | Python や Ruby の、いくつもの版を切り替えて使う | +r:version which | +c:install uninstall update
 nvm | rmm | Node.js の、いくつもの版を切り替えて使う | +r:list ls version which | +c:install uninstall
 gem | rmm | Ruby のパッケージ（gem）を、入れたり、調べたり、消したりする | +r:list info search version check outdated which sources | +c:install uninstall update build push up clean | v:-v --version
-bundle=bundler | cmm | Gemfile に書いた Ruby のパッケージをまとめて入れる。入れたものを使ってコマンドも動かせる | +r:show list info version check outdated | +c:remove add install update init up clean | v:--path -j --jobs
+bundle=bundler | cmm | Gemfile に書いた Ruby のパッケージをまとめて入れる。入れたものを使ってコマンドも動かせる | c:--path={v} に入れる | c:-j --jobs=同時に {v} 個まで入れる | +r:show list info version check outdated | +c:remove add install update init up clean | v:--path -j --jobs
 composer | rmm | PHP のパッケージを入れたり、新しくしたり、消したりする | +r:status show list search version check validate outdated | +c:create remove install update upgrade init
 valgrind | n | プログラムを動かしながら、メモリの使い方の誤りを探す | c:--log-file=結果を {v} に書き込む | v:--leak-check --tool --track-origins --log-file
 ansible | m | いくつものパソコンで、同じ操作をまとめてする | t:-C --check=実際には変えずに、どうなるかだけを調べる | r:--list-hosts -C --check | v:-m --module-name -a --args -i --inventory -u --user -e --extra-vars -l --limit -f --forks --private-key --key-file --vault-password-file

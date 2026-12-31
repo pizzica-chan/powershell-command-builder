@@ -59,7 +59,7 @@
     // 中のコマンドより前に書いたオプションは、値を取るかがコマンドごとに違うので、Linux 版と同じ読み取り（command-info.js）の結果を使う
     const last = info.items.filter((i) => i.type === 'sub').pop();
     const cut = last ? words.indexOf(last.word) : -1;
-    if (cut > 0) {
+    if (cut >= 0) {
       let kid = row;
       for (const s of info.path) kid = kid && kid.kids.get(s.name);
       if (kid) {
@@ -96,7 +96,14 @@
         if (takes) break;
       }
     }
-    return { row: at, opts, args };
+    // npm の --dry は --dry-run、--dry-run=false は付けないのと同じ。--dry-run false の false は、引数ではない
+    const said = info.items.filter((i) => i.type === 'opt');
+    const of = (/** @type {any} */ o) => said.find((i) => i.word === o.word && (i.name === o.name || said.filter((j) => j.word === o.word).length === 1));
+    return {
+      row: at,
+      opts: opts.filter((o) => !(of(o) || {}).off && !(of(o) || {}).undone && !/^false$/i.test(o.value || '')).map((o) => ({ ...o, name: (of(o) || {}).full || o.name })),
+      args: args.filter((w) => !said.some((i) => i.apart && w.start > i.start && w.end <= i.end)),
+    };
   }
   const worst = (list) => list.reduce((x, y) => (RANK[y] > RANK[x] ? y : x));
 
@@ -165,7 +172,7 @@
       words = [...loose.flatMap((x) => (top.valued.has(x.value) && rest.length ? [x, rest.shift()] : [x])), ...rest];
     }
     const { row, opts, args } = split(top, words, info);
-    if (opts.some((o) => /^--(?:help|version)$/.test(o.name))) return { level: 'read', text: `${code} で、使い方や版を表示する` };
+    if (info.spec ? root.CommandDict.onlyTells(info) : opts.some((o) => /^--(?:help|version)$/.test(o.name))) return { level: 'read', text: `${code} で、使い方や版を表示する` };
     // xargs は、読んだ値を、引数に足す
     const n = Math.min(args.length + (c.parent && /^(?:xargs|parallel)$/.test(c.parent.info.name || '') ? 1 : 0), 2);
     const base = (args.length && row.verbs.get(args[0].value)) || row.level[n];
