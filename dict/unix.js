@@ -1319,7 +1319,7 @@ ethtool | r | ネットワークインターフェース（通信の出入り口
 nmcli | rmm | NetworkManager で、ネットワークの設定を表示する。または、変える | v:-f --fields
  general=g | rmm | 全体の状態を表示する | +r:status version log
  networking=n | rmm | ネットワーク全体を使えるかを表示する。または、使えるようにするか止める | +r:status show list ls info get view inspect search version check validate verify diff logs log describe outdated which snapshots stats sources services dump export
- radio=r | rmr | 無線の状態を表示する。または、入れるか切る | +r:status show list ls info get view inspect search version check validate verify diff logs log describe outdated which snapshots stats sources services dump export
+ radio=r | rmm | 無線の状態を表示する。または、入れるか切る | +r:status show list ls info get view inspect search version check validate verify diff logs log describe outdated which snapshots stats sources services dump export
  connection=con,c | rmm | 接続の設定を表示する。または、変える
   show=s | r | 接続の設定の一覧を表示する
   up | c | 接続を始める

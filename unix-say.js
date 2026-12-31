@@ -67,7 +67,8 @@
         else args.push(w);
         continue;
       }
-      if (v === '--') { end = true; continue; }
+      // find は、-- のあとにも -delete などの条件を書く
+      if (v === '--') { end = row.names[0] !== 'find'; continue; }
       const colon = /^-\w+:/.exec(v);
       if (colon && at.known.has(colon[0])) { opts.push({ name: colon[0], value: v.slice(colon[0].length), word: w }); continue; }
       const eq = /^(--?[^=]+)=([\s\S]*)$/.exec(v);
@@ -170,8 +171,23 @@
     // 中のコマンドで決まるもの。中が読めなければ、決められない
     if (level === 'inner') level = info.nested.length ? 'read' : 'maybe';
     if (RANK[level] < RANK.maybe && hidden(c, src, args, row)) level = 'maybe';
+    level = started(c, level, said);
     const sum = own && own[1] ? own[1] : row.sum;
     return { level, text: `${code} で、${[sum, ...said].filter(Boolean).join('。')}` };
+  }
+  // borg --rsh=x のように、途中で動かすプログラムで決まるもの。どれを動かすかは、注意と同じ所（risk-rules.js の programs）から読む
+  function started(c, level, said) {
+    const { node, info } = c;
+    if (root.CommandDict.trialOf(info)) return level;
+    for (const { written, text, edits, same } of root.RiskRules.programs({ name: info.name, info, node, sub: info.path.map((s) => s.name).join(' '), words: info.operands.map((o) => o.word) })) {
+      // エディターは、書き換えるときだけ動く。ssh は、つなぐために使うだけ
+      if (!same && (level === 'change' || edits || /^\s*(?:\S*\/)?(?:ssh|rsh)(?:\s|$)/.test(text))) continue;
+      const own = explain(text);
+      const inner = own.error ? 'maybe' : own.level;
+      if (same) level = inner;
+      else if (RANK[inner] >= RANK.maybe && RANK[inner] > RANK[level]) { level = inner; said.push(`途中で ${clip(written)} を動かす`); }
+    }
+    return level;
   }
   // 環境変数で、別のプログラムを動かすもの（PAGER=x git log）
   const HOOK = /^(?:\w*PAGER|\w*EDITOR|VISUAL|LESSOPEN|LESSCLOSE|GIT_(?:SSH|SSH_COMMAND|EXTERNAL_DIFF|ASKPASS|PROXY_COMMAND)|KUBECTL_EXTERNAL_DIFF|SSH_ASKPASS|RSYNC_RSH|TAR_OPTIONS|LD_PRELOAD|BASH_ENV|ENV|PERL5OPT|PYTHONSTARTUP|NODE_OPTIONS)$/;

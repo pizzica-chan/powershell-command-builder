@@ -991,6 +991,7 @@
     // 構文の誤りがあって、読めない所があれば、変更は見つからないとは言えない
     if (out.effect && /^(?:read|shell)$/.test(out.effect.level) && a.tree.errors.length) out.effect = null;
     if (root.CmdletDanger) out.warnings = root.CmdletDanger.check(out);
+    out.effect = root.RiskRules.doubt(out.effect, out.warnings.filter((w) => !w.idle));
     return out;
   }
 

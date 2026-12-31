@@ -561,7 +561,7 @@
       for (let v of names) {
         while (v && v.type === 'cast') v = v.child;
         if (!v || v.type !== 'var' || v.scope) continue;
-        if (/^(?:home|pid|host|pshome|shellid|executioncontext|true|false|psversiontable|psculture|psuiculture)$/i.test(v.name)) add('danger', v, `${q(`$${v.name}`)} は PowerShell がはじめから使っている変数で、中身を変えられません。ここでエラーになります。別の名前にします`);
+        if (/^(?:home|pid|host|pshome|shellid|executioncontext|true|false|psversiontable|psculture|psuiculture)$/i.test(v.name)) { add('danger', v, `${q(`$${v.name}`)} は PowerShell がはじめから使っている変数で、中身を変えられません。ここでエラーになります。別の名前にします`); out[out.length - 1].idle = true; }
         else if (/^(?:psedition|iswindows|islinux|ismacos|iscoreclr|enabledexperimentalfeatures)$/i.test(v.name)) add('pitfall', v, `${q(`$${v.name}`)} は、PowerShell 7 でははじめからある変数で、中身を変えられず、エラーになります。別の名前にします`);
         else if (/^(?:input|args|matches|event|sender|this|_|psitem|error)$/i.test(v.name) && x.type !== 'parameter') add('pitfall', v, `${q(`$${v.name}`)} は PowerShell が自動で値を入れる変数なので、入れた値が途中で変わったり、使えなかったりします。別の名前にすると確かです`);
       }
@@ -577,11 +577,11 @@
     const hidden = root.ShellScan.hiddenIn(src, 'PowerShell ');
     if (hidden) out.push(hidden);
 
-    // 呼び出していない関数や、変数に入れただけの { } の中の操作は、この入力だけでは動かない
+    // 呼び出していない関数や、変数に入れただけの { } の中の操作は、この入力だけでは動かない。idle は、動かないので、変更が起きるかの判定（explain.js）に入れない印
     const idle = [...[...a.funcs.values()].filter((f) => f.body).map((f) => [f, f.body, `関数 ${q(f.name)} を動かしたときの注意です`]), ...[...a.stored].map((b) => [b, b, '{ } の中を動かしたときの注意です'])].filter(([x]) => !a.effect.entered.has(x));
     for (const w of out) {
       const f = w.level !== 'pitfall' && idle.find(([, x]) => x.start <= w.start && w.end <= x.end);
-      if (f) w.text += `（${f[2]}。この入力では、まだ動きません）`;
+      if (f) Object.assign(w, { text: `${w.text}（${f[2]}。この入力では、まだ動きません）`, idle: true });
     }
 
     // 同じ文は 1 回だけ。ほかの場所は also に入れる。重いものから出す

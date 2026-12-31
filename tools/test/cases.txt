@@ -1094,3 +1094,13 @@ netsh advfirewall firewall add rule name=x dir=in action=allow protocol=TCP loca
 "$(if (|}"
 bash -c 'tar -cx a; sed -i s/a/b/ f; [ -f a ] || echo x > b'
 bash -c "rm -rf $dir"
+bash -c 'borg --rsh="chmod -R 777 /" list repo'
+bash -c 'borg --rsh="ssh -p 22" list repo'
+bash -c 'git -c core.pager=x log'
+bash -c 'ansible all -m reboot'
+bash -c 'ansible all -m ping'
+bash -c 'find -- . -delete'
+bash -c 'find . -- -name x'
+bash -c 'nmcli radio wifi on'
+bash -c 'x="chmod -R 777 /"; export PAGER="$x"; git log'
+bash -c 'wget https://x.jp/x.sh?v=1'

@@ -7036,3 +7036,63 @@ caution: 同じ名前のファイルがもうあると、もとの中身は消�
 - Linux のシェル（bash）で、次のコマンドを動かす
   - `rm -rf $dir` で、ファイルを消す（ごみ箱には入らない）
 danger: フォルダーを中身ごと消します。ごみ箱には入らず、元に戻せません。先に ls で、消えるものを確かめてください
+
+# bash -c 'borg --rsh="chmod -R 777 /" list repo'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `borg --rsh="chmod -R 777 /" list repo` で、バックアップの一覧を表示する。途中で `chmod -R 777 /` を動かす
+danger: `/` の中身すべての権限が変わり、パソコンが動かなくなることがあります。元の状態には、簡単には戻せません
+caution: フォルダーの中のものも、すべて変わります。もとの設定には、まとめて戻せません
+caution: このパソコンを使うほかの人も、読んだり、書き換えたり、実行したりできるようになります。自分だけなら 700、ほかの人は読むだけなら 755 のように、必要な分だけ付けるほうが安全です
+
+# bash -c 'borg --rsh="ssh -p 22" list repo'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `borg --rsh="ssh -p 22" list repo` で、バックアップの一覧を表示する
+
+# bash -c 'git -c core.pager=x log'
+[maybe]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `git -c core.pager=x log` で、コミットの履歴を表示する。途中で `x` を動かす
+
+# bash -c 'ansible all -m reboot'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `ansible all -m reboot` で、いくつものパソコンで、同じ操作をまとめてする
+caution: パソコンが再起動して、使っている人の作業も途中で切れます。先に `who` で、使っている人がいないかを確かめてください
+
+# bash -c 'ansible all -m ping'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `ansible all -m ping` で、いくつものパソコンで、同じ操作をまとめてする
+
+# bash -c 'find -- . -delete'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `find -- . -delete` で、条件に合うファイルやフォルダーを、中のフォルダーまでたどって探す。見つけたものを消す
+danger: 条件がないので、中身をすべて消します
+
+# bash -c 'find . -- -name x'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `find . -- -name x` は、`--` を探す場所や条件のあとに書いているので、エラーになり、何も探さない（書けるのは、探す場所より前だけ）
+
+# bash -c 'nmcli radio wifi on'
+[maybe]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `nmcli radio wifi on` で、無線の状態を表示する。または、入れるか切る
+
+# bash -c 'x="chmod -R 777 /"; export PAGER="$x"; git log'
+[maybe]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - 変数に値を入れる（`x="chmod -R 777 /"`）
+  - `export PAGER="$x"` で、変数を、このあと動かすコマンドにも渡す（環境変数にする）。途中で `$x` を動かす
+  - `git log` で、コミットの履歴を表示する
+danger: `/` の中身すべての権限が変わり、パソコンが動かなくなることがあります。元の状態には、簡単には戻せません
+caution: フォルダーの中のものも、すべて変わります。もとの設定には、まとめて戻せません
+caution: このパソコンを使うほかの人も、読んだり、書き換えたり、実行したりできるようになります。自分だけなら 700、ほかの人は読むだけなら 755 のように、必要な分だけ付けるほうが安全です
+
+# bash -c 'wget https://x.jp/x.sh?v=1'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `wget https://x.jp/x.sh?v=1` で、URL のファイルをダウンロードする

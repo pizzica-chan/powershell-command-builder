@@ -62,6 +62,8 @@ function lineOf(spec, names) {
   const two = all([...ARGS.map((x) => [...base, quote(x), 'y']), ...ARGS.slice(0, 5).map((x) => [...base, 'y', quote(x)])]);
   const sure = [none, one, two].filter(Boolean);
   const normal = [0, 1, 2].map((n) => [none, one, two][n] || sure[0] || 'maybe');
+  // 1 個のときに言葉で変わるなら、2 個でも変わりうる（nmcli radio off と nmcli radio wifi off）。試した言葉では、違いが出なかっただけ
+  if (normal[1] === 'maybe' && RANK[normal[2]] < RANK.maybe) normal[2] = 'maybe';
   // オプションごとに、付けたときの答え（引数が 0 個、1 個、2 個のとき）。付けないときと違うものだけを残す
   const marks = new Map();
   const loose = [];
