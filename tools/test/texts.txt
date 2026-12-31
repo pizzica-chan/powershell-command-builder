@@ -7096,3 +7096,42 @@ caution: このパソコンを使うほかの人も、読んだり、書き換�
 [change]
 - Linux のシェル（bash）で、次のコマンドを動かす
   - `wget https://x.jp/x.sh?v=1` で、URL のファイルをダウンロードする
+
+# bash -c 'gh --squash pr merge 1'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `gh --squash pr merge 1` は、`--squash` をサブコマンドより前に書くと、すぐ後ろの `pr` が値として読み飛ばされるので、エラーになり、何もしない（`merge` のあとに書く）
+
+# bash -c 'gh --hostname example.com repo delete o/r --yes'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `gh --hostname example.com repo delete o/r --yes` で、リポジトリを消す
+danger: 課題やプルリクエストも一緒に消えます
+
+# bash -c 'npm --prefix test uninstall x'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `npm --prefix test uninstall x` で、パッケージを消す
+
+# bash -c 'svn -m log commit'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `svn -m log commit` で、手元の変更をサーバーに送って記録する
+
+# bash -c 'kubectl --token x delete pod a'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `kubectl --token x delete pod a` で、Kubernetes にあるものを消す
+caution: 消したものは、元に戻せません。要るときは、作り直すことになります
+caution: 接続先が合っているか、先に `kubectl config current-context` で確かめてください
+
+# bash -c 'podman --connection x ps'
+[read]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `podman --connection x ps` で、コンテナの一覧を表示する（指定しないと、動いているものだけ）
+
+# bash -c 'ansible all -m cron -a "name=x job=reboot"'
+[change]
+- Linux のシェル（bash）で、次のコマンドを動かす
+  - `ansible all -m cron -a "name=x job=reboot"` で、いくつものパソコンで、同じ操作をまとめてする
+caution: パソコンが再起動して、使っている人の作業も途中で切れます。先に `who` で、使っている人がいないかを確かめてください

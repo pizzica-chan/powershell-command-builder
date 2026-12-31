@@ -546,7 +546,7 @@ git | rmm | ファイルの変更を記録（コミット）し、前の状態�
  lfs | rmm | 大きなファイルを別の場所に置いて管理する（Git LFS） | +r:status version logs | +c:install uninstall update push pull
  archive | r | コミットの時のファイルを 1 つのファイルにまとめる | c:-o --output={v} に書き込む | v:-o --output --format --prefix --remote --add-file --mtime
  shortlog | r | コミットの履歴を作者ごとにまとめて表示する | v:--group --glob --exclude --skip --author --grep --since --after --until --before --committer --min-parents --max-parents
-docker=podman,nerdctl | rmm | コンテナ（アプリを動かすための、分けられた環境）を、作ったり、動かしたり、止めたりする | v:-H --host -c --context
+docker=podman,nerdctl | rmm | コンテナ（アプリを動かすための、分けられた環境）を、作ったり、動かしたり、止めたりする | v:-H --host -c --context --connection --url
  run | c | イメージから新しいコンテナを作って、動かす | v:--name -p --publish -v --volume -e --env -w --workdir -u --user --network --restart --env-file --entrypoint -h --hostname -m --memory --cpus --mount -l --label --link --add-host --pull --platform --cap-add --gpus --shm-size -a --attach --blkio-weight --cap-drop --cgroup-parent --cidfile --cpu-shares --cpuset-cpus --cpu-period --cpu-quota --detach-keys --device --device-read-bps --device-write-bps --device-read-iops --device-write-iops --dns --dns-search --dns-option --domainname --expose --group-add --ip --ip6 --ipc --label-file --log-driver --log-opt --mac-address --memory-reservation --memory-swap --memory-swappiness --network-alias --oom-score-adj --pid --pids-limit --security-opt --stop-signal --stop-timeout --storage-opt --sysctl --tmpfs --ulimit --userns --uts --volume-driver --volumes-from
  exec | mmn | 動いているコンテナの中で、コマンドを実行する | v:-u --user -e --env -w --workdir
  ps | r | コンテナの一覧を表示する（指定しないと、動いているものだけ） | v:-f --filter -n --last --format
@@ -913,7 +913,7 @@ jstat | r | 動いている Java の、ガベージコレクションなどの�
 jinfo | r | 動いている Java の設定を表示する。または、変える | m:-flag | v:-flag
 jcmd | rrm | 動いている Java に命令を送って、スレッドやメモリの状態を調べる | m:-f | v:-f
 mvn | m | Maven で、Java のプログラムを作る（ビルドする） | r:-v --version | +c:install clean | v:-D --define -P --activate-profiles -pl --projects -f --file -s --settings -T --threads -rf --resume-from
-npm | rmm | Node.js のパッケージを入れたり、package.json に書いたコマンドを動かしたりする
+npm | rmm | Node.js のパッケージを入れたり、package.json に書いたコマンドを動かしたりする | v:-C --prefix --registry --userconfig --cache --loglevel
  install=i,add | c | パッケージを入れる（名前を書かないと、package.json に書いてあるものをすべて入れる） | r:--dry-run | v:--omit -w --workspace
  ci | c | package-lock.json に書いてあるとおりの版で、パッケージをすべて入れ直す | r:--dry-run | v:--omit -w --workspace
  uninstall=remove,rm,un | c | パッケージを消す | r:--dry-run | v:-w --workspace
@@ -960,7 +960,7 @@ npm | rmm | Node.js のパッケージを入れたり、package.json に書い�
  query | r | 条件に合う、入れたパッケージを表示する
 npx | m | Node.js のパッケージのコマンドを動かす（入っていなければ、取ってきて動かす） | v:-p --package -c --call
 node=nodejs | m | Node.js で JavaScript を動かす | t:-c --check=動かさずに、書き方の誤りだけを調べる | r:-v --version -c --check | v:-e --eval -p --print -r --require --max-old-space-size
-svn | rmm | Subversion（SVN）で、ファイルの変更を記録し、サーバーとやり取りする | v:--username --password
+svn | rmm | Subversion（SVN）で、ファイルの変更を記録し、サーバーとやり取りする | v:--username --password --trust-server-cert-failures --config-dir --config-option
  log | r | 変更の履歴を表示する | m:--diff-cmd | v:-r --revision --diff-cmd -l --limit --search -c --change
  diff=di | r | 変更の中身を表示する | m:--diff-cmd | v:-r --revision --diff-cmd -c --change --old --new -x --extensions
  blame=praise,annotate,ann | r | 行ごとに、最後に変えたリビジョンと人を表示する | v:-r --revision
@@ -996,7 +996,7 @@ svn | rmm | Subversion（SVN）で、ファイルの変更を記録し、サー�
  patch | c | パッチのファイルの変更を手元のファイルに加える | r:--dry-run | v:--strip
  mergeinfo | r | どのリビジョンがマージしてあるかを表示する | v:--show-revs
  help | r | 使い方を表示する
-kubectl | rmm | Kubernetes（コンテナをまとめて動かす仕組み）の状態を調べたり、設定を変えたりする | v:-n --namespace --context --kubeconfig --cluster --user --as -s --server --request-timeout
+kubectl | rmm | Kubernetes（コンテナをまとめて動かす仕組み）の状態を調べたり、設定を変えたりする | v:-n --namespace --context --kubeconfig --cluster --user --as -s --server --request-timeout --token
  get | r | Pod やサービスなどの一覧を表示する | v:-o --output -l --selector --sort-by --field-selector -L --label-columns -f --filename
  describe | r | Pod などの詳しい状態と、起きたこと（イベント）を表示する | v:-l --selector -f --filename
  logs | r | コンテナが出力したログを表示する | v:--tail -c --container --since --since-time -l --selector
@@ -2424,7 +2424,7 @@ zpool | rmm | ZFS のプール（いくつものディスクをまとめた置�
  online | c | ZFS のプールのディスクを、また使うようにする
  trim | c | SSD に、ZFS のプールで使っていない所を知らせる
  upgrade | rcc | 新しい機能を使えるようにできる ZFS のプールを表示する | c:-a=すべてのプールに対して行う
-borg | rmm | 同じ中身を 1 つにまとめて、変わった分だけバックアップする（BorgBackup） | m:--rsh | v:--lock-wait --rsh
+borg | rmm | 同じ中身を 1 つにまとめて、変わった分だけバックアップする（BorgBackup） | m:--rsh | v:--lock-wait --rsh -r --repo
  init | c | バックアップの置き場所（リポジトリ）を作る | v:-e --encryption
  create | c | バックアップを取る | r:-n --dry-run | v:-e --exclude -C --compression --exclude-from
  extract | c | バックアップの中身を、今いるフォルダーに取り出す | r:-n --dry-run | v:--strip-components -e --exclude

@@ -52,10 +52,23 @@
   // ---------- 1 つのコマンド ----------
   const nowhere = (v) => v === '-' || root.ShellScan.NOWHERE.test(v);
   /** 名前の後ろの語を、オプションと、ほかの引数に分ける。中のコマンド（git の pull など）があれば、そこへ進む */
-  function split(row, words) {
+  function split(row, words, info) {
     const opts = [];
     const args = [];
     let at = row;
+    // 中のコマンドより前に書いたオプションは、値を取るかがコマンドごとに違うので、Linux 版と同じ読み取り（command-info.js）の結果を使う
+    const last = info.items.filter((i) => i.type === 'sub').pop();
+    const cut = last ? words.indexOf(last.word) : -1;
+    if (cut > 0) {
+      let kid = row;
+      for (const s of info.path) kid = kid && kid.kids.get(s.name);
+      if (kid) {
+        at = kid;
+        for (const o of info.opts) if (o.end <= last.start) opts.push({ name: o.name, value: o.value, word: o.word });
+        for (const o of info.operands) if (o.end <= last.start) args.push(o.word);
+        words = words.slice(cut + 1);
+      }
+    }
     let end = false;
     for (let k = 0; k < words.length; k++) {
       const w = words[k];
@@ -151,7 +164,7 @@
       const rest = words.slice(1);
       words = [...loose.flatMap((x) => (top.valued.has(x.value) && rest.length ? [x, rest.shift()] : [x])), ...rest];
     }
-    const { row, opts, args } = split(top, words);
+    const { row, opts, args } = split(top, words, info);
     if (opts.some((o) => /^--(?:help|version)$/.test(o.name))) return { level: 'read', text: `${code} で、使い方や版を表示する` };
     // xargs は、読んだ値を、引数に足す
     const n = Math.min(args.length + (c.parent && /^(?:xargs|parallel)$/.test(c.parent.info.name || '') ? 1 : 0), 2);
