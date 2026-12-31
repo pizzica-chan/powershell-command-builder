@@ -961,33 +961,33 @@ npm | rmm | Node.js のパッケージを入れたり、package.json に書い�
 npx | m | Node.js のパッケージのコマンドを動かす（入っていなければ、取ってきて動かす） | v:-p --package -c --call
 node=nodejs | m | Node.js で JavaScript を動かす | t:-c --check=動かさずに、書き方の誤りだけを調べる | r:-v --version -c --check | v:-e --eval -p --print -r --require --max-old-space-size
 svn | rmm | Subversion（SVN）で、ファイルの変更を記録し、サーバーとやり取りする | v:--username --password
- log | r | 変更の履歴を表示する | v:-r --revision -l --limit --search -c --change
- diff=di | r | 変更の中身を表示する | v:-r --revision -c --change --old --new -x --extensions
+ log | r | 変更の履歴を表示する | m:--diff-cmd | v:-r --revision --diff-cmd -l --limit --search -c --change
+ diff=di | r | 変更の中身を表示する | m:--diff-cmd | v:-r --revision --diff-cmd -c --change --old --new -x --extensions
  blame=praise,annotate,ann | r | 行ごとに、最後に変えたリビジョンと人を表示する | v:-r --revision
  info | r | 作業している場所の URL や、リビジョンの番号を表示する | v:-r --revision --show-item
  status=stat,st | r | 変更したファイルの一覧を表示する
- update=up | c | サーバーの変更を手元に取り込む | v:-r --revision --accept --set-depth
+ update=up | c | サーバーの変更を手元に取り込む | v:-r --revision --diff3-cmd --accept --set-depth
  checkout=co | c | サーバーから、手元に一式を取ってくる | v:-r --revision --depth
- commit=ci | c | 手元の変更をサーバーに送って記録する | v:-m --message -F --file
+ commit=ci | c | 手元の変更をサーバーに送って記録する | v:-m --message -F --file --editor-cmd
  add | c | ファイルを管理の対象に加える（次の commit で送られる） | v:--depth
- delete=del,remove,rm | c | ファイルを消して、管理の対象からも外す | v:-m --message -F --file
+ delete=del,remove,rm | c | ファイルを消して、管理の対象からも外す | v:-m --message -F --file --editor-cmd
  revert | c | 手元の変更を捨てて、取ってきたときの状態に戻す
  cat | r | サーバーにあるファイルの中身を表示する | v:-r --revision
  list=ls | r | サーバーにあるファイルの一覧を表示する | v:-r --revision
- switch=sw | c | 手元の作業を別のブランチの URL に切り替える | v:-r --revision
- merge | c | 別のブランチの変更を手元に取り込む | r:--dry-run | v:-r --revision -c --change --accept
+ switch=sw | c | 手元の作業を別のブランチの URL に切り替える | v:-r --revision --diff3-cmd
+ merge | c | 別のブランチの変更を手元に取り込む | r:--dry-run | v:-r --revision --diff3-cmd -c --change --accept
  resolve | c | ぶつかった所を直したことにする | v:--accept
- copy=cp | c | コピーする（ブランチやタグを作るときにも使う） | v:-r --revision -m --message -F --file
- move=mv,rename,ren | c | 移動する。名前も変えられる | v:-m --message -F --file
+ copy=cp | c | コピーする（ブランチやタグを作るときにも使う） | v:-r --revision -m --message -F --file --editor-cmd
+ move=mv,rename,ren | c | 移動する。名前も変えられる | v:-m --message -F --file --editor-cmd
  export | c | 管理用の情報を付けずに、一式を書き出す | v:-r --revision
  cleanup | c | 途中で止まった操作の後始末をして、ロックを外す
  propset=pset,ps | c | ファイルやフォルダーに、設定（属性）を付ける | v:-F --file -r --revision
  propget=pget,pg | r | 属性の値を表示する | v:-r --revision
  proplist=plist,pl | r | 付いている属性の一覧を表示する
  propdel=pdel,pd | c | 属性を消す
- propedit=pedit,pe | c | 属性の値をエディターで編集する | v:--editor-cmd -m --message -F --file
- import | c | 手元のファイル一式をリポジトリに初めて入れる | v:-m --message -F --file
- mkdir | c | 記録するフォルダーを作る | v:-m --message -F --file
+ propedit=pedit,pe | c | 属性の値をエディターで編集する | v:-m --message -F --file --editor-cmd
+ import | c | 手元のファイル一式をリポジトリに初めて入れる | v:-m --message -F --file --editor-cmd
+ mkdir | c | 記録するフォルダーを作る | v:-m --message -F --file --editor-cmd
  lock | c | ほかの人が変えられないように、ファイルにロックをかける | v:-m --message
  unlock | c | ファイルのロックを外す
  relocate | c | リポジトリの URL が変わったときに、手元の記録を新しい URL に直す
@@ -2379,7 +2379,7 @@ mosh | m | 切れにくい形で、別のパソコンにログインする（ssh
 wg | rmm | WireGuard（暗号化した通信路）の様子を表示する。または、設定する | +r:show version | +c:remove set
 wg-quick | rmm | WireGuard（暗号化した通信路）を、設定ファイルのとおりにつなぐ。または、切る | +r:version | +c:up down
 rclone | rmm | S3 や Google ドライブなどのクラウドのストレージと、ファイルをやり取りする | +r:ls version check | +c:delete copy purge | v:--transfers --exclude --include
-restic | rmm | ファイルを暗号化して、変わった分だけバックアップする | +r:list ls version check diff snapshots stats dump | +c:init copy | v:-r --repo -t --target --password-file --exclude --tag --keep-daily --keep-weekly --keep-monthly --keep-yearly --keep-within --keep-last --max-age
+restic | rmm | ファイルを暗号化して、変わった分だけバックアップする | m:--password-command | +r:list ls version check diff snapshots stats dump | +c:init copy | v:-r --repo -o --option --password-command -t --target --password-file --exclude --tag --keep-daily --keep-weekly --keep-monthly --keep-yearly --keep-within --keep-last --max-age
 tig | r | Git の履歴や変更を端末の画面で見る（q で終わる）
 lazygit | m | Git の操作を端末の画面でメニューから選んでする | v:-p --path
 lazydocker | m | Docker の様子を端末の画面で見ながら、コンテナを止めるなどの操作もする
@@ -2424,21 +2424,21 @@ zpool | rmm | ZFS のプール（いくつものディスクをまとめた置�
  online | c | ZFS のプールのディスクを、また使うようにする
  trim | c | SSD に、ZFS のプールで使っていない所を知らせる
  upgrade | rcc | 新しい機能を使えるようにできる ZFS のプールを表示する | c:-a=すべてのプールに対して行う
-borg | rmm | 同じ中身を 1 つにまとめて、変わった分だけバックアップする（BorgBackup）
- init | c | バックアップの置き場所（リポジトリ）を作る | v:--lock-wait --rsh -e --encryption
- create | c | バックアップを取る | r:-n --dry-run | v:--lock-wait --rsh -e --exclude -C --compression --exclude-from
- extract | c | バックアップの中身を、今いるフォルダーに取り出す | r:-n --dry-run | v:--lock-wait --rsh --strip-components -e --exclude
- list | r | バックアップの一覧を表示する | m:--rsh | v:--lock-wait --rsh --format --last
- info | r | バックアップの大きさなどを表示する | m:--rsh | v:--lock-wait --rsh
- prune | c | 古いバックアップを、残す数を決めて消す | r:-n --dry-run | v:--lock-wait --rsh -d --keep-daily -w --keep-weekly -m --keep-monthly -y --keep-yearly -H --keep-hourly --keep-last --keep-within -a --glob-archives -P --prefix
- delete | c | バックアップを消す | r:-n --dry-run | v:--lock-wait --rsh
- compact | c | 消したバックアップの分の場所を空ける | v:--lock-wait --rsh
- check | r | バックアップが壊れていないかを確かめる | c:--repair=壊れている所を直す | m:--rsh | v:--lock-wait --rsh
- mount | c | バックアップを、ファイルとして見られるようにマウントする | v:--lock-wait --rsh
+borg | rmm | 同じ中身を 1 つにまとめて、変わった分だけバックアップする（BorgBackup） | m:--rsh | v:--lock-wait --rsh
+ init | c | バックアップの置き場所（リポジトリ）を作る | v:-e --encryption
+ create | c | バックアップを取る | r:-n --dry-run | v:-e --exclude -C --compression --exclude-from
+ extract | c | バックアップの中身を、今いるフォルダーに取り出す | r:-n --dry-run | v:--strip-components -e --exclude
+ list | r | バックアップの一覧を表示する | v:--format --last
+ info | r | バックアップの大きさなどを表示する
+ prune | c | 古いバックアップを、残す数を決めて消す | r:-n --dry-run | v:-d --keep-daily -w --keep-weekly -m --keep-monthly -y --keep-yearly -H --keep-hourly --keep-last --keep-within -a --glob-archives -P --prefix
+ delete | c | バックアップを消す | r:-n --dry-run
+ compact | c | 消したバックアップの分の場所を空ける
+ check | r | バックアップが壊れていないかを確かめる | c:--repair=壊れている所を直す
+ mount | c | バックアップを、ファイルとして見られるようにマウントする
  umount | c | マウントしたバックアップを外す
- diff | r | 2 つのバックアップの違いを表示する | m:--rsh | v:--lock-wait --rsh
- rename | c | バックアップの名前を変える | v:--lock-wait --rsh
- break-lock | c | 前の処理が残した、置き場所のロックを外す（ほかに使っていないときだけ） | v:--lock-wait --rsh
+ diff | r | 2 つのバックアップの違いを表示する
+ rename | c | バックアップの名前を変える
+ break-lock | c | 前の処理が残した、置き場所のロックを外す（ほかに使っていないときだけ）
 notify-send | r | デスクトップに、お知らせを出す | v:-u --urgency -t --expire-time -i --icon -a --app-name -c --category
 http=https | rmm | URL とデータをやり取りして、結果を見やすく表示する（HTTPie） | c:-d --download=返事をファイルに保存する | c:-o --output=返事を {v} に書き込む | t:--verify=サーバーの証明書を確かめるかを決める（no なら確かめない） | r:--offline | +r:status show list ls info get view inspect search version check validate verify diff logs log describe outdated which snapshots stats sources services dump export | v:-a --auth -o --output -p --print --verify --timeout -A --auth-type
 dotnet | rmm | .NET（C# など）のプログラムを、作ったり、動かしたりする | r:--version
