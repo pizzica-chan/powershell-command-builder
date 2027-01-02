@@ -945,7 +945,6 @@
   function showTab(tab) {
     $('tab-command').hidden = tab !== 'command';
     $('tab-script').hidden = tab !== 'script';
-    document.body.classList.toggle('wide', tab === 'script');
     for (const r of radios('tab')) r.checked = r.value === tab;
     try { sessionStorage.setItem(TAB, tab); } catch (_) { /* 覚えられなくても困らない */ }
     if (tab === 'script') window.ScriptApp.shown();
