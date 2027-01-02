@@ -22,7 +22,7 @@
       const b = c.bind && c.bind.bound.find((x) => x.node === at && x.param);
       if (b) example = (U.ofParam(c, b.param, not)[0] || { cmd: '' }).cmd;
     }
-    return example ? { example, level: U.levelOf(example) } : {};
+    return example ? { example, level: U.levelOf(example), say: U.textOf(example) } : {};
   }
 
   const memo = new WeakMap();

@@ -203,10 +203,44 @@ async function usages(t, what) {
   is(`${what}: 危険な例に印`, await page.locator('#build .option .usage-list .pick .badge.danger').count() > 0, true);
   if (shots) await page.screenshot({ path: path.join(shots, `${what}-usage.png`) });
   await page.locator('#build .option .usage-list .pick').first().click();
+  const held = await page.inputValue('#command');
+  if (shots) await page.screenshot({ path: path.join(shots, `${what}-swap.png`) });
+  await page.keyboard.press('Escape');
+  is(`${what}: 例に替える前に確かめる`, [held, await page.inputValue('#command'), await page.locator('dialog.swap').count()], ['Remove-Item -Path a', 'Remove-Item -Path a', 0]);
+  await page.locator('#build .option .usage-list .pick').first().click();
+  await page.locator('dialog.swap .swap-go').click();
   is(`${what}: 例を選ぶと入る`, /^Remove-Item .*-Recurse/.test(await page.inputValue('#command')), true);
+  is(`${what}: マウスを乗せたときの例に、説明を付ける`, await page.evaluate(() => { const k = window.CommandKinds.kindAt(window.CmdletExplain.explain('Get-ChildItem -Recurse -Path C:\\x'), 0); return [!!k.example, k.say === window.CommandUsages.textOf(k.example), k.say.length > 0]; }), [true, true, true]);
   await page.fill('#command', 'robocopy');
   is(`${what}: プログラムにも例を出す`, await page.locator('#build details.usage .pick').count() > 1, true);
   await tab('script');
+}
+
+// 長い行を折り返すかを選べる
+async function wraps(t, what) {
+  const { page } = t;
+  const look = () => page.evaluate(() => {
+    const pane = document.getElementById('script-editors');
+    const line = document.querySelector('.script-view .ln');
+    return { side: pane.scrollWidth > pane.clientWidth, tall: line.offsetHeight > 40, on: document.getElementById('script-wrap').checked };
+  });
+  const flip = () => page.locator('#script-wrap').evaluate((x) => x.click());
+  await t.put(`Write-Host '${'long '.repeat(60)}'^\nGet-Date`);
+  await page.waitForTimeout(700);
+  is(`${what}: はじめは折り返す`, await look(), { side: false, tall: true, on: true });
+  await flip();
+  is(`${what}: 折り返さずに、横に動かせる`, await look(), { side: true, tall: false, on: false });
+  await t.input.focus();
+  await page.keyboard.press('End');
+  await page.keyboard.type('x');
+  is(`${what}: 打っている所まで横に動く`, await page.evaluate(() => document.getElementById('script-editors').scrollLeft > 0), true);
+  if (shots) await page.screenshot({ path: path.join(shots, `${what}-nowrap.png`) });
+  await page.reload();
+  await page.locator('input[name="tab"][value="script"]').evaluate((x) => x.click());
+  is(`${what}: 選んだほうを覚えている`, await look(), { side: true, tall: false, on: false });
+  await t.put('Get-Date^');
+  is(`${what}: 短い文では、横に動かない`, (await look()).side, false);
+  await flip();
 }
 
 (async () => {
@@ -217,6 +251,7 @@ async function usages(t, what) {
     await list(t, what);
     await places(t, what, small);
     await usages(t, what);
+    await wraps(t, what);
     is(`${what}: 画面のエラー`, t.errors, []);
     is(`${what}: 横にはみ出さない`, await t.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await t.context.close();

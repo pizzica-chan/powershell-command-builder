@@ -16,6 +16,20 @@
   const view = h('div', { class: 'editor-view script-view', 'aria-hidden': 'true' });
   const input = h('textarea', { spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', 'aria-label': 'スクリプト', placeholder: 'ここに .ps1 の中身を貼り付ける' });
 
+  // 長い行を折り返すか。選んだほうを、次に開いたときも使う
+  const WRAP = `${window.Own.ID}-script-wrap`;
+  let wrap = true;
+  try { wrap = localStorage.getItem(WRAP) !== 'off'; } catch (_) { /* 読めないブラウザでは、いつも折り返しで始める */ }
+  function setWrap(on) {
+    wrap = on;
+    $('script-wrap').checked = on;
+    const pane = $('script-editors');
+    pane.classList.toggle('nowrap', !on);
+    pane.scrollLeft = 0;
+    if (completer) completer.close();
+    lines(input.value);
+  }
+
   // 1 文字ごとの色の名前。painted は、それを作ったときのスクリプト
   let marks = [];
   let painted = '';
@@ -50,8 +64,18 @@
     }).join('');
     // 高さを測るあいだに欄が短くなると、表示が先頭へ動くので、見ていた所に戻す
     const pane = $('script-editors');
-    const [top, y] = [pane.scrollTop, window.scrollY];
+    const [top, side, y] = [pane.scrollTop, pane.scrollLeft, window.scrollY];
     input.style.height = 'auto';
+    // 折り返さないときは、いちばん長い行に合わせて広げる。欄が横に動く（style.css の nowrap）
+    input.style.width = '';
+    if (!wrap) {
+      // 欄の幅より短いときに、横のスクロールバーが出ないように、中身だけの幅を測る
+      input.style.minWidth = '0';
+      input.style.width = '0';
+      input.style.width = `${input.scrollWidth + 24}px`;
+      input.style.minWidth = '';
+      if (pane.scrollLeft !== side) pane.scrollLeft = side;
+    }
     input.style.height = `${input.scrollHeight + 2}px`;
     if (pane.scrollTop !== top) pane.scrollTop = top;
     if (window.scrollY !== y) window.scrollTo(window.scrollX, y);
@@ -226,6 +250,11 @@
     });
     completer = window.CompleteApp.start({ input, button: $('script-complete'), id: 'script-list', host: $('script-area'), place: placeList, script: true });
     for (const id of ['script-examples', 'script-examples-empty']) $(id).append(...window.ScriptExamples.map((x) => h('button', { type: 'button', class: 'chip', style: 'font-family: inherit', text: x.name, onclick: () => set(x.text, '例を入れました') })));
+    setWrap(wrap);
+    $('script-wrap').addEventListener('change', (e) => {
+      setWrap(e.target.checked);
+      try { if (wrap) localStorage.removeItem(WRAP); else localStorage.setItem(WRAP, 'off'); } catch (_) { /* 保存できなくても、開いている間は切り替わる */ }
+    });
     $('script-open').addEventListener('click', () => $('script-file').click());
     $('script-file').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = ''; });
     $('script-copy').addEventListener('click', () => { if (input.value.trim()) copy(input.value, 'コピーしました'); else toast('スクリプトがありません'); });

@@ -3219,6 +3219,8 @@ dotnet ef database update
     return read.get(cmd);
   }
   const levelOf = (cmd) => look(cmd).level;
+  // 例が何をするかの説明
+  const textOf = (cmd) => look(cmd).text;
   // name のコマンドに書いてある引数の名前
   function usageOf(cmd, name) {
     const { commands, level, text } = look(cmd);
@@ -3272,5 +3274,5 @@ dotnet ef database update
     return all.filter((x) => x !== not && (!head || low(wordsOf(x)[0] || '') === head) && wordsOf(x).some((w) => name(w) === name(flag)));
   }
 
-  root.CommandUsages = { of, some, ofParam, ofFlag, levelOf, usageOf, LIST };
+  root.CommandUsages = { of, some, ofParam, ofFlag, levelOf, textOf, usageOf, LIST };
 }(typeof window === 'undefined' ? globalThis : window));

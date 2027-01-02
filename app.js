@@ -3,7 +3,7 @@
   'use strict';
 
   // 前の版の index.html と組み合わさったときは動かさない。そのときは index.html の最後の所が読み込み直す
-  const PAGE = '2';
+  const PAGE = '3';
   if (document.documentElement.dataset.page !== PAGE) return;
 
   /** @type {(id: string) => any} */
@@ -444,9 +444,9 @@
 
   // 使用例。コマンドのものは折りたたんで出し、引数のものは「例」を押したときだけ出す。開いたものは、描き直しても開いておく
   const usageOpen = new Set();
-  const usageButton = (u) => h('button', { type: 'button', class: 'pick example', title: '押すと、上の欄のコマンドをこの例に替えます', onclick: () => chooseExample({ name: u.cmd, cmd: u.cmd }) },
+  const usageButton = (u) => h('button', { type: 'button', class: 'pick example', title: '押すと、上の欄のコマンドをこの例に替えるかを確認します', onclick: () => window.Dom.askSwap({ now: inputEl.value, cmd: u.cmd, text: u.text }, () => chooseExample({ name: u.cmd, cmd: u.cmd })) },
     h('code', { text: u.cmd }), h('span', {}, usageBadge(u.level), h('span', { html: rich(u.text) })));
-  const usageList = (list) => h('div', { class: 'usage-list' }, h('p', { class: 'hint', text: '選ぶと、上のコマンドが、まるごとこの例に替わります' }), h('div', { class: 'pick-list' }, list.map(usageButton)));
+  const usageList = (list) => h('div', { class: 'usage-list' }, h('p', { class: 'hint', text: '選ぶと、確認のあとで、上のコマンドが、まるごとこの例に替わります' }), h('div', { class: 'pick-list' }, list.map(usageButton)));
   const USAGES = 5;
   function usageFields(c) {
     const src = inputEl.value.slice(c.start, c.end);

@@ -9,6 +9,10 @@
 @media (max-width: 560px) { .where-form { grid-template-columns: minmax(0, 1fr) auto; } .where-form input, .where-form select:last-child { grid-column: 1 / -1; } }
 .prop-chips { margin: 0 0 6px 24px; }
 .prop-chips .chip { font-family: inherit; padding: 1px 8px; font-size: 0.82rem; }
+.wrap-row { display: flex; margin: 4px 0; }
+/* 上の 1 段の分だけ、欄を低くする。終わりの行が画面の外に出ないようにするため */
+.script-editors { max-height: calc(100vh - 275px); }
+@media (max-width: 820px) { .script-editors { max-height: calc(45vh - 45px); } }
 .script-editor .err { background: var(--error-bg); text-decoration: underline wavy var(--error); }
 
 /* 長い入力を打っている間の、まだ前の入力のものになっている説明 */
