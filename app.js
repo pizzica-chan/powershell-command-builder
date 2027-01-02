@@ -3,7 +3,7 @@
   'use strict';
 
   // 前の版の index.html と組み合わさったときは動かさない。そのときは index.html の最後の所が読み込み直す
-  const PAGE = '1';
+  const PAGE = '2';
   if (document.documentElement.dataset.page !== PAGE) return;
 
   /** @type {(id: string) => any} */
@@ -13,7 +13,7 @@
   const Net = window.NetText;
   const B = window.CommandBuilder;
   const EXAMPLES = window.CommandExamples;
-  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
+  const { esc, rich, h, isTouch, toast, copy, EFFECTS, effectBadge, usageBadge, tokenKinds, badMarks, setSubs, subMarks, paintText, stepList, rowList, alertEls } = window.Dom;
   const { shiftMarks } = window.Own;
   const { CATEGORIES } = Dict;
 
@@ -428,7 +428,7 @@
         // && でつないだものや、変数に入れるコマンドは、それだけを消すと残りが読めなくなるので、ボタンを出さない
         B.removeCommand(inputEl.value, c) ? h('button', { type: 'button', text: 'このコマンドを消す', 'data-key': 'remove', onclick: removeCurrent }) : null)));
     if (c.kind !== 'cmdlet') {
-      box.append(h('p', { class: 'hint', text: { function: 'この入力の中で作った関数です。引数は上の欄で書き換えてください。', native: 'Windows のプログラムは、項目を選んで組み立てられません。引数は上の欄で書き換えてください。' }[c.kind] || 'このコマンドは、このツールの辞書にありません。上の欄で書き換えてください。' }));
+      box.append(h('p', { class: 'hint', text: { function: 'この入力の中で作った関数です。引数は上の欄で書き換えてください。', native: 'Windows のプログラムは、項目を選んで組み立てられません。引数は上の欄で書き換えてください。' }[c.kind] || 'このコマンドは、このツールの辞書にありません。上の欄で書き換えてください。' }), usageFields(c) || '');
       return box;
     }
     // dir /s のような cmd の書き方のままでは、引数を足しても動かない
@@ -438,8 +438,26 @@
         !hint[4] ? '' : h('div', { class: 'now-tools' }, h('button', { type: 'button', text: `${hint[4]} に直す`, 'data-key': 'native', onclick: () => { const { start } = current.nameNode; commit({ text: inputEl.value.slice(0, start) + hint[4] + inputEl.value.slice(B.tail(current)), at: start + hint[4].length }, { select: start }); focusKey('replace'); } })));
       return box;
     }
-    box.append(...whereForm(c), ...paramFields(c));
+    box.append(usageFields(c) || '', ...whereForm(c), ...paramFields(c));
     return box;
+  }
+
+  // 使用例。コマンドのものは折りたたんで出し、引数のものは「例」を押したときだけ出す。開いたものは、描き直しても開いておく
+  const usageOpen = new Set();
+  const usageButton = (u) => h('button', { type: 'button', class: 'pick example', title: '押すと、上の欄のコマンドをこの例に替えます', onclick: () => chooseExample({ name: u.cmd, cmd: u.cmd }) },
+    h('code', { text: u.cmd }), h('span', {}, usageBadge(u.level), h('span', { html: rich(u.text) })));
+  const usageList = (list) => h('div', { class: 'usage-list' }, h('p', { class: 'hint', text: '選ぶと、上のコマンドが、まるごとこの例に替わります' }), h('div', { class: 'pick-list' }, list.map(usageButton)));
+  const USAGES = 5;
+  function usageFields(c) {
+    const src = inputEl.value.slice(c.start, c.end);
+    const list = window.CommandUsages.some(c, src, USAGES + 1).filter((u) => u.cmd !== inputEl.value.trim()).slice(0, USAGES);
+    if (!list.length) return null;
+    const key = c.name.toLowerCase();
+    // 名前だけを書いたときは、何を書けばよいかが分かるように、はじめから開いておく
+    const bare = !/\s\S/.test(src);
+    return h('details', { class: 'more usage', open: usageOpen.has(key) || bare && !usageOpen.has(`${key} closed`), ontoggle: (e) => {
+      if (e.target.open) { usageOpen.add(key); usageOpen.delete(`${key} closed`); } else { usageOpen.delete(key); usageOpen.add(`${key} closed`); }
+    } }, h('summary', { text: `使用例（${list.length}）`, 'data-key': `usage ${key}` }), usageList(list));
   }
 
   // 引数を、よく使うもの、ほかのもの、どのコマンドにもあるものに分ける
@@ -523,6 +541,17 @@
           },
         }),
         h('span', {}, h('span', { class: 'option-name', text: `-${p.name}` }), h('span', { class: 'option-desc', html: rich(`${text}${only}`) }), must ? h('span', { class: 'tag', text: '必須' }) : null, !b0 && other.length ? h('span', { class: 'tag', text: `選ぶと ${other.map((x) => `-${x.param.name}`).join('、')} は外れる` }) : null)));
+    const usages = window.CommandUsages.ofParam(c, p, inputEl.value.trim()).slice(0, 2);
+    if (usages.length) {
+      const mine = `${c.name} ${key}`;
+      const shown = usageOpen.has(mine);
+      box.append(h('button', {
+        type: 'button', class: 'usage-button', text: '例', 'aria-expanded': String(shown), 'aria-label': `-${p.name} の使用例`, 'data-key': `usage ${key}`,
+        onclick: () => { if (shown) usageOpen.delete(mine); else usageOpen.add(mine); renderBuild(); },
+      }));
+      if (shown) box.append(usageList(usages));
+      box.classList.add('has-usage');
+    }
     if (open && !p.sw) box.append(h('div', { class: 'field-row' }, valueInput(c, p, b0, key)), b0 ? '' : h('p', { class: 'hint waiting', text: '値を入れると、コマンドに入ります' }), ...propChips(c, p, b0));
     return box;
   }

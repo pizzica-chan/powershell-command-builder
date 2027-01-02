@@ -14,7 +14,7 @@ module.exports = {
   id: 'powershell',
   warnings,
   // all.js がまとめて動かすもの
-  tests: ['tools/shared/fd-bash.js', 'tools/test/build.js', 'tools/test/complete.js', 'tools/test/edit.js', 'tools/test/robust.js', 'tools/test/texts.js'],
+  tests: ['tools/shared/fd-bash.js', 'tools/test/build.js', 'tools/test/complete.js', 'tools/test/edit.js', 'tools/test/robust.js', 'tools/test/texts.js', 'tools/test/usages.js'],
   // screen.js が入力して確かめるもの
   sample: { src: 'Remove-Item "$(Get-Location)" -Recurse', shows: ['フォルダー', '変更あり', '危険'], colors: ['tok-cmd', 'tok-opt', 'sub1'] },
   // こちらだけが出すと決めた注意と、その理由。表と比べるときは数えない

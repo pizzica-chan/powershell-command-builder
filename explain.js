@@ -854,6 +854,8 @@
       for (const b of c.bind.bound) {
         if (!b.param || !b.value || b.hidden) continue;
         const t = literal(b.value);
+        // -Attributes Directory+!Hidden のように、いくつもの値を + と , でつなぎ、! で打ち消せるもの
+        if (t !== null && b.param.name === 'Attributes' && t.split(/[+,]/).every((x) => b.param.values.some((v) => v.toLowerCase() === x.trim().replace(/^!/, '').toLowerCase()))) continue;
         if (t !== null && b.param.values.length && !b.param.common && !(b.param.kind === 'e' && c.spec.seven && root.CmdletBind.ENCODING_NAME.test(t)) && b.value.type === 'string' && !b.param.values.some((v) => v.toLowerCase() === t.toLowerCase()) && !/^\d+$/.test(t) && !/[,*]/.test(t)) {
           const hits = b.param.values.filter((v) => v.toLowerCase().startsWith(t.toLowerCase()));
           if (hits.length !== 1) say2(`${q(`-${b.param.name}`)} に ${q(t)} は使えません。使えるのは ${b.param.values.slice(0, 8).map(q).join('、')}${b.param.values.length > 8 ? ' など' : ' '}です`, b.value, { incomplete: b.value.end === src.length });

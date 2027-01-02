@@ -10,13 +10,30 @@
   const Net = root.NetText;
   const Dict = root.CmdletDict;
 
+  // 使用例。引数なら、その引数を使うもの。今の入力と同じものは出さない
+  function usage(now, c, at) {
+    const U = root.CommandUsages;
+    const own = now.src.slice(c.start, c.end);
+    const not = now.src.trim();
+    let example = '';
+    if (!at) [example = ''] = U.of(c, own, not);
+    else if (c.kind === 'native') [example = ''] = U.ofFlag(c, own, now.src.slice(at.start, at.end), not);
+    else {
+      const b = c.bind && c.bind.bound.find((x) => x.node === at && x.param);
+      if (b) example = (U.ofParam(c, b.param, not)[0] || { cmd: '' }).cmd;
+    }
+    return example ? { example, level: U.levelOf(example) } : {};
+  }
+
   const memo = new WeakMap();
   function tokens(now) {
     if (memo.has(now)) return memo.get(now);
     const { a } = now;
     const out = [];
     const later = [];
-    const add = (start, end, label, color, text = '') => { if (end > start) out.push({ start, end, label, color, text }); };
+    const add = (start, end, label, color, text = '') => { if (end > start) out.push({ start, end, label, color, text });  };
+    // 例は、マウスを乗せたものだけ読めばよいので、使うときに探す
+    const sample = (t, c, at) => { if (t) t.use = [c, at]; };
     // 引数の説明は「詳しく」と同じ文を出す
     const texts = new Map();
     (function each(rows) { for (const r of rows) { if (r.kind === 'opt' && !texts.has(r.start)) texts.set(r.start, r.text); each(r.kids); } }(now.rows));
@@ -31,10 +48,11 @@
             const alias = c.alias ? `\u0001${c.name}\u0002 の別名。` : '';
             const sum = c.info ? c.info.sum : c.native ? c.native.sum : c.kind === 'unknown' ? 'このツールの辞書にない' : c.kind === 'cmdlet' ? root.CmdletExplain.byVerb(c.name) : '';
             add(c.nameNode.start, c.nameNode.end, LABEL[c.kind] || 'コマンド', 'cmd', `${alias}${sum}`);
+            sample(out[out.length - 1], c, null);
             if (x.inv) add(x.start, x.start + 1, '記号', 'op', x.inv === '&' ? '文字列や変数に入った名前のコマンドを動かす' : 'スクリプトを、今の PowerShell の中で動かす');
             break;
           }
-          case 'param': add(x.start, x.nameEnd || x.end, parent && parent.type === 'command' && (a.byNode.get(parent) || {}).kind === 'native' ? 'オプション' : '引数', 'opt', texts.get(x.start) || ''); break;
+          case 'param': add(x.start, x.nameEnd || x.end, parent && parent.type === 'command' && (a.byNode.get(parent) || {}).kind === 'native' ? 'オプション' : '引数', 'opt', texts.get(x.start) || ''); if (parent && a.byNode.get(parent)) sample(out[out.length - 1], a.byNode.get(parent), x); break;
           case 'dashdash': add(x.start, x.end, '引数', 'opt', 'ここから後ろは、そのまま渡す'); break;
           case 'string': {
             // コマンドや項目の名前は、別に塗る
@@ -42,7 +60,10 @@
             // ハッシュテーブルの、= の左
             if (parent && parent.type === 'pair' && parent.key === x) { add(x.start, x.end, '名前', 'sub', '= の右の値に付ける名前'); break; }
             const c = x.kind === 'bare';
+            const call = c && /^\/\w/.test(x.value) && parent && a.byNode.get(parent);
             add(x.start, x.end, x.here ? '何行にもわたる文字列' : c ? '値' : '文字列', 'val', c ? '' : x.kind === 'single' ? '書いたとおりの文字になる' : (x.parts || []).some((p) => p.type !== 'text') ? '中の変数などは、値に置き換わる' : '');
+            // robocopy の /MIR のように、/ で始まるオプション
+            if (call && call.kind === 'native') sample(out[out.length - 1], call, x);
             break;
           }
           case 'number': add(x.start, x.end, '数', 'val'); break;
@@ -86,7 +107,7 @@
   function kindAt(now, i) {
     let best = null;
     for (const t of tokens(now)) if (t.start <= i && i < t.end && (!best || t.end - t.start <= best.end - best.start)) best = t;
-    return best;
+    return best && best.use ? { ...best, ...usage(now, ...best.use) } : best;
   }
   // range があれば、その範囲にあるものを先に探す
   function kindOf(list, text, range = null) {

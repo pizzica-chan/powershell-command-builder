@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const { h, rich, isTouch } = window.Dom;
+  const { h, rich, isTouch, usageBadge } = window.Dom;
   const { complete, strings } = window.CommandComplete;
   // 一度に並べる数。残りは、一覧の終わりまで動いたときに足す
   const MAX = 200;
@@ -24,8 +24,10 @@
 
     const count = h('p', { class: 'complete-count', role: 'status' });
     const list = h('ul', { class: 'complete-list', id: `${id}-list`, role: 'listbox', 'aria-label': '候補' });
+    // 選んでいる候補の使用例
+    const usage = h('p', { class: 'complete-usage', hidden: true });
     const foot = h('p', { class: 'complete-foot' });
-    const box = h('div', { class: 'complete', hidden: true }, count, list, foot);
+    const box = h('div', { class: 'complete', hidden: true }, count, list, usage, foot);
     host.append(box);
     if (place) {
       const again = () => { if (open) place(box, list, open.at); };
@@ -50,6 +52,7 @@
     function show(r, at) {
       open = { r, at, pick: -1 };
       const { items } = r;
+      usage.hidden = true;
       count.textContent = items.length ? `候補 ${items.length} 件${items.length > MAX ? '（続けて打つと絞れます）' : ''}` : r.note;
       list.replaceChildren();
       more();
@@ -78,6 +81,10 @@
       if (step > 0 && open.pick === rows.length - 1) more();
       open.pick = open.pick < 0 ? (step > 0 ? 0 : rows.length - 1) : (open.pick + step + rows.length) % rows.length;
       const row = rows[open.pick];
+      const { usage: about } = open.r.items[open.pick];
+      const example = about ? about() : '';
+      usage.replaceChildren(...(example ? [h('span', { text: '例' }), h('code', { text: example }), usageBadge(window.CommandUsages.levelOf(example))].filter(Boolean) : []));
+      usage.hidden = !example;
       row.setAttribute('aria-selected', 'true');
       if (row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
       input.setAttribute('aria-activedescendant', row.id);

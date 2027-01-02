@@ -183,6 +183,32 @@ async function places(t, what, small) {
   }
 }
 
+// 使用例と、分かれた先の線
+async function usages(t, what) {
+  const { page } = t;
+  const tab = (v) => page.locator(`input[name="tab"][value="${v}"]`).evaluate((x) => x.click());
+  await t.put("switch ($a) { 1 { 'a' } 2 { 'b' } 3 { 'c' } 4 { 'd' } 5 { 'e' } 6 { 'f' } }^");
+  await page.waitForTimeout(700);
+  // 下の段の線は、上の段の枠に触れない
+  const gaps = await page.locator('.branches').first().evaluate((el) => {
+    const kids = [...el.children];
+    return { rows: el.classList.contains('rows'), ok: kids.every((k) => !k.classList.contains('low') || kids.every((u) => u.offsetTop >= k.offsetTop || u.offsetTop + u.offsetHeight <= k.offsetTop - 18)) };
+  });
+  is(`${what}: 折り返した段は、左の幹線からつなぐ`, gaps, { rows: true, ok: true });
+  await tab('command');
+  await page.fill('#command', 'Remove-Item -Path a');
+  await page.locator('input[name="view"][value="build"]').evaluate((x) => x.click()).catch(() => {});
+  const row = page.locator('#build .option', { hasText: '-Recurse' }).first();
+  await row.locator('.usage-button').click();
+  is(`${what}: 危険な例に印`, await page.locator('#build .option .usage-list .pick .badge.danger').count() > 0, true);
+  if (shots) await page.screenshot({ path: path.join(shots, `${what}-usage.png`) });
+  await page.locator('#build .option .usage-list .pick').first().click();
+  is(`${what}: 例を選ぶと入る`, /^Remove-Item .*-Recurse/.test(await page.inputValue('#command')), true);
+  await page.fill('#command', 'robocopy');
+  is(`${what}: プログラムにも例を出す`, await page.locator('#build details.usage .pick').count() > 1, true);
+  await tab('script');
+}
+
 (async () => {
   const browser = await chromium.launch();
   for (const [what, options, small] of [['PC', { viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2 }, 420], ['iPhone', devices['iPhone 13'], 330]]) {
@@ -190,6 +216,7 @@ async function places(t, what, small) {
     await keys(t, what);
     await list(t, what);
     await places(t, what, small);
+    await usages(t, what);
     is(`${what}: 画面のエラー`, t.errors, []);
     is(`${what}: 横にはみ出さない`, await t.page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true);
     await t.context.close();

@@ -24,6 +24,7 @@ PowerShell のコマンドを画面で組み立て、内容を日本語で説明
 - 注意の表示：元に戻せない操作、影響を確かめてから行う操作（ファイルの上書きや、中身の分からないスクリプトを動かすことも含む）、思ったとおりに動かないことが多い書き方（`"$a.Name"`、`if ($a = 1)`、`Format-Table | Export-Csv` など）を知らせます
 - 5.1 と 7 の違い：片方だけで使えるコマンド、引数、書き方と、文字コードの違いを知らせます
 - 「組み立てる」の欄：コマンドを目的の言葉（圧縮、ポートなど）か Linux のコマンドの名前で探して選び、引数を選んで値を入れると、上のコマンドが書き換わります。`Where-Object` の条件は、項目、比べ方、値を選んで作れます。パイプでのつなぎと、ファイルへの書き込みもボタンで付けられます
+- 使用例：コマンドと引数にマウスを乗せたとき、「組み立てる」の欄、Tab キーの候補に、実際に書く形の例と、変更が起きるか、危険かの印を出します。「組み立てる」の欄では、「例」を押すと、その引数の例が開きます
 - 「スクリプト」のタブ：`.ps1` の中身を貼り付けると、動く順番を図にして説明します。例には、AWS CLI を使うもの（S3 へのバックアップ、EC2 の起動と停止など）もあります
 
 書きかけの内容は、タブを閉じるまでブラウザの中に残します。
@@ -62,6 +63,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 | `unix.js` | PowerShell に書いた `bash -c …`、`wsl …`、`git …` などを、上のファイルにつなぐ。言葉も「フォルダー」などに言い換える |
 | `unix-say.js` | `bash -c …` と `wsl …` で動かす Linux のコマンドの説明と、変更が起きるかの判定。`dict/unix.js` を使う |
 | `danger.js` | 注意を出す |
+| `usages.js` | コマンドと引数の使用例。コマンドだけを 1 行に 1 つ書き、どの引数の例か、説明、印は、読んだ結果から決める |
 | `builder.js`、`complete.js`、`kinds.js` | 組み立て、補完、文字の種類 |
 | `app.js`、`script-app.js`、`flow-app.js` など | 画面 |
 | `dom.js`、`kind-app.js`、`local-html.js`、`style.css` | [Linux 版](https://github.com/pizzica-chan/linux-command-builder)と同じ中身にした、画面のファイル |
@@ -78,6 +80,7 @@ Windows PowerShell 5.1 と PowerShell 7 です。
 
 ```
 node tools/test/texts.js
+node tools/test/usages.js
 node tools/test/edit.js
 node tools/test/complete.js
 node tools/test/ui-script.js

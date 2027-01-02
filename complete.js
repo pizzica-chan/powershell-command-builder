@@ -1,6 +1,6 @@
 /*
  * Tab キーでの補完の候補を探す。complete(src, at) が { items, prefix, common, note, start, end } を返す。候補は start から end までと置き換える。
- *   items  { show 一覧に出す形, text 入れる文字, desc 説明, tail 後ろに付ける文字 }。自分で作った関数や変数を先に並べる
+ *   items  { show 一覧に出す形, text 入れる文字, desc 説明, tail 後ろに付ける文字, usage 使用例を返す関数（あれば） }。自分で作った関数や変数を先に並べる
  *   note   候補がないときに、ここに何を書くかを伝える文
  * 長いスクリプトでも遅くならないように、全体は構文の木にするだけにして、説明まで作るのは、カーソルの所に関わるものだけを残した、短いもの（shorten）だけにする
  */
@@ -23,15 +23,17 @@
     return { start, prefix, items, note: items.length ? hint : hint || note || 'ここに入れられる候補はありません', common: all.length > prefix.length ? all : prefix };
   };
 
+  // 選んだときに出す使用例。探すのは、選んだときまで待つ
+  const sampleOf = (name, kind) => () => root.CommandUsages.of({ name, kind })[0] || '';
   function commands(start, word) {
     const low = word.toLowerCase();
     const items = [];
-    for (const i of Dict.INFO.values()) if (i.name.toLowerCase().startsWith(low)) items.push({ show: i.name, text: i.name, desc: i.sum, tail: ' ', rank: 0 });
+    for (const i of Dict.INFO.values()) if (i.name.toLowerCase().startsWith(low)) items.push({ show: i.name, text: i.name, desc: i.sum, usage: sampleOf(i.name, 'cmdlet'), tail: ' ', rank: 0 });
     if (low.length > 1) {
       for (const n of Bind.names()) if (!Dict.infoOf(n) && n.toLowerCase().startsWith(low)) items.push({ show: n, text: n, desc: root.CmdletExplain.byVerb(n), tail: ' ', rank: 2 });
-      for (const [n, x] of Dict.NATIVE) if (n.startsWith(low)) items.push({ show: n, text: n, desc: x.sum, tail: ' ', rank: 1 });
+      for (const [n, x] of Dict.NATIVE) if (n.startsWith(low)) items.push({ show: n, text: n, desc: x.sum, usage: sampleOf(n, 'native'), tail: ' ', rank: 1 });
       // Proc のように、名詞だけを打ったとき
-      if (!items.length && !/-/.test(low)) for (const i of Dict.INFO.values()) if (i.name.toLowerCase().includes(low)) items.push({ show: i.name, text: i.name, desc: i.sum, tail: ' ', rank: 3 });
+      if (!items.length && !/-/.test(low)) for (const i of Dict.INFO.values()) if (i.name.toLowerCase().includes(low)) items.push({ show: i.name, text: i.name, desc: i.sum, usage: sampleOf(i.name, 'cmdlet'), tail: ' ', rank: 3 });
     }
     for (const [n, x] of Bind.aliases) if (low && n.startsWith(low) && Dict.infoOf(x.to)) items.push({ show: n, text: n, desc: `${q(x.to)} の別名${x.only === '5' ? '（Windows PowerShell 5.1 だけ）' : x.only ? `（PowerShell ${x.only} だけ）` : ''}。${Dict.infoOf(x.to).sum}`, tail: ' ', rank: 1 });
     items.sort((a, b) => a.rank - b.rank || a.show.localeCompare(b.show));
@@ -607,7 +609,7 @@
       const low = word.slice(1).toLowerCase();
       const used = new Set(bind.bound.filter((b) => b.param && !(b.node && b.node.start === start) && !(b.value && b.value.start === start)).map((b) => b.param));
       const items = spec.params.filter((p) => p.name.toLowerCase().startsWith(low) && !used.has(p))
-        .map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: short(Dict.paramText(c.name, p.name)), tail: ' ', rank: p.common ? 1 : 0 })).sort((x, y) => x.rank - y.rank || x.show.localeCompare(y.show));
+        .map((p) => ({ show: `-${p.name}`, text: `-${p.name}`, desc: short(Dict.paramText(c.name, p.name)), usage: () => (root.CommandUsages.ofParam(c, p)[0] || { cmd: '' }).cmd, tail: ' ', rank: p.common ? 1 : 0 })).sort((x, y) => x.rank - y.rank || x.show.localeCompare(y.show));
       return result(start, word, items);
     }
     // 値の候補
@@ -624,7 +626,7 @@
     if (p && p.name === 'Name' && /^(?:Get-Help|Get-Command)$/.test(c.name)) return commands(start, word);
     if (!word && !p) {
       const used = new Set(bind.bound.map((x) => x.param));
-      return result(at, '', spec.params.filter((x) => !x.common && !used.has(x) && Dict.paramText(c.name, x.name)).map((x) => ({ show: `-${x.name}`, text: `-${x.name}`, desc: short(Dict.paramText(c.name, x.name)), tail: ' ' })));
+      return result(at, '', spec.params.filter((x) => !x.common && !used.has(x) && Dict.paramText(c.name, x.name)).map((x) => ({ show: `-${x.name}`, text: `-${x.name}`, desc: short(Dict.paramText(c.name, x.name)), usage: () => (root.CommandUsages.ofParam(c, x)[0] || { cmd: '' }).cmd, tail: ' ' })));
     }
     return result(at, '', [], p ? `-${p.name} の値を書く所です。候補はありません` : '');
   }

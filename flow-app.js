@@ -55,12 +55,12 @@
       switch (s.kind) {
         case 'if1': {
           const el = h('div', { class: 'node fork' }, pickable(h('div', { class: 'ask' }, h('div', { class: 'ask-head' }, h('span', { class: 'mark', text: '？' }), h('span', { html: rich(`${s.text}だけ`) }))), { start: s.start, end: s.start + 2 }),
-            h('div', { class: 'branches' }, h('div', { class: 'branch' }, flow(s.kids))));
+            window.Dom.branches([h('div', { class: 'branch' }, flow(s.kids))]));
           return el;
         }
         case 'if': case 'try':
           return h('div', { class: 'node fork' }, pickable(h('div', { class: 'ask' }, h('div', { class: 'ask-head' }, h('span', { class: 'mark', text: s.kind === 'try' ? '！' : '？' }), text(s))), s),
-            h('div', { class: 'branches' }, (s.kids[0] && s.kids[0].kind === 'case' ? s.kids : [{ ...s, text: 'エラーが起きたら' }]).map((k) => branch(k, /^(?:そうではない|どれでもない|エラーがあっても)/.test(k.text)))));
+            window.Dom.branches((s.kids[0] && s.kids[0].kind === 'case' ? s.kids : [{ ...s, text: 'エラーが起きたら' }]).map((k) => branch(k, /^(?:そうではない|どれでもない|エラーがあっても)/.test(k.text)))));
         case 'loop':
           return h('div', { class: 'node area loop' }, pickable(h('div', { class: 'loop-head' }, h('span', { class: 'mark', text: '↻' }), text(s)), { start: s.start, end: s.end }), flow(s.kids));
         case 'def':
